@@ -19,7 +19,9 @@ const { Calendar } = require('./calendar');
 
 // Dev: JARVIS_USER_DATA=<dir> runs a second, separate copy (own settings and lock) beside the live one, e.g. to measure the HUD.
 if (process.env.JARVIS_USER_DATA) app.setPath('userData', process.env.JARVIS_USER_DATA);
-if (!app.requestSingleInstanceLock()) app.quit();
+// exit(), not quit(): quit() is queued, so a duplicate launch still ran whenReady, lost its window to the quit, and then
+// sat for hours throwing "Object has been destroyed" every 8s (4,700 lines in hud-recovery.log, 6 Dec 2026).
+if (!app.requestSingleInstanceLock()) app.exit(0);
 // Windows' native occlusion check sometimes marks the window 'hidden' while it's on screen (e.g. after a display
 // change), and Chromium then stops painting: a black HUD. Turn it off and never throttle the HUD.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
@@ -100,7 +102,7 @@ function createWindow() {
 // Click-through, never focusable, no taskbar entry; only renders while shown.
 let overlay, overlayHide;
 function showOverlay(c) {
-  const bg = !win || !win.isVisible() || win.isMinimized() || !win.isFocused();
+  const bg = !win || win.isDestroyed() || !win.isVisible() || win.isMinimized() || !win.isFocused();
   clearTimeout(overlayHide);
   const hide = () => { if (overlay?.isVisible()) { overlay.webContents.send('core', null); overlay.hide(); } };
   if (!bg) return hide();
@@ -213,7 +215,7 @@ app.whenReady().then(() => {
   const npScript = path.join(root, 'src', 'tools', 'nowplaying.ps1').replace('app.asar', 'app.asar.unpacked');
   let npBusy = false;
   const nowPlaying = () => {
-    if (npBusy || !win?.isFocused()) return; npBusy = true;
+    if (npBusy || !win || win.isDestroyed() || !win.isFocused()) return; npBusy = true;
     require('child_process').execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', npScript], { windowsHide: true, timeout: 8000 }, (err, out) => {
       npBusy = false; let np = {}; try { np = JSON.parse(String(out).trim() || '{}'); } catch {}
       send('nowplaying', np);
@@ -403,7 +405,7 @@ app.whenReady().then(() => {
   });
   // Twitch live indicator, polled while connected.
   setInterval(async () => {
-    if (!twitch.connected() || !win?.isVisible()) return;
+    if (!twitch.connected() || !win || win.isDestroyed() || !win.isVisible()) return;
     try { const s = await twitch.status(); send('twitch', { live: s.startsWith('LIVE'), text: s }); } catch {}
   }, 120000);
   ipcMain.handle('connect:spotify', async () => { try { return { msg: await spotify.connect(win) }; } catch (e) { return { error: e.message }; } });
