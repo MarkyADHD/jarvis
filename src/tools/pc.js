@@ -208,10 +208,15 @@ async function iss() {
 
 const readSettings = () => { try { return JSON.parse(fs.readFileSync(file('settings.json'), 'utf8')); } catch { return {}; } };
 // Presses a key combo like "ctrl+shift+m" or "ctrl+alt+3" (virtual-key codes; modifiers held, released in reverse).
-function combo(spec) {
-  const VKS = { ctrl: 0x11, control: 0x11, shift: 0x10, alt: 0x12, win: 0x5B, space: 0x20, enter: 0x0D, tab: 0x09, esc: 0x1B, home: 0x24, end: 0x23, insert: 0x2D, delete: 0x2E };
+function comboCodes(spec) {
+  const VKS = { ctrl: 0x11, control: 0x11, shift: 0x10, alt: 0x12, win: 0x5B, space: 0x20, enter: 0x0D, tab: 0x09, esc: 0x1B, home: 0x24, end: 0x23, insert: 0x2D, delete: 0x2E,
+    backspace: 0x08, pageup: 0x21, pagedown: 0x22, left: 0x25, up: 0x26, right: 0x27, down: 0x28 };
   const codes = spec.toLowerCase().split('+').map(k => VKS[k] ?? (/^[a-z0-9]$/.test(k) ? k.toUpperCase().charCodeAt(0) : /^f([1-9]|1[0-9]|2[0-4])$/.test(k) ? 0x6F + +k.slice(1) : null));
   if (!codes.length || codes.includes(null)) throw new Error(`Can't press "${spec}"`);
+  return codes;
+}
+function combo(spec) {
+  const codes = comboCodes(spec);
   const ps = `Add-Type -MemberDefinition '[DllImport("user32.dll")]public static extern void keybd_event(byte v,byte s,int f,int e);' -Name K -Namespace W;` +
     codes.map(c => `[W.K]::keybd_event(${c},0,0,0)`).join(';') + ';Start-Sleep -Milliseconds 60;' + codes.slice().reverse().map(c => `[W.K]::keybd_event(${c},0,2,0)`).join(';');
   execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true });
@@ -254,6 +259,25 @@ function calendar(raw, timeoutMs = 30000) {
     .then(ev => ev.length ? ev.map(e => `${when(e)}: ${e.title}`).join('\n') : `nothing in the calendar ${what === 'week' ? 'this week' : what}`);
 }
 
+// Opens an app by name, or a website. getApps: the running app passes its ready-made Start menu list, which saves about a second.
+function openApp(raw, getApps = startApps) {
+  const arg = String(raw).trim().toLowerCase();
+  const target = APPS[arg] ?? (/^https?:\/\/[^\s"'&|<>^]+$/i.test(raw) ? raw : null);
+  if (!target) {                                    // not one of the shortcuts above: look in the Start menu, then his Steam library
+    const name = /^[\w .+&'()-]{2,60}$/.test(arg), app = name && findApp(arg, getApps());
+    if (app) {                                      // Steam and other link shortcuts carry a URL as their id; everything else opens from the Apps folder
+      const link = /^[a-z][\w+.-]*:\/\/[\w\/.?=%-]+$/i.test(app.AppID);
+      spawn(link ? 'cmd.exe' : 'explorer.exe', link ? ['/c', 'start', '""', app.AppID] : ['shell:AppsFolder\\' + app.AppID], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      return `opened ${app.Name}`;
+    }
+    const g = name && steamGames().find(x => x.name.toLowerCase().includes(arg));
+    if (g) return run('game', 'launch ' + g.name);
+    throw new Error(`open: nothing called "${arg}" in the Start menu or his Steam games. It also takes an https URL.`);
+  }
+  spawn('cmd.exe', ['/c', 'start', '""', target], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  return `opened ${arg}`;
+}
+
 function run(action, arg = '') {
   const raw = String(arg).trim();
   arg = String(arg).trim().toLowerCase();
@@ -270,22 +294,7 @@ function run(action, arg = '') {
       if (!['up', 'down', 'mute'].includes(arg)) throw new Error('volume: up|down|mute|0-100');
       keys(VK[arg], arg === 'mute' ? 1 : 5); return `volume ${arg}`;
     }
-    case 'open': {
-      const target = APPS[arg] ?? (/^https?:\/\/[^\s"'&|<>^]+$/i.test(arg) ? arg : null);
-      if (!target) {                                    // not one of the shortcuts above: look in the Start menu, then his Steam library
-        const name = /^[\w .+&'()-]{2,60}$/.test(arg), app = name && findApp(arg, startApps());
-        if (app) {                                      // Steam and other link shortcuts carry a URL as their id; everything else opens from the Apps folder
-          const link = /^[a-z][\w+.-]*:\/\/[\w\/.?=%-]+$/i.test(app.AppID);
-          spawn(link ? 'cmd.exe' : 'explorer.exe', link ? ['/c', 'start', '""', app.AppID] : ['shell:AppsFolder\\' + app.AppID], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-          return `opened ${app.Name}`;
-        }
-        const g = name && steamGames().find(x => x.name.toLowerCase().includes(arg));
-        if (g) return run('game', 'launch ' + g.name);
-        throw new Error(`open: nothing called "${arg}" in the Start menu or his Steam games. It also takes an https URL.`);
-      }
-      spawn('cmd.exe', ['/c', 'start', '""', target], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-      return `opened ${arg}`;
-    }
+    case 'open': return openApp(raw);
     case 'note': {
       const [sub, ...rest] = raw.split(' '); const text = rest.join(' ').trim();
       if (sub === 'add' && text) { fs.appendFileSync(file('notes.jsonl'), JSON.stringify({ at: new Date().toISOString(), text }) + '\n'); return 'noted'; }
@@ -519,6 +528,10 @@ function run(action, arg = '') {
     case 'calendar': return calendar(raw);
     case 'obs': return require('../main/obs').run(raw);   // OBS Studio over its built-in WebSocket server
     case 'hands': return hands(raw);      // barehands board (Jared Rhodenizer, AGPL-3.0, vendored in barehands/)
+    case 'ui': {                          // his hands: "<step> ;; <step>", done by the app's always-open helper (src/main/hands.js)
+      if (!raw) throw new Error('ui "<step> ;; <step> ..."');
+      return require('../main/bridge').call(DATA, 'ui', [raw], 60000);
+    }
     case 'lock':
       spawn('rundll32.exe', ['user32.dll,LockWorkStation'], { detached: true, stdio: 'ignore' }).unref(); return 'locking the PC';
     case 'health': return (async () => {
@@ -539,11 +552,11 @@ function run(action, arg = '') {
       return JSON.stringify({ host: os.hostname(), cpu: os.cpus()[0]?.model.trim(), cores: os.cpus().length,
         ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), freeGB: +(os.freemem() / 2 ** 30).toFixed(1), uptimeH: +(os.uptime() / 3600).toFixed(1) });
     default:
-      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, clipboard, power, clip, clipthat, vod, thumbnail, twitch, discord, hands, business, context, health, doctor, lock, info');
+      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, clipboard, power, clip, clipthat, vod, thumbnail, twitch, discord, hands, business, context, health, doctor, lock, info');
   }
 }
 
-module.exports = { run, APPS, whenMs, whenAt, DATA, findApp };
+module.exports = { run, openApp, comboCodes, VK, APPS, whenMs, whenAt, DATA, findApp };
 if (require.main === module) {
   Promise.resolve().then(() => run(process.argv[2], process.argv.slice(3).join(' ')))
     .then(r => console.log(r), e => { console.error(e.message); process.exit(1); });

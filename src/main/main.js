@@ -16,6 +16,8 @@ const { Spotify } = require('./spotify');
 const { Twitch } = require('./twitch');
 const { Nanoleaf } = require('./nanoleaf');
 const { Calendar } = require('./calendar');
+const { Hands } = require('./hands');
+const instant = require('./instant');
 
 // Dev: JARVIS_USER_DATA=<dir> runs a second, separate copy (own settings and lock) beside the live one, e.g. to measure the HUD.
 if (process.env.JARVIS_USER_DATA) app.setPath('userData', process.env.JARVIS_USER_DATA);
@@ -273,8 +275,36 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('memories', () => vault.all().slice(-50).reverse().map(m => ({ text: m.text, kind: m.kind, importance: m.importance })));
   ipcMain.handle('history', () => db.chat().slice(-100));
-  ipcMain.handle('send', (_e, text, imgs) => { if (typeof text === 'string' && text.trim()) { imgs = Array.isArray(imgs) ? imgs.filter(i => typeof i === 'string').slice(0, 5) : []; db.addChat('user', imgs.length ? `${text}  [${imgs.length} image(s) attached]` : text); ring('thinking'); claude.send(text, imgs); } });
-  ipcMain.handle('cancel', () => { claude.cancel(); speech.cancel(); sentences.reset(); });
+  // The instant lane (instant.js): plain commands are done by his hands straight away; anything else, or anything that
+  // fails, goes to Claude as before. Claude is told what was done, so "now close it again" still makes sense to him.
+  const did = [];
+  const toClaude = (text, imgs, extra = '') => {
+    const notes = [...did.splice(0).map(d => 'You already did this for him: ' + d), ...(extra ? [extra] : [])];
+    ring('thinking'); claude.send(notes.length ? `[${notes.join('. ')}]\n${text}` : text, imgs);
+  };
+  const instantly = async (text, steps) => {
+    const t0 = Date.now();
+    try {
+      const out = await hands.steps(steps), r = instant.reply(steps);
+      console.log(`[jarvis] instant: ${steps.map(s => s.split(' ')[0]).join(', ')} in ${Date.now() - t0} ms`);
+      did.push(out.replace(/\n/g, '; ')); if (did.length > 5) did.shift();
+      db.addChat('jarvis', r.text); if (r.speak) say(r.text); send('done', { text: r.text, error: null });
+    } catch (e) {
+      if (/stopped by him/.test(e.message)) return send('done', { text: '', error: 'cancelled' });
+      console.log('[jarvis] instant failed, asking Claude:', e.message);
+      toClaude(text, [], 'Your instant hands just tried this and ' + e.message + '. Finish it another way, and do not repeat the parts already done');
+    }
+  };
+  const plan = text => instant.match(text, { apps: hands.apps, spotify: spotify.connected() });
+  ipcMain.handle('send', (_e, text, imgs) => {
+    if (typeof text !== 'string' || !text.trim()) return;
+    imgs = Array.isArray(imgs) ? imgs.filter(i => typeof i === 'string').slice(0, 5) : [];
+    db.addChat('user', imgs.length ? `${text}  [${imgs.length} image(s) attached]` : text);
+    const steps = !imgs.length && !claude.busy && !claude.localBusy && plan(text);
+    if (steps) return void instantly(text, steps);
+    toClaude(text, imgs);
+  });
+  ipcMain.handle('cancel', () => { hands.cancel(); claude.cancel(); speech.cancel(); sentences.reset(); });
   // Settings (non-secret, settings.json) + ElevenLabs key encrypted with Windows DPAPI via safeStorage (elevenlabs.key).
   const dataDir = path.join(app.getPath('userData'), 'data');
   const setFile = path.join(dataDir, 'settings.json'), keyFile = path.join(dataDir, 'elevenlabs.key');
@@ -293,6 +323,9 @@ app.whenReady().then(() => {
   const spotify = new Spotify(dataDir, () => readSet().spotifyClientId || process.env.JARVIS_SPOTIFY_CLIENT_ID || '');
   const twitch = new Twitch(dataDir, () => ({ id: readSet().twitchClientId || '', secret: loadSecret(twSecretFile)?.secret || '' }));
   const nanoleaf = new Nanoleaf(dataDir, () => (readSet().nanoleafIp || '').trim());
+  // His hands: one helper kept open for keys, typing and pressing buttons by name (hands.js). Lights and Spotify are answered here.
+  const hands = new Hands((a, b) => a === 'spotify' ? (([, k, q]) => spotify.play(q, k))(/^play (\S+) (.+)$/.exec(b)) : require('../tools/pc').run(a, b));
+  setTimeout(() => hands.start(), 2500); app.on('will-quit', () => hands.stop());
   // iCloud calendar (calendar.js): login encrypted in dataDir like the others; pc.js calendar reaches it through the bridge.
   const calendar = new Calendar(dataDir);
   ipcMain.handle('connect:calendar', async (_e, email, pw) => {
@@ -384,7 +417,7 @@ app.whenReady().then(() => {
   ipcMain.handle('hands', async () => { try { return { msg: await openHands() }; } catch (e) { return { error: e.message }; } });
   bridge.serve(dataDir, {
     'hands.open': () => openHands(), 'hands.close': () => { handsWin?.close(); return 'board closed'; },
-    'nanoleaf': a => nanoleaf.run(a),
+    'nanoleaf': a => nanoleaf.run(a), 'ui': s => hands.steps(s),
     'spotify.play': (q, kind) => spotify.play(q, kind), 'spotify.queue': q => spotify.queue(q), 'spotify.now': () => spotify.now(),
     'spotify.like': () => spotify.like(), 'spotify.shuffle': on => spotify.shuffle(on),
     'twitch.status': () => twitch.status(), 'twitch.clip': () => twitch.clip(), 'twitch.ad': s => twitch.ad(s),
@@ -401,7 +434,7 @@ app.whenReady().then(() => {
   const QUICK = { media: /^(play|pause|next|previous)$/, volume: /^(up|down|mute)$/, lights: /^(on|off|status)$/ };
   ipcMain.handle('pc:quick', async (_e, action, arg) => {
     if (!QUICK[action]?.test(String(arg))) return { error: 'not allowed' };
-    try { return { result: await runPc(action, String(arg)) }; } catch (e) { return { error: e.message }; }
+    try { return { result: await (action === 'lights' ? runPc(action, String(arg)) : hands.step(`${action} ${arg}`)) }; } catch (e) { return { error: e.message }; }
   });
   // Twitch live indicator, polled while connected.
   setInterval(async () => {
@@ -481,6 +514,15 @@ app.whenReady().then(() => {
   ipcMain.handle('voice', (_e, on) => { if (typeof on === 'boolean') { voiceOn = on; if (!on) speech.cancel(); } return { on: voiceOn, engine: speech.engine() }; });
   // Hearing: renderer captures the mic (16 kHz mono float PCM), main transcribes locally.
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'media'));
+  // He has paused: transcribe what there is so far. A plain, harmless command (instant.early) is acted on now instead of
+  // waiting to be sure he has finished; otherwise the HUD keeps listening. wake: hands-free phrases must start with "Jarvis".
+  ipcMain.handle('peek', async (_e, pcm, wake) => {
+    try {
+      const text = await stt.transcribe(pcm instanceof Float32Array ? pcm : new Float32Array(pcm));
+      if (wake && !/^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b/i.test(text)) return {};
+      return !claude.busy && instant.early(plan(text)) ? { text: text.replace(/^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*/i, '') } : {};
+    } catch { return {}; }
+  });
   ipcMain.handle('transcribe', async (_e, pcm) => {
     try { return { text: await stt.transcribe(pcm instanceof Float32Array ? pcm : new Float32Array(pcm)) }; }
     catch (e) { return { error: String(e.message || e) }; }
