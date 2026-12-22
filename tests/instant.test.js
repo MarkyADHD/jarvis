@@ -34,3 +34,8 @@ test('steps stop at the first failure and say what was already done', async () =
   assert.deepEqual(ran, ['click File', 'click Nope']);
   await assert.rejects(h.steps('dance'), /no such step/);
 });
+
+test('a browser that is not installed is an error, not a false "opened"', () => {
+  const { openApp } = require('../src/tools/pc');
+  assert.throws(() => openApp('chrome', () => [{ Name: 'Brave', AppID: 'Brave' }]), /chrome isn't installed/);
+});

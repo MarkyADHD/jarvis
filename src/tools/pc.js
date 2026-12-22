@@ -12,7 +12,7 @@ const VK = { play: 0xB3, pause: 0xB3, playpause: 0xB3, next: 0xB0, previous: 0xB
 const APPS = {
   spotify: 'spotify:', discord: 'discord:', steam: 'steam:', chrome: 'chrome', edge: 'msedge', brave: 'brave',
   explorer: 'explorer', files: 'explorer', notepad: 'notepad', calculator: 'calc', calc: 'calc', settings: 'ms-settings:',
-  'task manager': 'taskmgr', taskmgr: 'taskmgr', youtube: 'https://www.youtube.com', gmail: 'https://mail.google.com',
+  'task manager': 'taskmgr', taskmgr: 'taskmgr', youtube: 'https://www.youtube.com', gmail: 'https://mail.google.com', browser: 'https://www.google.com',
 };
 
 // keys(vk, times) or keys([[vk, times], ...]): every press in ONE PowerShell (each launch costs about a second).
@@ -262,6 +262,8 @@ function calendar(raw, timeoutMs = 30000) {
 // Opens an app by name, or a website. getApps: the running app passes its ready-made Start menu list, which saves about a second.
 function openApp(raw, getApps = startApps) {
   const arg = String(raw).trim().toLowerCase();
+  // Windows only shows an error box for a browser that isn't there, and he used to say "opened" anyway.
+  if (/^(chrome|edge|brave)$/.test(arg)) { const apps = getApps(); if (apps.length && !findApp(arg, apps)) throw new Error(`${arg} isn't installed on this PC`); }
   const target = APPS[arg] ?? (/^https?:\/\/[^\s"'&|<>^]+$/i.test(raw) ? raw : null);
   if (!target) {                                    // not one of the shortcuts above: look in the Start menu, then his Steam library
     const name = /^[\w .+&'()-]{2,60}$/.test(arg), app = name && findApp(arg, getApps());
