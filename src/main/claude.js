@@ -104,7 +104,10 @@ class Claude extends EventEmitter {
     const site = require('./vault').website(); if (site) args.push('--add-dir', site);   // business manager: his website folder
     const q = a => (this.shell ? JSON.stringify(a.replace(/\r?\n/g, ' ')) : a);   // only the cmd.exe fallback needs quoting
     if (this.sessionId) args.push('--resume', this.sessionId);
-    this.proc = spawn(this.bin, args.map(q), { cwd: this.cwd || ROOT, stdio: ['pipe', 'pipe', 'pipe'], shell: this.shell, windowsHide: true });
+    // Always his Claude sign-in: an old ANTHROPIC_API_KEY saved in Windows wins over it, gets refused (401), and Jarvis then
+    // blamed an "expired sign-in" that was fine (found 2026-12-22).
+    const env = { ...process.env }; for (const k of Object.keys(env)) if (/^ANTHROPIC_(API_KEY|AUTH_TOKEN)$/i.test(k)) delete env[k];
+    this.proc = spawn(this.bin, args.map(q), { cwd: this.cwd || ROOT, env, stdio: ['pipe', 'pipe', 'pipe'], shell: this.shell, windowsHide: true });
     let buf = '';
     const self = this.proc;
     this.proc.stdout.on('data', d => {

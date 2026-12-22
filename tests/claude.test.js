@@ -68,3 +68,15 @@ test('Stop with nothing running keeps the warm process; a sign-in failure says s
   d.handle('{"type":"result","result":"Failed to authenticate: OAuth session expired and could not be refreshed","is_error":true}');
   assert.match(said, /sign-in has expired/); assert.ok(d.localUntil - Date.now() <= 300e3);
 });
+
+test('a saved API key never reaches Claude, so his sign-in is always used', async () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  if (process.platform === 'win32') return;   // the stand-in "claude" below is a shell script
+  const bin = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'jv-')), 'claude');
+  fs.writeFileSync(bin, '#!/bin/sh\nread line\necho "{\\"type\\":\\"result\\",\\"result\\":\\"key:$ANTHROPIC_API_KEY\\"}"\n', { mode: 0o755 });
+  process.env.ANTHROPIC_API_KEY = 'old';
+  try {
+    const c = new Claude(bin), done = new Promise(r => c.on('done', r)); c.send('hi');
+    assert.equal((await done).text, 'key:'); c.cancel(true);
+  } finally { delete process.env.ANTHROPIC_API_KEY; }
+});
