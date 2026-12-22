@@ -48,7 +48,8 @@ class Hands {
         const before = more && await this.ask('windows');
         let r; try { r = pc.openApp(arg, () => this.apps); } catch { await this.refresh(); r = pc.openApp(arg, () => this.apps); }   // installed since launch?
         // Another step follows: give it its window first. Already open = no new window, so carry on after 4 s with that one in front.
-        if (more) { for (let i = 0; i < 40 && await this.ask('windows') === before; i++) await wait(100); await this.ask('focus', arg).catch(() => {}); await wait(150); }
+        if (more) { for (let i = 0; i < 40 && await this.ask('windows') === before; i++) await wait(100); await this.ask('focus', arg).catch(() => {}); await wait(150);
+          if (/^notepad$/i.test(arg)) { await this.ask('combo', pc.comboCodes('ctrl+n')); await wait(250); } }   // Notepad reopens his old notes: never type into those
         return r;
       }
       case 'focus': case 'close': case 'click': case 'read': case 'type': return this.ask(v, v === 'type' ? rest : arg);

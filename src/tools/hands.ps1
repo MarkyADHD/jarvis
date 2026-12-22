@@ -20,7 +20,8 @@ public static class Hands {
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
-  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr c);
+  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
   [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] static extern void mouse_event(int f, int x, int y, int d, IntPtr e);
   [DllImport("user32.dll")] static extern void keybd_event(byte v, byte s, int f, IntPtr e);
@@ -30,7 +31,7 @@ public static class Hands {
   [StructLayout(LayoutKind.Sequential)] struct INPUT { public int type; public KEY k; }
   [StructLayout(LayoutKind.Sequential)] struct KEY { public ushort vk; public ushort scan; public int flags; public int time; public IntPtr extra; public int pad1; public int pad2; }
   static int me;
-  public static void Init(int jarvis) { me = jarvis; SetProcessDPIAware(); }
+  public static void Init(int jarvis) { me = jarvis; SetProcessDpiAwarenessContext(new IntPtr(-4)); SetThreadDpiAwarenessContext(new IntPtr(-4)); }   // per monitor: his screens are scaled differently (175% and 100%)
 
   // Real app windows, front to back. Jarvis's own are left out: "click Save" never means the HUD.
   public static List<Win> Windows() {
@@ -53,7 +54,7 @@ public static class Hands {
     var n = Flat(q); var ws = Windows(); if (n == "") return null;
     Func<Win, string> tail = w => w.Title.Split(new[] { " - ", " | ", " \u2014 ", " \u2013 " }, StringSplitOptions.None).Last();
     return ws.FirstOrDefault(w => Flat(w.Proc) == n || Flat(w.Proc) == n.Replace(" ", "")) ?? ws.FirstOrDefault(w => Flat(tail(w)) == n)
-      ?? ws.FirstOrDefault(w => Word(tail(w), n) || Word(w.Proc, n)) ?? (appOnly ? null : ws.FirstOrDefault(w => Word(w.Title, n)));
+      ?? ws.FirstOrDefault(w => Word(tail(w), n) || Word(w.Proc, n) || (n.Length > 2 && Flat(w.Proc).StartsWith(n.Replace(" ", "")))) ?? (appOnly ? null : ws.FirstOrDefault(w => Word(w.Title, n)));
   }
   static void Front(Win w) {
     if (GetForegroundWindow() == w.H) return;
