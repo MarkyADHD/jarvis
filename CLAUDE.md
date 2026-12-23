@@ -115,6 +115,8 @@ Jarvis's own code -- both can be true in the same session.
 - `src/main/spotify.js`, `twitch.js`, `oauth.js` -- integrations; tokens encrypted with DPAPI.
 - `src/main/bridge.js` -- file bridge letting pc.js ask the running app to act (no network port).
 - `src/main/reminders.js`, `calendar.js`, `obs.js` -- reminder rules, iCloud calendar (CalDAV), OBS Studio (obs-websocket v5).
+- `src/main/update.js` -- self-update: a source copy fast-forwards to every push to `main` once CI passes; an installed
+  copy silently installs the latest GitHub release. Both wait until he's away and nothing is running.
 - `src/tools/pc.js` -- the single command Claude may run.
 - `src/renderer/` -- the HUD (`hud.html`, `hud.js`, `clip.js`).
 - `docs/build-ledger.md` -- what's built and how it was tested. Keep it current.
@@ -156,6 +158,10 @@ For read-only diagnosis, do not edit any files.
 version and `VERSION` in step when shipping. Before any push, scan the diff for keys/tokens; `git add`
 specific files only. Mark asked on 2026-09-26 to work from the files on his PC rather than GitHub, so
 don't push unless he asks.
+
+**A push to `main` goes live on his PC by itself** (and a release goes live on everyone's installed copy), so push only
+finished work. Edits left unreleased in the live folder are kept, but if a push touches the same file the update stops
+and tells him, so release or undo them.
 
 ## Memory
 

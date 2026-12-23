@@ -25,6 +25,8 @@ Jarvis v3 is a desktop app (Electron) with Claude as the brain, or any local AI 
   local model. **Settings > Scan PC** lists every model in Ollama, LM Studio, llama.cpp, Jan, KoboldCpp or any
   OpenAI-compatible server (address ending in `/v1`). Local mode can run PC commands but has no web search or file editing.
 - **Works on himself:** ask him to fix or add something and he edits his own code, checks it and tells you what changed.
+- **Updates himself:** new versions install on their own while you're away from the PC, or say "update yourself".
+  Turn it off by right-clicking the tray icon and unticking **Update automatically**.
 
 ## What you'll need
 
