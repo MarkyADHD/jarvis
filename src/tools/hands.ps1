@@ -17,6 +17,8 @@ public static class Hands {
   [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(int a, int b, bool on);
+  [DllImport("kernel32.dll")] static extern int GetCurrentThreadId();
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int m, IntPtr w, IntPtr l);
@@ -59,10 +61,16 @@ public static class Hands {
   static void Front(Win w) {
     if (GetForegroundWindow() == w.H) return;
     if (IsIconic(w.H)) ShowWindow(w.H, 9);
-    keybd_event(0xE8, 0, 0, IntPtr.Zero); keybd_event(0xE8, 0, 2, IntPtr.Zero);   // an unassigned key: Windows only lets the last program with input change the front window
-    SetForegroundWindow(w.H);
-    for (int i = 0; i < 20 && GetForegroundWindow() != w.H; i++) Thread.Sleep(10);
-    if (GetForegroundWindow() != w.H) throw new Exception("Windows would not bring " + w.Title + " to the front");
+    // Windows can refuse, or another window can pop up over it at that very moment (1 in 20 on the test machine): ask again, up to 5 times.
+    for (int go = 0; go < 5; go++) {
+      keybd_event(0xE8, 0, 0, IntPtr.Zero); keybd_event(0xE8, 0, 2, IntPtr.Zero);   // an unassigned key: Windows only lets the last program with input change the front window
+      int pid, other = go == 0 ? 0 : GetWindowThreadProcessId(GetForegroundWindow(), out pid), mine = GetCurrentThreadId();
+      if (other != 0) AttachThreadInput(mine, other, true);   // from the second go: borrow the front window's right to hand over
+      try { SetForegroundWindow(w.H); } finally { if (other != 0) AttachThreadInput(mine, other, false); }
+      for (int i = 0; i < 20 && GetForegroundWindow() != w.H; i++) Thread.Sleep(10);
+      if (GetForegroundWindow() == w.H) return;
+    }
+    throw new Exception("Windows would not bring " + w.Title + " to the front");
   }
   // The window he means: whatever is in front, or the one behind Jarvis if the HUD is in front.
   static Win Target(bool front) {
