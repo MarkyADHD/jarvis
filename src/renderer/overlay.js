@@ -4,6 +4,6 @@ let run = false;
 function frame(t) { if (!run) return; drawReactor(t); requestAnimationFrame(frame); }
 jarvis.onCore(c => {
   if (!c) { run = false; return; }
-  S.mode = c.mode; S.energy = Math.max(S.energy, c.energy || 0);
+  S.mode = c.mode; S.mouth = c.mouth; S.energy = Math.max(S.energy, c.energy || 0);
   if (!run) { run = true; requestAnimationFrame(frame); }
 });

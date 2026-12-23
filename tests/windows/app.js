@@ -12,7 +12,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   const ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r, x) => { ws.onopen = r; ws.onerror = x; });
   let n = 0; const wants = new Map(); ws.onmessage = m => { const d = JSON.parse(m.data); wants.get(d.id)?.(d.result); };
   const js = expression => new Promise(r => { wants.set(++n, x => r(x?.result?.value)); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); });
-  await wait(12000);   // boot sequence, helper and Start menu list
+  await wait(os.uptime() < 700 ? 50000 : 12000);   // boot sequence, helper and Start menu list; on a freshly started PC the HUD also reloads itself at 15 and 45 s ("boot repaint"), which would lose a reply
   const say = async t => { const t0 = Date.now(), r = await js(`new Promise(r => { let on = true; jarvis.onDone(d => { if (on) { on = false; r(JSON.stringify(d)); } }); jarvis.send(${JSON.stringify(t)}); setTimeout(() => r('"timeout"'), 45000); })`); return { ...JSON.parse(r), ms: Date.now() - t0 }; };
   const eyes = new Hands(); let bad = 0;
   const check = async (t, ok) => { const r = await say(t); await wait(1500); let pass; try { pass = await ok(r); } catch (e) { pass = false; r.why = e.message; } if (!pass) bad++; console.log(`${pass ? 'ok    ' : 'FAILED'} "${t}" done in ${r.ms} ms ${JSON.stringify(r)}`); };
