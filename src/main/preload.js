@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('jarvis', {
   onNowPlaying: f => ipcRenderer.on('nowplaying', (_e, n) => f(n)),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: s => ipcRenderer.invoke('settings:set', s),
+  chooseMemory: () => ipcRenderer.invoke('memory:choose'),
   localModels: extra => ipcRenderer.invoke('local:models', extra),
   connect: which => ipcRenderer.invoke('connect:' + (['twitch', 'nanoleaf', 'keylight'].includes(which) ? which : 'spotify')),
   clips: {
