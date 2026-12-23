@@ -10,7 +10,7 @@ const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${
 const S = {
   mode: 'idle', energy: 0, heat: 0,           // heat: smoothed "busy" level used for speeds
   stats: { cpu: 0, mem: 0, cores: [], disks: [], net: [] }, coresS: [], peaks: [],
-  status: null, memories: [], cpuHist: Array(90).fill(0),
+  status: null, memories: [],
   mx: 0, my: 0, px: 0, py: 0,                 // mouse target + smoothed parallax
   booted: false, bootAt: 0, glitch: 0,
 };
@@ -231,26 +231,5 @@ function drawReactor(t) {
     g.fillText(S.mode === 'idle' ? 'ALL SYSTEMS NOMINAL' : S.mode === 'thinking' ? 'PROCESSING REQUEST' : S.mode === 'listening' ? 'LISTENING' : 'TRANSMITTING', 0, fs * 0.85);
   });
 
-  // callouts with leader lines (real values)
-  if (w > 700) layer(g, 6, () => {
-    const st = S.status, mem = st ? st.memories : '-';
-    const items = [
-      { a: rad(-38), label: 'NEURAL LINK', value: st ? (st.claude.connected ? 'CLAUDE ONLINE' : 'OFFLINE') : '…', side: 1 },
-      { a: rad(212), label: 'MEMORY CORE', value: `${mem} ENGRAMS`, side: -1 },
-      { a: rad(35), label: 'PROCESSOR LOAD', value: `${S.stats.cpu}% · ${S.stats.cores.length} CORES`, side: 1 },
-      { a: rad(145), label: 'RAM ALLOCATION', value: `${S.stats.mem}% OF ${S.stats.memGB || '-'} GB`, side: -1 },
-    ];
-    g.font = '10px Consolas, monospace'; g.textBaseline = 'alphabetic';
-    for (const it of items) {
-      const [x0, y0] = P(it.a, R * 1.02), [x1, y1] = P(it.a, R * 1.16), x2 = x1 + it.side * R * 0.28;
-      g.strokeStyle = rgba(C.cyan, 0.55); g.lineWidth = 1;
-      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.lineTo(x2, y1); g.stroke();
-      g.fillStyle = C.cyan; g.beginPath(); g.arc(x0, y0, 2.5, 0, TAU); g.fill();
-      g.textAlign = it.side > 0 ? 'right' : 'left';
-      g.fillStyle = rgba(C.cyan, 0.65); g.fillText(it.label, x2, y1 - 16);
-      g.font = '600 12px Bahnschrift, sans-serif'; g.fillStyle = C.white; g.fillText(it.value, x2, y1 - 3);
-      g.font = '10px Consolas, monospace';
-    }
-  });
   g.restore();
 }

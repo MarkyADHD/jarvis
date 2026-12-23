@@ -24,7 +24,7 @@ list of actions is in your system prompt. The ones people ask for most:
 - `obs status|scenes|scene <name>|record start|stop|replay save|mute <source>` (confirm before `obs stream start|stop`)
 - `weather [city]`, `time [city]`, `news [topic]`, `convert 100 gbp usd`, `briefing`
 - `power sleep|shutdown|restart` (always confirm with him first), `lock`
-- `twitch status|clip|title <text>`, `clipthat`, `vod latest`
+- `twitch status|ad|title <text>|category <game>`
 - `remember <fact>`, `recall <words>`, `context`, `health`, `doctor`
 
 The command prints Jarvis's result text. Say it back in one or two spoken

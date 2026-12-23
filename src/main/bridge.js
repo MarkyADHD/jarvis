@@ -19,7 +19,7 @@ function serve(dataDir, handlers) {
       Promise.resolve().then(() => h(...(req.args || []))).then(result => done({ result }), e => done({ error: e.message }));
     }
   };
-  return setInterval(tick, 300);
+  return setInterval(tick, 60);
 }
 
 // Client side (used by pc.js). Resolves with the handler's result, rejects on error/timeout.
@@ -39,7 +39,7 @@ function call(dataDir, cmd, args = [], timeoutMs = 30000) {
         clearInterval(poll); fs.rmSync(path.join(dir, `req-${id}.json`), { force: true });
         fail(new Error('The Jarvis app did not answer. Is it running?'));
       }
-    }, 150);
+    }, 40);
   });
 }
 

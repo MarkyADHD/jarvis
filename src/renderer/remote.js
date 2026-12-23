@@ -27,16 +27,11 @@
   })();
   window.jarvis = {
     status: call('status'), history: call('history'), send: call('send'), cancel: call('cancel'), stats: call('stats'),
-    memories: call('memories'), agenda: call('agenda'), voice: call('voice'), say: call('say'), transcribe: call('transcribe'),
+    memories: call('memories'), agenda: call('agenda'), voice: call('voice'), say: call('say'), transcribe: call('transcribe'), peek: call('peek'),
     getSettings: call('settings:get'), setSettings: call('settings:set'), connect: w => call('connect:' + w)(),
     quick: call('pc:quick'), core: () => {},
     onAudio: on('audio'), onTool: on('tool'), onReminder: on('reminder'), onUi: on('ui'), onNowPlaying: on('nowplaying'),
     onNotice: on('notice'), onTwitch: on('twitch'), onPtt: on('ptt'), onAnim: on('anim'), onPttHold: on('ptt-hold'),
     onDelta: on('delta'), onCore: on('core'), onDone: on('done'), onWork: on('work'),
-    clips: {
-      pick: call('clips:pick'), caption: call('clips:caption'), export: call('clips:export'), facecam: call('clips:facecam'),
-      layouts: call('layouts:get'), saveLayouts: call('layouts:save'), reveal: call('clips:reveal'), moments: call('clips:moments'),
-      thumb: call('clips:thumb'), download: call('clips:download'), onStatus: on('clips:status'), onProgress: on('clips:progress'),
-    },
   };
 })();

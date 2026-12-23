@@ -36,7 +36,7 @@ Practical rules regardless of tone: don't introduce yourself repeatedly,
 don't greet with "good morning/evening" unprompted, don't ask pointless
 clarifying questions when a useful answer or action is possible, be
 confident when the answer is obvious and honest when uncertain. To
-control Spotify, media, lights, Discord, Twitch, clips or the PC, use
+control Spotify, media, lights, Discord, Twitch or the PC, use
 `node src/tools/pc.js <action>` (the only command the app lets Claude run;
 its actions are listed in `src/main/claude.js`'s persona) rather than
 reimplementing any of that.
@@ -59,8 +59,7 @@ went.
 
 **Where generated projects go:** every such deliverable is its own
 subfolder under `C:\Users\<user>\Desktop\Jarvis Projects\<project
-name>\` -- never inside this repo (`C:\AI-Agent`) itself. Clips and
-thumbnails go to `Desktop\Jarvis Clips`. Create the project's subfolder
+name>\` -- never inside this repo (`C:\AI-Agent`) itself. Create the project's subfolder
 yourself if it does not already exist.
 
 When a follow-up question asks for the same fact restated differently
@@ -111,12 +110,15 @@ Jarvis's own code -- both can be true in the same session.
 - `src/main/claude.js` -- warm Claude Code session (stream-json), persona, allowed tools.
 - `src/main/voice.js` -- speech out: ElevenLabs first, local Piper (`piper_runtime`, `voices`) fallback.
 - `src/main/stt.js` -- speech in: local Whisper (transformers.js).
-- `src/main/clips.js`, `thumbs.js` -- Clip Studio engine (FFmpeg, yt-dlp) and thumbnails.
 - `src/main/spotify.js`, `twitch.js`, `oauth.js` -- integrations; tokens encrypted with DPAPI.
 - `src/main/bridge.js` -- file bridge letting pc.js ask the running app to act (no network port).
 - `src/main/reminders.js`, `calendar.js`, `obs.js` -- reminder rules, iCloud calendar (CalDAV), OBS Studio (obs-websocket v5).
+- `src/main/update.js` -- self-update: a source copy fast-forwards to every push to `main` once CI passes; an installed
+  copy silently installs the latest GitHub release. Both wait until he's away and nothing is running.
+- `src/main/instant.js`, `hands.js`, `src/tools/hands.ps1` -- computer control: plain commands done without Claude, apps used by button name.
 - `src/tools/pc.js` -- the single command Claude may run.
-- `src/renderer/` -- the HUD (`hud.html`, `hud.js`, `clip.js`).
+- Clipping lives in its own app since 3.3.0: github.com/MarkyADHD/LocalClip.
+- `src/renderer/` -- the HUD (`hud.html`, `hud.js`).
 - `docs/build-ledger.md` -- what's built and how it was tested. Keep it current.
 
 ## Safety authority
@@ -157,6 +159,10 @@ version and `VERSION` in step when shipping. Before any push, scan the diff for 
 specific files only. Mark asked on 2026-09-26 to work from the files on his PC rather than GitHub, so
 don't push unless he asks.
 
+**A push to `main` goes live on his PC by itself** (and a release goes live on everyone's installed copy), so push only
+finished work. Edits left unreleased in the live folder are kept, but if a push touches the same file the update stops
+and tells him, so release or undo them.
+
 ## Memory
 
 v3's memory is a folder of markdown notes (`Vault`, see `src/main/vault.js`), in `C:\Users\<user>\JarvisMemory` unless
@@ -172,8 +178,6 @@ It lived on E: until that drive died on 23 Dec 2026: don't read or repair E:. Me
   keep it that way.
 - **Audio:** never force a 16 kHz `AudioContext`; some interfaces (his GoXLR) error. Record at the native
   rate and downsample (`to16k` in hud.js).
-- **Whisper timestamps** return nothing over steady background noise (game audio); `clips.caption` falls
-  back to plain text spread over the window. Chunk only audio longer than 30s.
 - **PowerShell from Node:** `$null` becomes `''` for string parameters (use `[NullString]::Value`);
   `CredEnumerate` filters only allow a trailing `*`; `Set-Content -Encoding utf8` adds a BOM that breaks
   `#!` scripts. Prefer writing files from Node.

@@ -1,7 +1,7 @@
 name: CI
 
 # Jarvis v3 (Electron/Node). Unit tests only: the live parts (Claude login, microphone, Spotify,
-# Twitch, lights, FFmpeg exports) need real hardware and accounts a hosted runner doesn't have.
+# Twitch, lights) need real hardware and accounts a hosted runner doesn't have.
 
 on:
   push:
@@ -22,3 +22,33 @@ jobs:
         run: for f in $(git ls-files 'src/**/*.js' 'tests/*.js'); do node --check "$f"; done
       - name: Run tests (no Electron download needed)
         run: node --test tests/*.test.js
+
+  hands:
+    name: Computer control on a real Windows desktop
+    if: github.event_name == 'pull_request'   # slow, and Jarvis's self-update waits for every check on main
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Hands (buttons, typing, Notepad, Explorer, Edge)
+        run: node tests/windows/hands.js
+
+  app:
+    name: Whole app and hearing on Windows
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci || npm install
+      - name: Speech model downloads and understands a command
+        run: node tests/windows/hearing.js
+        continue-on-error: ${{ github.event_name == 'push' }}   # a download outage must not hold back self-updates from main
+      - name: Whole app, by typed command
+        if: always()
+        run: node tests/windows/app.js

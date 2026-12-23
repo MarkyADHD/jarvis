@@ -12,7 +12,7 @@ const VK = { play: 0xB3, pause: 0xB3, playpause: 0xB3, next: 0xB0, previous: 0xB
 const APPS = {
   spotify: 'spotify:', discord: 'discord:', steam: 'steam:', chrome: 'chrome', edge: 'msedge', brave: 'brave',
   explorer: 'explorer', files: 'explorer', notepad: 'notepad', calculator: 'calc', calc: 'calc', settings: 'ms-settings:',
-  'task manager': 'taskmgr', taskmgr: 'taskmgr', youtube: 'https://www.youtube.com', gmail: 'https://mail.google.com',
+  'task manager': 'taskmgr', taskmgr: 'taskmgr', youtube: 'https://www.youtube.com', gmail: 'https://mail.google.com', browser: 'https://www.google.com',
 };
 
 // keys(vk, times) or keys([[vk, times], ...]): every press in ONE PowerShell (each launch costs about a second).
@@ -208,10 +208,15 @@ async function iss() {
 
 const readSettings = () => { try { return JSON.parse(fs.readFileSync(file('settings.json'), 'utf8')); } catch { return {}; } };
 // Presses a key combo like "ctrl+shift+m" or "ctrl+alt+3" (virtual-key codes; modifiers held, released in reverse).
-function combo(spec) {
-  const VKS = { ctrl: 0x11, control: 0x11, shift: 0x10, alt: 0x12, win: 0x5B, space: 0x20, enter: 0x0D, tab: 0x09, esc: 0x1B, home: 0x24, end: 0x23, insert: 0x2D, delete: 0x2E };
+function comboCodes(spec) {
+  const VKS = { ctrl: 0x11, control: 0x11, shift: 0x10, alt: 0x12, win: 0x5B, space: 0x20, enter: 0x0D, tab: 0x09, esc: 0x1B, home: 0x24, end: 0x23, insert: 0x2D, delete: 0x2E,
+    backspace: 0x08, pageup: 0x21, pagedown: 0x22, left: 0x25, up: 0x26, right: 0x27, down: 0x28 };
   const codes = spec.toLowerCase().split('+').map(k => VKS[k] ?? (/^[a-z0-9]$/.test(k) ? k.toUpperCase().charCodeAt(0) : /^f([1-9]|1[0-9]|2[0-4])$/.test(k) ? 0x6F + +k.slice(1) : null));
   if (!codes.length || codes.includes(null)) throw new Error(`Can't press "${spec}"`);
+  return codes;
+}
+function combo(spec) {
+  const codes = comboCodes(spec);
   const ps = `Add-Type -MemberDefinition '[DllImport("user32.dll")]public static extern void keybd_event(byte v,byte s,int f,int e);' -Name K -Namespace W;` +
     codes.map(c => `[W.K]::keybd_event(${c},0,0,0)`).join(';') + ';Start-Sleep -Milliseconds 60;' + codes.slice().reverse().map(c => `[W.K]::keybd_event(${c},0,2,0)`).join(';');
   execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true });
@@ -254,6 +259,27 @@ function calendar(raw, timeoutMs = 30000) {
     .then(ev => ev.length ? ev.map(e => `${when(e)}: ${e.title}`).join('\n') : `nothing in the calendar ${what === 'week' ? 'this week' : what}`);
 }
 
+// Opens an app by name, or a website. getApps: the running app passes its ready-made Start menu list, which saves about a second.
+function openApp(raw, getApps = startApps) {
+  const arg = String(raw).trim().toLowerCase();
+  // Windows only shows an error box for a browser that isn't there, and he used to say "opened" anyway.
+  if (/^(chrome|edge|brave)$/.test(arg)) { const apps = getApps(); if (apps.length && !findApp(arg, apps)) throw new Error(`${arg} isn't installed on this PC`); }
+  const target = APPS[arg] ?? (/^https?:\/\/[^\s"'&|<>^]+$/i.test(raw) ? raw : null);
+  if (!target) {                                    // not one of the shortcuts above: look in the Start menu, then his Steam library
+    const name = /^[\w .+&'()-]{2,60}$/.test(arg), app = name && findApp(arg, getApps());
+    if (app) {                                      // Steam and other link shortcuts carry a URL as their id; everything else opens from the Apps folder
+      const link = /^[a-z][\w+.-]*:\/\/[\w\/.?=%-]+$/i.test(app.AppID);
+      spawn(link ? 'cmd.exe' : 'explorer.exe', link ? ['/c', 'start', '""', app.AppID] : ['shell:AppsFolder\\' + app.AppID], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      return `opened ${app.Name}`;
+    }
+    const g = name && steamGames().find(x => x.name.toLowerCase().includes(arg));
+    if (g) return run('game', 'launch ' + g.name);
+    throw new Error(`open: nothing called "${arg}" in the Start menu or his Steam games. It also takes an https URL.`);
+  }
+  spawn('cmd.exe', ['/c', 'start', '""', target], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  return `opened ${arg}`;
+}
+
 function run(action, arg = '') {
   const raw = String(arg).trim();
   arg = String(arg).trim().toLowerCase();
@@ -270,22 +296,7 @@ function run(action, arg = '') {
       if (!['up', 'down', 'mute'].includes(arg)) throw new Error('volume: up|down|mute|0-100');
       keys(VK[arg], arg === 'mute' ? 1 : 5); return `volume ${arg}`;
     }
-    case 'open': {
-      const target = APPS[arg] ?? (/^https?:\/\/[^\s"'&|<>^]+$/i.test(arg) ? arg : null);
-      if (!target) {                                    // not one of the shortcuts above: look in the Start menu, then his Steam library
-        const name = /^[\w .+&'()-]{2,60}$/.test(arg), app = name && findApp(arg, startApps());
-        if (app) {                                      // Steam and other link shortcuts carry a URL as their id; everything else opens from the Apps folder
-          const link = /^[a-z][\w+.-]*:\/\/[\w\/.?=%-]+$/i.test(app.AppID);
-          spawn(link ? 'cmd.exe' : 'explorer.exe', link ? ['/c', 'start', '""', app.AppID] : ['shell:AppsFolder\\' + app.AppID], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-          return `opened ${app.Name}`;
-        }
-        const g = name && steamGames().find(x => x.name.toLowerCase().includes(arg));
-        if (g) return run('game', 'launch ' + g.name);
-        throw new Error(`open: nothing called "${arg}" in the Start menu or his Steam games. It also takes an https URL.`);
-      }
-      spawn('cmd.exe', ['/c', 'start', '""', target], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-      return `opened ${arg}`;
-    }
+    case 'open': return openApp(raw);
     case 'note': {
       const [sub, ...rest] = raw.split(' '); const text = rest.join(' ').trim();
       if (sub === 'add' && text) { fs.appendFileSync(file('notes.jsonl'), JSON.stringify({ at: new Date().toISOString(), text }) + '\n'); return 'noted'; }
@@ -375,7 +386,7 @@ function run(action, arg = '') {
       if (sub === 'site') { if (!require('fs').existsSync(rest)) throw new Error('folder not found: ' + rest); v.done('Business', 'website folder'); v.add('business', 9, 'Website folder: ' + require('path').resolve(rest)); return 'website folder saved; restart-app so I can edit it'; }
       return ['Business', 'Goals', 'Tasks'].map(n => v.recall(n)).join('\n');
     }
-    case 'context':                       // read-only snapshot of recent games, projects, clips and time of day, for suggestions
+    case 'context':                       // read-only snapshot of recent games, projects and time of day, for suggestions
       return require('./context').context(steamGames);
     case 'recall': {                      // pull a vault note by name, or every memory matching the words
       if (!raw) throw new Error('recall <note name | words>');
@@ -433,52 +444,13 @@ function run(action, arg = '') {
       }
       throw new Error('window: list | focus <name> | close <name> | minimize-all');
     }
-    case 'clip': {                        // clip [latest|<file>] [seconds=30] [crop|blur|split]: last N seconds -> 9:16 in Desktop\Jarvis Clips
-      const clips = require('../main/clips');
-      const parts = raw.match(/"[^"]+"|\S+/g) || [], words = parts.map(p => p.replace(/"/g, ''));
-      const layout = words.find(w => clips.LAYOUTS.includes(w.toLowerCase()))?.toLowerCase() || 'blur';
-      const secs = +(words.find(w => /^\d+$/.test(w)) || 30);
-      let file = words.find(w => /\.(mp4|mkv|mov|webm|flv|avi)$/i.test(w));
-      if (!file) {
-        const dirs = [path.join(os.homedir(), 'Videos'), path.join(os.homedir(), 'Videos', 'Captures')];
-        const vids = dirs.flatMap(d => { try { return fs.readdirSync(d).filter(f => /\.(mp4|mkv|mov|webm|flv)$/i.test(f)).map(f => path.join(d, f)); } catch { return []; } });
-        file = vids.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
-        if (!file) throw new Error('no recordings found in Videos');
-      }
-      return clips.probe(file).then(p => clips.exportClip({ input: file, start: Math.max(0, p.duration - secs), end: p.duration, layout }))
-        .then(out => `clip saved: ${out}`);
-    }
-    case 'clipthat': return require('../main/bridge').call(DATA, 'clips.live', []);   // live: Twitch clip -> vertical captioned short
-    case 'vod': {                         // vod <link|latest> [count<=25] [bold|pop|highlight|boxed|classic captions] [layout <saved layout name>]: auto-clip a whole VOD (chat/audio picks moments, only those get downloaded)
-      const br = require('../main/bridge'), lay = /\blayout\s+(.+)$/i.exec(arg)?.[1].trim(), [what = 'latest', ...rest] = arg.replace(/\blayout\s+.+$/i, '').trim().split(/\s+/);
-      const n = rest.find(w => /^\d+$/.test(w)), style = rest.map(w => w.toLowerCase()).find(w => w in require('../main/clips').CAPTION_STYLES);
-      const link = /^https?:/i.test(what) ? Promise.resolve(what) : br.call(DATA, 'twitch.vod', []).then(v => (/(https:\/\/\S+)/.exec(v) || [])[1]);
-      return link.then(url => { if (!url) throw new Error('vod <link|latest> [count]: no VOD link found'); return br.call(DATA, 'clips.vod', [url, n, style, lay]); });
-    }
-    case 'thumbnail': {                   // thumbnail "<title>" [latest|"<file>"] [at <seconds>]   |   thumbnail ai "<scene prompt>" "<title>"
-      const thumbs = require('../main/thumbs'), clips = require('../main/clips');
-      const q = [...raw.matchAll(/"([^"]+)"/g)].map(m => m[1]);
-      if (/^ai\b/i.test(raw)) {
-        if (q.length < 2) throw new Error('thumbnail ai "<scene>" "<title>"');
-        return thumbs.aiBackground(q[0]).then(bg => thumbs.make({ title: q[1], image: bg })).then(o => `thumbnail saved: ${o}`);
-      }
-      if (!q[0]) throw new Error('thumbnail "<title>" [latest|"<file>"] [at <seconds>]');
-      let file = q.find(x => /\.(mp4|mkv|mov|webm|flv|avi)$/i.test(x));
-      if (!file) {
-        const dirs = [path.join(os.homedir(), 'Videos'), path.join(os.homedir(), 'Videos', 'Captures')];
-        file = dirs.flatMap(d => { try { return fs.readdirSync(d).filter(f => /\.(mp4|mkv|mov|webm|flv)$/i.test(f)).map(f => path.join(d, f)); } catch { return []; } })
-          .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
-        if (!file) throw new Error('no recordings found in Videos');
-      }
-      const at = /\bat\s+(\d+(?:\.\d+)?)/i.exec(raw);
-      // No time given: use the loudest moment in the recording.
-      const when = at ? Promise.resolve(+at[1]) : clips.findMoments(file, null).then(m => m[0]?.peak ?? 1);
-      return when.then(t => thumbs.make({ title: q[0], video: file, at: t })).then(o => `thumbnail saved: ${o}`);
-    }
+    // Clipping moved to its own app in 3.3.0.
+    case 'clip': case 'clipthat': case 'vod': return 'Clipping has moved out of Jarvis into its own app, LocalClip: https://github.com/MarkyADHD/LocalClip';
+    case 'update': return require('../main/bridge').call(DATA, 'app.update', [], 100000);   // self-update from GitHub
     case 'twitch': {                      // his channel, via the app's Twitch connection
       const br = require('../main/bridge'), [sub = 'status', ...rest] = raw.split(' '), r = rest.join(' ').trim();
-      const map = { status: 'twitch.status', live: 'twitch.status', clip: 'twitch.clip', ad: 'twitch.ad', ads: 'twitch.ad', title: 'twitch.title', category: 'twitch.category', game: 'twitch.category', vod: 'twitch.vod' };
-      if (!map[sub.toLowerCase()]) throw new Error('twitch: status | clip | ad [seconds] | title <text> | category <game> | vod');
+      const map = { status: 'twitch.status', live: 'twitch.status', ad: 'twitch.ad', ads: 'twitch.ad', title: 'twitch.title', category: 'twitch.category', game: 'twitch.category' };
+      if (!map[sub.toLowerCase()]) throw new Error('twitch: status | ad [seconds] | title <text> | category <game>');
       return br.call(DATA, map[sub.toLowerCase()], r ? [r] : []);
     }
     case 'discord': {                     // keypresses only (his own Discord keybinds): no account API, no ban risk
@@ -519,6 +491,10 @@ function run(action, arg = '') {
     case 'calendar': return calendar(raw);
     case 'obs': return require('../main/obs').run(raw);   // OBS Studio over its built-in WebSocket server
     case 'hands': return hands(raw);      // barehands board (Jared Rhodenizer, AGPL-3.0, vendored in barehands/)
+    case 'ui': {                          // his hands: "<step> ;; <step>", done by the app's always-open helper (src/main/hands.js)
+      if (!raw) throw new Error('ui "<step> ;; <step> ..."');
+      return require('../main/bridge').call(DATA, 'ui', [raw], 60000);
+    }
     case 'lock':
       spawn('rundll32.exe', ['user32.dll,LockWorkStation'], { detached: true, stdio: 'ignore' }).unref(); return 'locking the PC';
     case 'health': return (async () => {
@@ -539,11 +515,11 @@ function run(action, arg = '') {
       return JSON.stringify({ host: os.hostname(), cpu: os.cpus()[0]?.model.trim(), cores: os.cpus().length,
         ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), freeGB: +(os.freemem() / 2 ** 30).toFixed(1), uptimeH: +(os.uptime() / 3600).toFixed(1) });
     default:
-      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, clipboard, power, clip, clipthat, vod, thumbnail, twitch, discord, hands, business, context, health, doctor, lock, info');
+      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, clipboard, power, update, twitch, discord, hands, business, context, health, doctor, lock, info');
   }
 }
 
-module.exports = { run, APPS, whenMs, whenAt, DATA, findApp };
+module.exports = { run, openApp, comboCodes, VK, APPS, whenMs, whenAt, DATA, findApp };
 if (require.main === module) {
   Promise.resolve().then(() => run(process.argv[2], process.argv.slice(3).join(' ')))
     .then(r => console.log(r), e => { console.error(e.message); process.exit(1); });

@@ -10,12 +10,13 @@ const { Speech, Sentencer } = require('./voice');
 const stt = require('./stt');
 const { longTimeout } = require('./timer');
 const rem = require('./reminders');
-const clips = require('./clips');
 const bridge = require('./bridge');
 const { Spotify } = require('./spotify');
 const { Twitch } = require('./twitch');
 const { Nanoleaf } = require('./nanoleaf');
 const { Calendar } = require('./calendar');
+const { Hands } = require('./hands');
+const instant = require('./instant');
 
 // Dev: JARVIS_USER_DATA=<dir> runs a second, separate copy (own settings and lock) beside the live one, e.g. to measure the HUD.
 if (process.env.JARVIS_USER_DATA) app.setPath('userData', process.env.JARVIS_USER_DATA);
@@ -38,7 +39,12 @@ const send = (ch, a) => { if (win && !win.isDestroyed()) win.webContents.send(ch
 const claude = new Claude();
 // Phone access (src/main/phone.js) calls the same handlers the HUD uses, so remember them as they're registered.
 const handlers = {}; const ipcHandle = ipcMain.handle.bind(ipcMain);
-ipcMain.handle = (ch, f) => { handlers[ch] = f; return ipcHandle(ch, f); };
+// Counted too, so a self-update never restarts him in the middle of a job or a chat.
+let inFlight = 0, lastTalk = 0;
+ipcMain.handle = (ch, f) => {
+  handlers[ch] = async (...a) => { if (ch === 'send') lastTalk = Date.now(); inFlight++; try { return await f(...a); } finally { inFlight--; } };
+  return ipcHandle(ch, handlers[ch]);
+};
 let phone;
 
 // After sitting occluded a while (e.g. behind an exclusive-fullscreen game), Chromium's paint
@@ -48,15 +54,17 @@ let phone;
 // Force both a repaint and an explicit 'on' on every show() so it always recovers.
 function show() { if (!win || win.isDestroyed()) createWindow(); win.show(); win.focus(); win.webContents.invalidate(); send('anim', 'on'); }
 
+let startHidden = false;   // back from a self-update that began with the window hidden: don't pop up over his game
 function createWindow() {
   win = new BrowserWindow({
+    show: !startHidden,
     width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#03060b', title: 'Jarvis', autoHideMenuBar: true,
     icon: path.join(res, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
   const wcSend = win.webContents.send.bind(win.webContents);
   win.webContents.send = (ch, a) => { wcSend(ch, a); phone?.broadcast(ch, a); };   // mirror HUD events to phones
-  win.loadFile(path.join(root, 'src', 'renderer', 'hud.html'), { search: [process.argv.includes('--demo') && 'demo', process.argv.includes('--private') && 'private', process.argv.includes('--clipdemo') && 'clipdemo'].filter(Boolean).join('&') });
+  win.loadFile(path.join(root, 'src', 'renderer', 'hud.html'), { search: [process.argv.includes('--demo') && 'demo', process.argv.includes('--private') && 'private'].filter(Boolean).join('&') });
   win.webContents.on('console-message', (e) => { if (e.level === 'error' || e.level === 3) console.error('[renderer]', e.message, e.sourceId ? `(${path.basename(e.sourceId)}:${e.lineNumber})` : ''); });
   win.webContents.on('render-process-gone', (_e, d) => console.error('[renderer] gone:', d.reason, d.exitCode));
   if (process.env.JARVIS_DEBUG_SNAP) setTimeout(async () => {
@@ -67,6 +75,7 @@ function createWindow() {
   // Gaming: tell the HUD to stop animating when hidden/minimised; full speed whenever visible, focused or not (throttling itself stays off, see black-HUD note).
   for (const [ev, s] of [['hide', 'off'], ['minimize', 'off'], ['show', 'on'], ['restore', 'on'], ['focus', 'on']]) win.on(ev, () => send('anim', s));   // the event itself says visible/hidden; isVisible() lags inside 'show', which left the HUD stuck 'off' (frozen black reactor)
   win.on('focus', () => showOverlay(null));
+  if (startHidden) { startHidden = false; win.webContents.once('did-finish-load', () => { if (!win.isVisible()) send('anim', 'off'); }); }
   // Black-HUD safety net: log why, then reload. Covers renderer/GPU crashes, sleep/display changes, and a silently stalled render loop.
   let lastRecover = 0;   // display changes fire in bursts (4 in 1s seen in the log): one reload per burst, not four
   const recover = why => { if (Date.now() - lastRecover < 10000) return; lastRecover = Date.now(); recoverLog(why); if (!win.isDestroyed()) win.webContents.reload(); };
@@ -131,7 +140,7 @@ app.whenReady().then(() => {
   // Claude runs in a real folder: the repo in dev, a workspace in AppData when installed (tool script copied out of the asar).
   if (app.isPackaged) {
     const ws = path.join(app.getPath('userData'), 'workspace');
-    // Every tool and main module: pc.js also needs vault, pcdoctor, claude etc., not just the clip engine.
+    // Every tool and main module: pc.js also needs vault, pcdoctor, claude etc..
     for (const d of ['tools', 'main']) {
       const from = path.join(root, 'src', d), to = path.join(ws, 'src', d); fs.mkdirSync(to, { recursive: true });
       for (const f of fs.readdirSync(from)) if (/\.(js|ps1)$/.test(f)) fs.copyFileSync(path.join(from, f), path.join(to, f));
@@ -228,11 +237,9 @@ app.whenReady().then(() => {
   // barehands ring mirrors Jarvis (thinking while working, idle when done); harmless if the board isn't running.
   const ring = s => fs.writeFile(path.join(root, 'barehands', 'state', 'state'), s, () => {});
   claude.on('tool', t => { ring('thinking'); send('tool', t); });
-  // Work still running after the reply (Claude's background jobs + the app's own clip jobs) -> HUD "WORKING" light.
+  // Work still running after the reply (Claude's background jobs) -> HUD "WORKING" light.
   let claudeWork = [];
-  const appWork = [], workNow = () => [...claudeWork, ...appWork], work = () => send('work', workNow());
-  const job = (label, p) => { appWork.push(label); work(); return p.finally(() => { appWork.splice(appWork.indexOf(label), 1); work(); }); };
-  claude.on('tasks', t => { claudeWork = t; work(); });
+  claude.on('tasks', t => { claudeWork = t; send('work', t); });
   let reply = '';
   claude.on('delta', t => { reply += t; sentences.push(t); send('delta', t); });
   claude.on('done', r => {
@@ -249,7 +256,7 @@ app.whenReady().then(() => {
     return handlers[ch]({ sender: null }, ...args);
   } });
 
-  ipcMain.handle('status', async () => ({ claude: await claude.statusAsync(), memories: (await (memJob || mem)).all.length, work: workNow() }));
+  ipcMain.handle('status', async () => ({ claude: await claude.statusAsync(), memories: (await (memJob || mem)).all.length, work: claudeWork }));
   // Stall detector (seen 2026-11-04: window fine, IPC fine, but every timer dead for hours: no reminders, no bridge, no
   // Spotify/Twitch commands). Timers run on Node's loop, IPC on Chromium's, so the HUD's stats poll can spot the loop dying.
   // A single late beat is not a stall: after sleep, or one long blocking job (36 s seen 2026-11-06), the HUD's poll can land
@@ -276,8 +283,37 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('memories', async () => (await refreshMem()).all.slice(-50).reverse().map(m => ({ text: m.text, kind: m.kind, importance: m.importance })));
   ipcMain.handle('history', () => db.chat().slice(-100));
-  ipcMain.handle('send', (_e, text, imgs) => { if (typeof text === 'string' && text.trim()) { imgs = Array.isArray(imgs) ? imgs.filter(i => typeof i === 'string').slice(0, 5) : []; db.addChat('user', imgs.length ? `${text}  [${imgs.length} image(s) attached]` : text); ring('thinking'); claude.send(text, imgs); } });
-  ipcMain.handle('cancel', () => { claude.cancel(); speech.cancel(); sentences.reset(); });
+  // The instant lane (instant.js): plain commands are done by his hands straight away; anything else, or anything that
+  // fails, goes to Claude as before. Claude is told what was done, so "now close it again" still makes sense to him.
+  const did = [];
+  const toClaude = (text, imgs, extra = '') => {
+    const notes = [...did.splice(0).map(d => 'You already did this for him: ' + d), ...(extra ? [extra] : [])];
+    ring('thinking'); claude.send(notes.length ? `[${notes.join('. ')}]\n${text}` : text, imgs);
+  };
+  const instantly = async (text, steps) => {
+    const t0 = Date.now();
+    try {
+      const out = await hands.steps(steps), r = instant.reply(steps);
+      console.log(`[jarvis] instant: ${steps.map(s => s.split(' ')[0]).join(', ')} in ${Date.now() - t0} ms`);
+      did.push(out.replace(/\n/g, '; ')); if (did.length > 5) did.shift();
+      db.addChat('jarvis', r.text); if (r.speak) say(r.text); send('done', { text: r.text, error: null });
+    } catch (e) {
+      if (/stopped by him/.test(e.message)) return send('done', { text: '', error: 'cancelled' });
+      console.log('[jarvis] instant failed, asking Claude:', e.message);
+      toClaude(text, [], 'Your instant hands just tried this and ' + e.message + '. Finish it another way, and do not repeat the parts already done');
+    }
+  };
+  const handsOn = () => readSet().hands !== false;   // Settings > Computer control
+  const plan = text => handsOn() && instant.match(text, { apps: hands.apps, spotify: spotify.connected() });
+  ipcMain.handle('send', (_e, text, imgs) => {
+    if (typeof text !== 'string' || !text.trim()) return;
+    imgs = Array.isArray(imgs) ? imgs.filter(i => typeof i === 'string').slice(0, 5) : [];
+    db.addChat('user', imgs.length ? `${text}  [${imgs.length} image(s) attached]` : text);
+    const steps = !imgs.length && !claude.busy && !claude.localBusy && plan(text);
+    if (steps) return void instantly(text, steps);
+    toClaude(text, imgs);
+  });
+  ipcMain.handle('cancel', () => { hands.cancel(); claude.cancel(); speech.cancel(); sentences.reset(); });
   // Settings (non-secret, settings.json) + ElevenLabs key encrypted with Windows DPAPI via safeStorage (elevenlabs.key).
   const dataDir = path.join(app.getPath('userData'), 'data');
   const setFile = path.join(dataDir, 'settings.json'), keyFile = path.join(dataDir, 'elevenlabs.key');
@@ -296,6 +332,9 @@ app.whenReady().then(() => {
   const spotify = new Spotify(dataDir, () => readSet().spotifyClientId || process.env.JARVIS_SPOTIFY_CLIENT_ID || '');
   const twitch = new Twitch(dataDir, () => ({ id: readSet().twitchClientId || '', secret: loadSecret(twSecretFile)?.secret || '' }));
   const nanoleaf = new Nanoleaf(dataDir, () => (readSet().nanoleafIp || '').trim());
+  // His hands: one helper kept open for keys, typing and pressing buttons by name (hands.js). Lights and Spotify are answered here.
+  const hands = new Hands((a, b) => a === 'spotify' ? (([, k, q]) => spotify.play(q, k))(/^play (\S+) (.+)$/.exec(b)) : require('../tools/pc').run(a, b));
+  setTimeout(() => hands.start(), 2500); app.on('will-quit', () => hands.stop());
   // iCloud calendar (calendar.js): login encrypted in dataDir like the others; pc.js calendar reaches it through the bridge.
   const calendar = new Calendar(dataDir);
   ipcMain.handle('connect:calendar', async (_e, email, pw) => {
@@ -322,50 +361,51 @@ app.whenReady().then(() => {
     { cwd: claude.cwd || root, timeout: 60000, windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } },
     (err, out, se) => err ? fail(new Error(String(se || err.message).trim())) : ok(String(out).trim())));
   ipcMain.handle('connect:keylight', async () => { try { return { msg: await runPc('light', 'find') }; } catch (e) { return { error: e.message }; } });
-  // Whole-VOD autopilot runs in the background; the result arrives as a notification.
-  let vodBusy = false;
-  // Custom layouts (Clip Studio's layout editor): { default: name|null, layouts: [{ name, bg, captionY, panels }] }.
-  const layoutFile = path.join(dataDir, 'layouts.json');
-  const readLayouts = () => { try { return JSON.parse(fs.readFileSync(layoutFile, 'utf8')); } catch { return { default: null, layouts: [] }; } };
-  ipcMain.handle('layouts:get', () => readLayouts());
-  ipcMain.handle('layouts:save', (_e, l) => { fs.writeFileSync(layoutFile, JSON.stringify({ default: l?.default || null, layouts: Array.isArray(l?.layouts) ? l.layouts : [] }, null, 1)); return readLayouts(); });
-  // Named layout, else his default one; null = the built-in auto facecam split.
-  const pickLayout = name => { const l = readLayouts(), want = String(name || l.default || '').toLowerCase().trim();
-    const c = want && l.layouts.find(x => x.name.toLowerCase() === want); return c ? { layout: 'custom', custom: c } : null; };
-  const clipVod = (url, count, style, layoutName) => {
-    const lay = pickLayout(layoutName);
-    if (layoutName && !lay) return `No saved layout called "${layoutName}", sir. Saved: ${readLayouts().layouts.map(x => x.name).join(', ') || 'none yet'}.`;
-    if (vodBusy) return 'Already clipping a VOD, sir.';
-    vodBusy = true;
-    job('Clipping a VOD', stt.load().catch(() => null)            // no Whisper model = clips without subtitles
-      .then(asr => clips.autoVod(url, asr, { count: Math.min(25, +count || 25), facecam: readSet().facecam, captionStyle: style || 'bold', ...lay,
-        onProgress: (p, s) => send('clips:status', { p, s }) }))
-      .then(r => { const ok = r.clips.filter(c => !c.startsWith('FAILED')).length;
-        new Notification({ title: 'Jarvis VOD clips', body: `${ok} of ${r.clips.length} clips ranked by virality, with titles and hashtags in clips.txt (picked by ${r.how}).` }).show(); shell.openPath(r.dir); },
-        e => new Notification({ title: 'Jarvis VOD clips', body: 'VOD clipping failed: ' + e.message }).show()))
-      .finally(() => { vodBusy = false; });
-    return 'Clipping the VOD in the background, up to 25 clips into Desktop\\Jarvis Clips. A notification lands when done.';
+  // releaseSingleInstanceLock() first: relaunch() spawns the new process immediately, and without this
+  // it loses the single-instance-lock race against the still-alive old one and quits itself silently.
+  const restart = () => { app.isQuitting = true; app.releaseSingleInstanceLock(); app.relaunch(); app.exit(0); };
+  // Self-update (update.js): look every 10 minutes, then restart into it once he's been away from the PC for 2 minutes and
+  // nothing is running. "Update yourself" / the tray item skip the waiting. Off switch: tray > Update automatically.
+  const update = require('./update'), updFile = path.join(dataDir, 'update.json');
+  let pending = null, updForce = false, updBusy = false, updTold = '', updSkip = '';
+  const upd = (() => { try { return JSON.parse(fs.readFileSync(updFile, 'utf8')); } catch { return {}; } })();
+  if (upd.restarting) {
+    fs.writeFileSync(updFile, JSON.stringify({ tried: upd.tried }));
+    startHidden = !!upd.hidden;
+    const line = 'Updated to version ' + app.getVersion() + ', sir.';
+    // An installer that didn't take is not tried again (it would restart him for ever); the next release is.
+    if (!upd.installer || app.getVersion() === upd.tried) { recoverLog('self-update: ' + line); setTimeout(() => { new Notification({ title: 'Jarvis', body: line }).show(); send('notice', line); }, 8000); }
+    else recoverLog('self-update: installing ' + upd.tried + ' did not work');
+  }
+  const checkUpdate = async () => {
+    try {
+      const u = app.isPackaged ? await update.checkRelease(app.getVersion(), path.join(app.getPath('userData'), 'updates'), process.execPath) : await update.checkSource(root);
+      pending = u && u.id !== updSkip && !(u.installer && u.id === upd.tried) ? u : null;
+      return pending ? '' : 'Already on the latest version, sir.';
+    } catch (e) {
+      pending = null;
+      const why = e.blocked ? `There's an update for me, sir, but ${e.message}.` : 'Could not check for updates: ' + e.message;
+      if (updTold !== (e.blocked || why)) { updTold = e.blocked || why; recoverLog('self-update: ' + why); if (e.blocked) send('notice', why); }   // said once, not every 10 minutes
+      return why;
+    }
   };
-  // "Clip that" while live: Twitch clip of the last ~30s -> vertical, word-synced captions, into Jarvis Clips.
-  const clipThat = async () => {
-    const made = await twitch.clip();                                       // throws if Twitch isn't connected / offline
-    const link = /(https:\/\/clips\.twitch\.tv\/\S+)/.exec(made)[1];
-    job('Making the clip', (async () => {
-      let file;
-      for (let i = 0; i < 8 && !file; i++) {                                // Twitch needs ~15-30s to process a new clip
-        await new Promise(r => setTimeout(r, 8000));
-        file = await clips.download(link).catch(() => null);
-      }
-      if (!file) throw new Error('Twitch never finished processing the clip: ' + link);
-      const { duration } = await clips.probe(file);
-      const captions = await clips.caption(file, 0, duration, await stt.load().catch(() => null)).catch(() => []);
-      const out = await clips.exportClip({ input: file, start: 0, end: duration, ...(pickLayout() || await clips.autoLayout(file, 0, duration, readSet().facecam)), captions, captionStyle: 'bold' });
-      fs.unlink(file, () => {});
-      new Notification({ title: 'Jarvis clip', body: 'Clipped and made vertical: ' + path.basename(out) }).show();
-      shell.showItemInFolder(out);
-    })()).catch(e => new Notification({ title: 'Jarvis clip', body: 'Clip that failed: ' + e.message }).show());
-    return `Clipped it on Twitch (${link}). The vertical, captioned version lands in Jarvis Clips in about a minute.`;
+  const applyUpdate = async () => {
+    const away = require('electron').powerMonitor.getSystemIdleTime() >= 120 && Date.now() - lastTalk > 120000;
+    if (!pending || updBusy || inFlight || claudeWork.length || claude.busy || claude.localBusy || hands.pending.size || handsWin || !(updForce || away)) return;
+    updBusy = true; const u = pending;
+    try {
+      await u.apply();
+      fs.writeFileSync(updFile, JSON.stringify({ restarting: true, tried: u.id, installer: !!u.installer, hidden: !win || win.isDestroyed() || !win.isVisible() || win.isMinimized() }));
+      if (!u.installer) return restart();
+      app.isQuitting = true; app.exit(0);   // the installer starts him again
+    } catch (e) { updSkip = u.id; pending = null; updForce = false; recoverLog('self-update failed: ' + e.message); send('notice', 'My update failed, sir, so I stayed on the old version: ' + e.message); }
+    finally { updBusy = false; }
   };
+  const updateNow = async () => { const no = await checkUpdate(); if (no) return no; updForce = true; return `Found version ${pending.label}. Installing it and restarting as soon as I've finished talking, sir.`; };
+  const autoUpdate = () => !process.env.JARVIS_USER_DATA && readSet().autoUpdate !== false;   // test copies stay put
+  setTimeout(() => { if (autoUpdate()) checkUpdate(); }, 60000);
+  setInterval(() => { if (autoUpdate() && !updBusy) checkUpdate(); }, 600000);
+  setInterval(() => { if (updForce || autoUpdate()) applyUpdate(); }, 5000);
   // barehands (Jared Rhodenizer, AGPL-3.0, in barehands/): its own window, only when asked for.
   // The Python board server runs only while that window is open.
   let handsWin = null, handsSrv = null;
@@ -387,24 +427,22 @@ app.whenReady().then(() => {
   ipcMain.handle('hands', async () => { try { return { msg: await openHands() }; } catch (e) { return { error: e.message }; } });
   bridge.serve(dataDir, {
     'hands.open': () => openHands(), 'hands.close': () => { handsWin?.close(); return 'board closed'; },
-    'nanoleaf': a => nanoleaf.run(a),
+    'nanoleaf': a => nanoleaf.run(a), 'ui': s => { if (!handsOn()) throw new Error('computer control is switched off in Settings; tell him that'); return hands.steps(s); },
     'spotify.play': (q, kind) => spotify.play(q, kind), 'spotify.queue': q => spotify.queue(q), 'spotify.now': () => spotify.now(),
     'spotify.like': () => spotify.like(), 'spotify.shuffle': on => spotify.shuffle(on),
-    'twitch.status': () => twitch.status(), 'twitch.clip': () => twitch.clip(), 'twitch.ad': s => twitch.ad(s),
-    'twitch.title': t => twitch.title(t), 'twitch.category': c => twitch.category(c), 'twitch.vod': () => twitch.lastVod(),
-    'clips.vod': (url, n, style, lay) => clipVod(url, n, style, lay), 'clips.live': () => clipThat(),
+    'twitch.status': () => twitch.status(), 'twitch.ad': s => twitch.ad(s),
+    'twitch.title': t => twitch.title(t), 'twitch.category': c => twitch.category(c),
     'calendar.events': (from, to) => calendar.events(new Date(from), new Date(to)),
     'calendar.add': o => calendar.addEvent({ ...o, start: new Date(o.start) }).then(m => { calAt = 0; return m; }),
-    // releaseSingleInstanceLock() first: relaunch() spawns the new process immediately, and without this
-    // it loses the single-instance-lock race against the still-alive old one and quits itself silently.
-    'app.restart': () => { setTimeout(() => { app.isQuitting = true; app.releaseSingleInstanceLock(); app.relaunch(); app.exit(0); }, 200); return 'restarting'; },
+    'app.restart': () => { setTimeout(restart, 200); return 'restarting'; },
+    'app.update': () => updateNow(),
     'health': () => ({ spotify: spotify.connected(), twitch: twitch.connected(), nanoleaf: nanoleaf.connected(), calendar: calendar.connected(), voice: speech.engine() }),
   });
   // HUD quick controls: only these tool actions can be triggered from the UI.
   const QUICK = { media: /^(play|pause|next|previous)$/, volume: /^(up|down|mute)$/, lights: /^(on|off|status)$/ };
   ipcMain.handle('pc:quick', async (_e, action, arg) => {
     if (!QUICK[action]?.test(String(arg))) return { error: 'not allowed' };
-    try { return { result: await runPc(action, String(arg)) }; } catch (e) { return { error: e.message }; }
+    try { return { result: await (action === 'lights' ? runPc(action, String(arg)) : hands.step(`${action} ${arg}`)) }; } catch (e) { return { error: e.message }; }
   });
   // Twitch live indicator, polled while connected.
   setInterval(async () => {
@@ -415,7 +453,7 @@ app.whenReady().then(() => {
   ipcMain.handle('connect:twitch', async () => { try { return { msg: await twitch.connect(win) }; } catch (e) { return { error: e.message }; } });
   ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
-    discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
+    hands: handsOn(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
     calendarConnected: calendar.connected(), memoryDir: vault.root(), brain: s.brain || 'claude', localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
   // Settings > Memory folder: pick a place, copy everything there, check it, and only then switch. The old folder is left alone.
   ipcMain.handle('memory:choose', async () => {
@@ -439,6 +477,7 @@ app.whenReady().then(() => {
       next.voiceId = s.voiceId.trim();
     }
     if (['claude', 'local'].includes(s.brain)) next.brain = s.brain;
+    if (typeof s.hands === 'boolean') next.hands = s.hands;
     if (['gpu', 'cpu'].includes(s.stt)) next.stt = s.stt;
     if (typeof s.localUrl === 'string') {   // '' = back to the default (Ollama, qwen3:8b)
       if (s.localUrl && !/^https?:\/\/\S{1,200}$/.test(s.localUrl.trim())) return { error: 'That server address should start with http://' };
@@ -463,40 +502,18 @@ app.whenReady().then(() => {
     if (s.clearKey) { try { fs.unlinkSync(keyFile); } catch {} speech.eleven._key = undefined; }
     return { ok: true, engine: speech.engine() };
   });
-  // Clip Studio: file picker, probe, local Whisper captions, FFmpeg export with progress.
-  ipcMain.handle('clips:pick', async () => {
-    if (process.env.JARVIS_CLIP_TEST) { const file = process.env.JARVIS_CLIP_TEST; return { file, url: require('url').pathToFileURL(file).href, ...(await clips.probe(file)) }; }   // dev/test only
-    const r = await dialog.showOpenDialog(win, { title: 'Choose a recording', properties: ['openFile'], defaultPath: path.join(os.homedir(), 'Videos'),
-      filters: [{ name: 'Video', extensions: ['mp4', 'mkv', 'mov', 'webm', 'avi', 'flv'] }] });
-    if (r.canceled || !r.filePaths[0]) return null;
-    const file = r.filePaths[0];
-    return { file, url: require('url').pathToFileURL(file).href, ...(await clips.probe(file)) };
-  });
-  ipcMain.handle('clips:caption', async (_e, { file, start, end }) => {
-    try { return { captions: await clips.caption(file, start, end, await stt.load()) }; } catch (e) { return { error: e.message }; }
-  });
-  ipcMain.handle('clips:facecam', async (_e, { file, start, end }) => { try { return { cam: await clips.findFacecam(file, start, end) }; } catch (e) { return { error: e.message }; } });
-  ipcMain.handle('clips:export', async (_e, opts) => {
-    try { return { output: await clips.exportClip(opts, p => send('clips:progress', p)) }; } catch (e) { return { error: e.message }; }
-  });
-  ipcMain.handle('clips:moments', async (_e, file) => {
-    try { return { moments: await clips.findMoments(file, await stt.load(), { onProgress: (p, s) => send('clips:status', { p, s }) }) }; }
-    catch (e) { return { error: e.message }; }
-  });
-  ipcMain.handle('clips:download', async (_e, { url, section }) => {
-    if (!section && /twitch\.tv\/videos\//i.test(url)) return { error: clipVod(String(url).trim()) };   // whole VOD: never download it all
-    try {
-      const file = await clips.download(String(url || '').trim(), { section, onProgress: p => send('clips:status', { p, s: 'downloading' }) });
-      return { file, url: require('url').pathToFileURL(file).href, ...(await clips.probe(file)) };
-    } catch (e) { return { error: e.message }; }
-  });
-  ipcMain.handle('clips:thumb', async (_e, { file, at, title }) => {
-    try { return { output: await require('./thumbs').make({ title, video: file, at }) }; } catch (e) { return { error: e.message }; }
-  });
-  ipcMain.handle('clips:reveal', (_e, f) => { if (typeof f === 'string' && f.startsWith(clips.outDir())) shell.showItemInFolder(f); });
   ipcMain.handle('voice', (_e, on) => { if (typeof on === 'boolean') { voiceOn = on; if (!on) speech.cancel(); } return { on: voiceOn, engine: speech.engine() }; });
   // Hearing: renderer captures the mic (16 kHz mono float PCM), main transcribes locally.
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'media'));
+  // He has paused: transcribe what there is so far. A plain, harmless command (instant.early) is acted on now instead of
+  // waiting to be sure he has finished; otherwise the HUD keeps listening. wake: hands-free phrases must start with "Jarvis".
+  ipcMain.handle('peek', async (_e, pcm, wake) => {
+    try {
+      const text = await stt.transcribe(pcm instanceof Float32Array ? pcm : new Float32Array(pcm));
+      if (wake && !/^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b/i.test(text)) return {};
+      return !claude.busy && instant.early(plan(text)) ? { text: text.replace(/^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*/i, '') } : {};
+    } catch { return {}; }
+  });
   ipcMain.handle('transcribe', async (_e, pcm) => {
     try { return { text: await stt.transcribe(pcm instanceof Float32Array ? pcm : new Float32Array(pcm)) }; }
     catch (e) { return { error: String(e.message || e) }; }
@@ -527,6 +544,9 @@ app.whenReady().then(() => {
     // The chat is resumed across restarts for ever; this starts a clean one (the memory vault is not touched).
     { label: 'New conversation', click: () => { claude.cancel(true); claude.sessionId = null; claude.localHistory = []; fs.rm(sessFile, { force: true }, () => {}); send('notice', 'Fresh conversation started, sir. Everything in my memory core is still there.'); } },
     { label: 'Toggle hands-free', click: () => send('ui', 'handsfree') },
+    { type: 'separator' },
+    { label: 'Update now', click: async () => send('notice', await updateNow()) },
+    { label: 'Update automatically', type: 'checkbox', checked: autoUpdate(), click: i => fs.writeFileSync(setFile, JSON.stringify({ ...readSet(), autoUpdate: i.checked }, null, 2)) },
     { type: 'separator' },
     { label: 'Quit', click: () => { app.isQuitting = true; app.quit(); } },
   ]));
