@@ -52,9 +52,10 @@ class Hands {
           if (/^notepad$/i.test(arg)) { await this.ask('combo', pc.comboCodes('ctrl+n')); await wait(250); } }   // Notepad reopens his old notes: never type into those
         return r;
       }
-      case 'click':   // a page that is still loading, or a browser that has just been asked for its buttons for the first time, needs a moment
-        for (let i = 0; ; i++) try { return await this.ask(v, arg); } catch (e) { if (i === 4 || !/^nothing called/.test(e.message)) throw e; await wait(400); }
-      case 'focus': case 'close': case 'read': case 'type': return this.ask(v, v === 'type' ? rest : arg);
+      // A window still opening, a page still loading, or a browser asked for its buttons for the first time: give it a moment.
+      case 'focus': case 'click':
+        for (let i = 0; ; i++) try { return await this.ask(v, arg); } catch (e) { if (i === 10 || !/^(?:nothing called|no window)/.test(e.message)) throw e; await wait(150); }
+      case 'close': case 'read': case 'type': return this.ask(v, v === 'type' ? rest : arg);
       case 'windows': return this.ask('windows');
       case 'desktop': return this.ask('desktop');
       case 'key': await this.ask('combo', pc.comboCodes(arg)); return `pressed ${arg}`;

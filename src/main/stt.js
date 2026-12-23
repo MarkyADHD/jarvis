@@ -8,7 +8,8 @@ const fs = require('fs');
 
 const CACHE = path.join(process.env.LOCALAPPDATA || os.homedir(), 'jarvis-v3', 'models');
 const MODEL = process.env.JARVIS_STT_MODEL || 'Xenova/whisper-small.en';   // small handles accents (British) far better than base
-const PK = 'istupakov/parakeet-tdt-0.6b-v2-onnx', PK_REV = '0bbb45a3365852604aef28b538a8f066f4ccaa85';
+// The old pinned revision vanished from Hugging Face on 2026-12-23 (404), so new installs couldn't hear; this is the same author's current one.
+const PK = 'istupakov/parakeet-tdt-0.6b-v2-onnx', PK_REV = '13288b36e8b7a7e90d46f10cae60d9c5ec7b1d45';
 // Gaming: cap CPU inference to a quarter of the logical cores (ORT defaults to every physical core), so a hands-free
 // phrase mid-match doesn't spike the whole CPU. ponytail: fixed ratio; make it a setting if he wants faster/slower.
 const THREADS = Math.max(2, Math.floor(os.cpus().length / 4));
