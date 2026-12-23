@@ -55,7 +55,7 @@ async function run(name, n, f, before = () => {}) {
     await h.steps('wait Start page ;; focus Start page ;; wait Read the news ;; click Read the news ;; wait News page ;; key ctrl+t ;; wait 600 ;; key ctrl+w ;; wait News page');
     await h.step('close edge'); await wait(800);
   });
-  await run('switch between two windows', 20, async i => { if (i % 2) { await h.step('focus ' + T); } else { spawn('explorer.exe', [dir]); await wait(900); await h.step('focus ' + T); } assert.match((await h.step('read')).split('\n')[0], /JarvisTarget/); });
+  await run('switch back while another window pops up', 40, async i => { await h.step('focus ' + T); assert.match((await h.step('read')).split('\n')[0], /JarvisTarget/); }, async i => { spawn('explorer.exe', [dir]); await wait([900, 300, 500, 700][i % 4]); });   // uneven gaps, so the pop-up lands at awkward moments
   await run('close one app', 1, async () => { await h.step('close JarvisTarget'); await sees('closed'); });
   h.stop(); target.kill();
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '```\n' + rows.join('\n') + '\n```\n');
