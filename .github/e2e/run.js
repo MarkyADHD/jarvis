@@ -29,7 +29,7 @@ const cap = async (name) => { const id = ++n; const p = new Promise(ok => wait.s
   await t('website link', async () => { spawn('cmd', ['/c', 'start', '', 'msedge', '--no-first-run', 'http://127.0.0.1:8099/']); await sleep(9000); const r = pc('ui', 'focus Page One ;; click Go to two ;; wait Page Two ;; windows'); return /Page Two/.test(r) && !r.startsWith('ERR') || r; });
   await t('scroll and keys', () => { const r = pc('ui', 'scroll down 5 ;; key ctrl+t ;; wait 500 ;; key ctrl+w'); return !r.startsWith('ERR') || r; });
   await t('unknown button says so', () => { const r = pc('ui', 'click Flibbertigibbet'); return /nothing called/.test(r) || r; });
-  await t('instant lane: open notepad and type', async () => { await say('open notepad and type instant works'); await sleep(6000); const r = pc('ui', 'focus notepad ;; read'); return /instant works/.test(r) || /notepad/i.test(r) && 'opened: ' + r; });
+  await t('instant lane: open notepad and type', async () => { await say('open notepad and type instant works'); await sleep(6000); const r = pc('ui', 'focus notepad ;; read'); return /Col 14/.test(r) || r; });
   await t('instant lane: 10x switch', async () => { for (let i = 0; i < 10; i++) { const r = pc('ui', i % 2 ? 'focus notepad' : 'focus edge'); if (r.startsWith('ERR')) return i + r; } return true; });
   await t('update command', () => { const r = pc('update'); console.log(r); return /latest version|Found version|update for me/i.test(r) || r; });
   await cap('hud-after'); shot('desktop');

@@ -31,7 +31,7 @@ test('acting early is only for harmless commands, numbers in words work', () => 
 test('steps stop at the first failure and say what was already done', async () => {
   const h = new Hands(), ran = []; h.ask = async (op, a) => { ran.push(op + ' ' + a); if (a === 'Nope') throw new Error('nothing called "Nope"'); return 'ok ' + op; };
   await assert.rejects(h.steps('click File ;; click Nope ;; type never'), /step 2 \(click Nope\) failed: nothing called "Nope"\. Done before that: ok click/);
-  assert.deepEqual(ran, ['click File', 'click Nope']);
+  assert.deepEqual([...new Set(ran)], ['click File', 'click Nope']);   // a missing button is tried again for a moment
   await assert.rejects(h.steps('dance'), /no such step/);
 });
 
