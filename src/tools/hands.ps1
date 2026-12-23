@@ -66,8 +66,12 @@ public static class Hands {
   }
   // The window he means: whatever is in front, or the one behind Jarvis if the HUD is in front.
   static Win Target(bool front) {
-    var f = GetForegroundWindow(); var ws = Windows(); var w = ws.FirstOrDefault(x => x.H == f);
-    if (w == null) { int pid; GetWindowThreadProcessId(f, out pid); if (pid == me) w = ws.FirstOrDefault(x => !IsIconic(x.H)); }
+    Win w = null;
+    for (int i = 0; i < 15 && w == null; i++) {   // for a moment while windows swap over, Windows says none is in front
+      if (i > 0) Thread.Sleep(50);
+      var f = GetForegroundWindow(); var ws = Windows(); w = ws.FirstOrDefault(x => x.H == f);
+      if (w == null) { int pid; GetWindowThreadProcessId(f, out pid); if (pid == me) w = ws.FirstOrDefault(x => !IsIconic(x.H)); }
+    }
     if (w == null) throw new Exception("no app window in front");
     // The one hard limit: never touch virus protection.
     if (Regex.IsMatch(w.Title + " " + w.Proc, "Windows Security|SecHealthUI|Defender|antivirus", RegexOptions.IgnoreCase)) throw new Exception("that is the virus protection window, he has to use it himself");

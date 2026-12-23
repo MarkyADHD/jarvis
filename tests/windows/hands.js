@@ -42,9 +42,9 @@ async function run(name, n, f, before = () => {}) {
     assert.equal(fs.readFileSync(f, 'utf8').trim(), `Saved by Jarvis ${i}`); await h.step('close notepad'); await wait(400);
   });
   fs.mkdirSync(path.join(dir, 'Holiday pics'));
-  await run('File Explorer: open a folder by name, close', 5, async () => {
+  await run('File Explorer: open a folder by name, close', 15, async () => {
     spawn('explorer.exe', [dir], { detached: true }).unref();
-    await h.steps(`wait ${path.basename(dir)} ;; focus ${path.basename(dir)} ;; click Holiday pics ;; key enter ;; wait 700`);
+    await h.steps(`wait ${path.basename(dir)} ;; focus ${path.basename(dir)} ;; click Holiday pics ;; wait 700`);
     assert.match(await h.ask('windows'), /Holiday pics/); await h.step('close'); await wait(500);
   });
   // The browser he'd use: click a link on a page, open and close a tab.
