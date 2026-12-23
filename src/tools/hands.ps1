@@ -74,8 +74,12 @@ public static class Hands {
   }
   // The window he means: whatever is in front. If that's Jarvis or a bit of Windows itself (taskbar, Start, a notification), the app behind it.
   static readonly Regex Shell = new Regex("^(explorer|SearchHost|SearchApp|StartMenuExperienceHost|ShellExperienceHost|ShellHost|TextInputHost|LockApp|Idle)$", RegexOptions.IgnoreCase);
+  // Just after "focus X" the window meant is X, even if something popped up over it in between.
+  static IntPtr aim; static DateTime aimed;
   static Win Target(bool front) {
     Win w = null; string what = "nothing";
+    if ((DateTime.UtcNow - aimed).TotalMilliseconds < 500) w = Windows().FirstOrDefault(x => x.H == aim);
+    if (front) aimed = DateTime.MinValue;   // once it's been clicked or typed in, what it opens counts
     for (int i = 0; i < 15 && w == null; i++) {   // for a moment while windows swap over, Windows says none is in front
       if (i > 0) Thread.Sleep(50);
       var f = GetForegroundWindow(); var ws = Windows(); w = ws.FirstOrDefault(x => x.H == f);
@@ -91,7 +95,7 @@ public static class Hands {
     return w;
   }
   public static string List() { return string.Join("\n", Windows().Select(w => w.Proc + ": " + w.Title)); }
-  public static string Focus(string q) { var w = Find(q, false); if (w == null) throw new Exception("no window matching \"" + q + "\""); Front(w); return "focused " + w.Title; }
+  public static string Focus(string q) { var w = Find(q, false); if (w == null) throw new Exception("no window matching \"" + q + "\""); Front(w); aim = w.H; aimed = DateTime.UtcNow; return "focused " + w.Title; }
   public static string Close(string q) {
     var w = q == "" ? Target(false) : Find(q, true); if (w == null) throw new Exception("no app window matching \"" + q + "\"");
     PostMessage(w.H, 0x10, IntPtr.Zero, IntPtr.Zero); return "closed " + w.Title;   // WM_CLOSE = its X button, so it can still ask to save
