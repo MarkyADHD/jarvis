@@ -25,6 +25,7 @@ jobs:
 
   hands:
     name: Computer control on a real Windows desktop
+    if: github.event_name == 'pull_request'   # slow, and Jarvis's self-update waits for every check on main
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
