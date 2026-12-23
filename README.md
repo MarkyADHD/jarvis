@@ -8,7 +8,7 @@ Jarvis v3 is a desktop app (Electron) with Claude as the brain, or any local AI 
 
 ## What he does
 
-- **HUD:** animated arc-reactor interface with live CPU/RAM/disk telemetry, radar, memory core and now playing.
+- **HUD:** animated arc reactor projected over a glowing floor, with tilted glass panels for chat, live CPU/RAM/disk readings and memory, and a dock for media, lights and talking to Jarvis.
 - **Talk to him:** type, push-to-talk (MIC or Ctrl+Shift+Space), or hands-free ("Jarvis, ...").
   Replies stream in and are spoken sentence by sentence (ElevenLabs, or a local offline voice).
 - **Control your PC:** media, volume, any app in your Start menu or Steam library, websites, windows, clipboard,

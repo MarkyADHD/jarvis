@@ -1,5 +1,5 @@
 // J.A.R.V.I.S. HUD. Everything on screen is driven by real app state or live system stats;
-// the only decorative-random bits are particles, the hex stream and lightning.
+// the only decorative-random bits are particles and lightning.
 const $ = id => document.getElementById(id);
 const TAU = Math.PI * 2, rad = d => d * Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = t => 1 - Math.pow(1 - clamp(t), 3);
@@ -10,21 +10,22 @@ const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${
 const S = {
   mode: 'idle', energy: 0, heat: 0,           // heat: smoothed "busy" level used for speeds
   stats: { cpu: 0, mem: 0, cores: [], disks: [], net: [] }, coresS: [], peaks: [],
-  status: null, memories: [], cpuHist: Array(90).fill(0),
+  status: null, memories: [],
   mx: 0, my: 0, px: 0, py: 0,                 // mouse target + smoothed parallax
   booted: false, bootAt: 0, glitch: 0,
   work: [],                                   // jobs still running in the background (main.js 'work')
 };
 function setMode(m, label) {
   if (m === 'idle' && S.work.length) label = 'Still working';
-  S.mode = m; $('stateLbl').textContent = label; $('sess').textContent = m.toUpperCase();
+  S.mode = m; $('stateLbl').textContent = label;
+  document.body.classList.toggle('busy', m !== 'idle');   // phone: Stop only shows when there is something to stop
   if (m !== 'idle') S.glitch = 0.4;
 }
 // WORKING light: shown while any background job runs, even after he's had his answer.
 function showWork(w = []) {
   S.work = w; const chip = $('workChip');
   chip.hidden = !w.length; chip.title = w.join('\n');
-  chip.querySelector('span').textContent = w.length > 1 ? `WORKING · ${w.length} TASKS` : 'WORKING';
+  chip.querySelector('span').textContent = w.length > 1 ? `Working on ${w.length} tasks` : 'Working';
   if (S.mode === 'idle') setMode('idle', 'Standing by');
 }
 jarvis.onWork(showWork);
@@ -42,10 +43,11 @@ addEventListener('mousemove', e => { S.mx = e.clientX / innerWidth - 0.5; S.my =
 // Pixel budget: a canvas gets at most ~1.4 MP of backing store. Windowed, nothing changes (the reactor is 0.9 MP at 175 %
 // scaling); maximised on 4K the reactor would be 3 MP and every glow (shadowBlur) is paid per pixel, which is what made it lag.
 function fit(cv) {
-  const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, Math.max(1, Math.sqrt(1.4e6 / Math.max(1, r.width * r.height)))), W = Math.round(r.width * d), H = Math.round(r.height * d);
+  const w = cv.clientWidth, h = cv.clientHeight;   // layout size: getBoundingClientRect would give the tilted panel's outline
+  const d = Math.min(devicePixelRatio || 1, Math.max(1, Math.sqrt(1.4e6 / Math.max(1, w * h)))), W = Math.round(w * d), H = Math.round(h * d);
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; cv._dirty = true; }
   const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
-  return { g, w: r.width, h: r.height };
+  return { g, w, h };
 }
 function arc(g, r, a0, a1, width, color, glow = 0) {
   g.beginPath(); g.arc(0, 0, r, a0, a1); g.lineWidth = width; g.strokeStyle = color;
@@ -54,41 +56,47 @@ function arc(g, r, a0, a1, width, color, glow = 0) {
 }
 const P = (a, r) => [Math.cos(a) * r, Math.sin(a) * r];
 
-// ---------- background: hex grid + dust ----------
-const bg = $('bg'), hexCache = document.createElement('canvas');
-let hexCells = [], lit = [], dust = [];
-function buildHex(w, h) {
-  const s = 26, hw = Math.sqrt(3) * s, d = devicePixelRatio || 1;
-  hexCache.width = (w + 120) * d; hexCache.height = (h + 120) * d;
-  const g = hexCache.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
-  g.strokeStyle = rgba(C.cyan, .055); g.lineWidth = 1; hexCells = [];
-  for (let row = 0, y = 0; y < h + 120; row++, y += s * 1.5)
-    for (let x = row % 2 ? hw / 2 : 0; x < w + 120; x += hw) {
-      hexCells.push([x, y]); g.beginPath();
-      for (let k = 0; k < 6; k++) { const a = rad(60 * k + 30); g.lineTo(x + Math.cos(a) * s, y + Math.sin(a) * s); }
-      g.closePath(); g.stroke();
-    }
-  dust = Array.from({ length: 70 }, () => ({ x: Math.random() * w, y: Math.random() * h, v: 0.1 + Math.random() * 0.35, r: Math.random() * 1.4 + 0.3, a: Math.random() }));
+// ---------- background: sky, grid floor and the projector under the reactor, drawn once per size/theme; dust on top ----------
+const bg = $('bg'), floor = $('floor');
+let dust = [], proj = null, floorKey = '';
+function drawFloor() {
+  const w = innerWidth, h = innerHeight, d = devicePixelRatio || 1, rc = cv.getBoundingClientRect(), co = $('core').getBoundingClientRect();
+  const x = rc.left + rc.width / 2, y = rc.top + scrollY + rc.height / 2, R = Math.min(rc.width * 0.36, rc.height * 0.44);   // same sums as drawReactor
+  const key = [w, h, d, C.cyan, ...[x, y, R].map(Math.round)].join();
+  if (key === floorKey) return; floorKey = key;
+  floor.width = w * d; floor.height = h * d;
+  const g = floor.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
+  const hz = y + R * 0.95, fy = Math.min(y + R * 1.55, co.bottom + scrollY - R * 0.1), rr = R * 1.3;
+  proj = { x, y, fy, rr }; $('stateLbl').style.top = `${lerp(y + R * 1.05, fy - rr * 0.11, 0.42) - co.top - scrollY - 12}px`;
+  const sky = g.createLinearGradient(0, 0, 0, hz); [0, 0.62, 1].forEach((k, i) => sky.addColorStop(k, C.sky[i])); g.fillStyle = sky; g.fillRect(0, 0, w, hz);
+  const gr = g.createLinearGradient(0, hz, 0, h); gr.addColorStop(0, C.ground[0]); gr.addColorStop(1, C.ground[1]); g.fillStyle = gr; g.fillRect(0, hz, w, h - hz);
+  g.lineWidth = 1; g.strokeStyle = rgba(C.pale, 0.17);
+  const gap = w / 46;
+  for (let i = -40; i <= 40; i++) { g.beginPath(); g.moveTo(x + i * gap, hz); g.lineTo(x + i * gap * 6.4, h); g.stroke(); }
+  for (let i = 1; i < 18; i++) { const ly = hz + (h - hz) * (i / 18) ** 2; g.strokeStyle = rgba(C.pale, 0.05 + 0.2 * i / 18); g.beginPath(); g.moveTo(0, ly); g.lineTo(w, ly); g.stroke(); }
+  g.globalCompositeOperation = 'lighter';
+  const beam = g.createLinearGradient(0, fy, 0, y); beam.addColorStop(0, rgba(C.cyan, 0.42)); beam.addColorStop(1, rgba(C.cyan, 0));
+  g.fillStyle = beam; g.beginPath(); g.moveTo(x - rr * 0.95, y); g.lineTo(x + rr * 0.95, y); g.lineTo(x + rr * 0.55, fy); g.ellipse(x, fy, rr * 0.55, rr * 0.11, 0, 0, Math.PI); g.fill();
+  g.save(); g.translate(x, fy); g.scale(1, 0.2);
+  const glow = g.createRadialGradient(0, 0, 0, 0, 0, rr * 1.5); glow.addColorStop(0, rgba(C.cyan2, 0.8)); glow.addColorStop(0.35, rgba(C.blue, 0.45)); glow.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = glow; g.beginPath(); g.arc(0, 0, rr * 1.5, 0, TAU); g.fill();
+  for (const [k, lw, a] of [[0.55, 8, 1], [0.7, 3, 0.7], [1, 5, 0.55], [1.25, 2, 0.3]]) arc(g, rr * k, 0, TAU, lw, rgba(C.pale, a), 18);
+  for (let i = 0; i < 72; i++) { const a = i * TAU / 72; g.strokeStyle = rgba(C.pale, 0.65); g.lineWidth = i % 6 ? 2 : 6; g.beginPath(); g.moveTo(...P(a, rr * 0.76)); g.lineTo(...P(a, rr * (i % 6 ? 0.82 : 0.88))); g.stroke(); }
+  g.restore();
 }
 function drawBg(t) {
   const { g, w, h } = fit(bg);
-  if (bg._dirty) { buildHex(w, h); bg._dirty = false; }
+  if (bg._dirty) { bg._dirty = false; dust = Array.from({ length: 90 }, () => ({ x: Math.random() * w, y: Math.random() * h, v: 0.1 + Math.random() * 0.35, r: Math.random() * 1.4 + 0.3, a: Math.random() })); }
   g.clearRect(0, 0, w, h);
-  const glow = g.createRadialGradient(w / 2, h * 0.45, 0, w / 2, h * 0.45, Math.max(w, h) * 0.6);
-  glow.addColorStop(0, rgba(C.deep, 0.35 + S.energy * 0.2)); glow.addColorStop(1, rgba(C.bg, 0));
-  g.fillStyle = glow; g.fillRect(0, 0, w, h);
-  const ox = -60 - S.px * 30, oy = -60 - S.py * 30;
-  g.drawImage(hexCache, ox, oy, hexCache.width / (devicePixelRatio || 1), hexCache.height / (devicePixelRatio || 1));
-  // randomly lit cells, more when busy
-  if (hexCells.length && Math.random() < 0.08 + S.heat * 0.4) lit.push({ c: hexCells[Math.random() * hexCells.length | 0], life: 1 });
-  lit = lit.filter(l => (l.life -= 0.012) > 0);
-  for (const l of lit) {
-    const [x, y] = l.c; g.beginPath();
-    for (let k = 0; k < 6; k++) { const a = rad(60 * k + 30); g.lineTo(x + ox + Math.cos(a) * 25, y + oy + Math.sin(a) * 25); }
-    g.closePath(); g.fillStyle = rgba(C.cyan, l.life * 0.08); g.fill();
-    g.strokeStyle = rgba(C.cyan, l.life * 0.35); g.stroke();
-  }
   g.globalCompositeOperation = 'lighter';
+  const lvl = Math.min(1, S.energy * 0.5 + S.heat * 0.25);   // the projector flares while he's busy or talking
+  if (proj && lvl > 0.02) {
+    g.save(); g.translate(proj.x, proj.fy); g.scale(1, 0.2);
+    const f = g.createRadialGradient(0, 0, 0, 0, 0, proj.rr * 1.4); f.addColorStop(0, rgba(C.pale, 0.7 * lvl)); f.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = f; g.beginPath(); g.arc(0, 0, proj.rr * 1.4, 0, TAU); g.fill();
+    const k = t / 1400 % 1; arc(g, proj.rr * lerp(0.55, 1.6, k), 0, TAU, 5, rgba(C.pale, (1 - k) * lvl));
+    g.restore();
+  }
   for (const p of dust) {
     p.y -= p.v * (1 + S.heat * 2); p.x += Math.sin(t / 2000 + p.a * 10) * 0.15;
     if (p.y < -5) { p.y = h + 5; p.x = Math.random() * w; }
@@ -302,27 +310,6 @@ function drawReactor(t) {
     g.fillText(S.mode === 'idle' ? (S.work.length ? 'BACKGROUND TASK RUNNING' : 'ALL SYSTEMS NOMINAL') : S.mode === 'thinking' ? 'PROCESSING REQUEST' : S.mode === 'listening' ? 'LISTENING' : 'TRANSMITTING', 0, fs * 0.85);
   });
 
-  // callouts with leader lines (real values)
-  if (w > 700) layer(g, 6, () => {
-    const st = S.status, mem = st ? st.memories : '-';
-    const items = [
-      { a: rad(-38), label: 'NEURAL LINK', value: st ? (st.claude.connected ? 'CLAUDE ONLINE' : 'OFFLINE') : '…', side: 1 },
-      { a: rad(212), label: 'MEMORY CORE', value: `${mem} ENGRAMS`, side: -1 },
-      { a: rad(35), label: 'PROCESSOR LOAD', value: `${S.stats.cpu}% · ${S.stats.cores.length} CORES`, side: 1 },
-      { a: rad(145), label: 'RAM ALLOCATION', value: `${S.stats.mem}% OF ${S.stats.memGB || '-'} GB`, side: -1 },
-    ];
-    g.font = '10px Consolas, monospace'; g.textBaseline = 'alphabetic';
-    for (const it of items) {
-      const [x0, y0] = P(it.a, R * 1.02), [x1, y1] = P(it.a, R * 1.16), x2 = x1 + it.side * R * 0.28;
-      g.strokeStyle = rgba(C.cyan, 0.55); g.lineWidth = 1;
-      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.lineTo(x2, y1); g.stroke();
-      g.fillStyle = C.cyan; g.beginPath(); g.arc(x0, y0, 2.5, 0, TAU); g.fill();
-      g.textAlign = it.side > 0 ? 'right' : 'left';
-      g.fillStyle = rgba(C.cyan, 0.65); g.fillText(it.label, x2, y1 - 16);
-      g.font = '600 12px Bahnschrift, sans-serif'; g.fillStyle = C.white; g.fillText(it.value, x2, y1 - 3);
-      g.font = '10px Consolas, monospace';
-    }
-  });
   g.restore();
 }
 
@@ -357,66 +344,14 @@ function drawCores() {
     const py = h - S.peaks[i] / 100 * h; g.fillStyle = C.white; g.fillRect(x, py - 1, bw - 2, 1.5);
   }
 }
-function drawSpark() {
-  const { g, w, h } = fit($('spark')); g.clearRect(0, 0, w, h);
-  g.strokeStyle = rgba(C.cyan, 0.1); g.lineWidth = 1;
-  for (let x = 0; x <= w; x += w / 12) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
-  const pts = S.cpuHist.map((v, i) => [i * w / (S.cpuHist.length - 1), h - 2 - v / 100 * (h - 4)]);
-  const fill = g.createLinearGradient(0, 0, 0, h); fill.addColorStop(0, rgba(C.cyan, 0.3)); fill.addColorStop(1, rgba(C.cyan, 0));
-  g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fillStyle = fill; g.fill();
-  g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-  g.strokeStyle = C.cyan; g.lineWidth = 1.5; g.shadowBlur = 8; g.shadowColor = C.cyan; g.stroke(); g.shadowBlur = 0;
-  g.font = '9px Consolas'; g.fillStyle = rgba(C.cyan, 0.6); g.fillText('CPU · 2 MIN', 2, 10);
-}
 function drawDisks() {
-  const { g, w, h } = fit($('diskC')); g.clearRect(0, 0, w, h);
-  const d = S.stats.disks || [], rowH = h / Math.max(2, d.length);
-  d.forEach((k, i) => {
-    const y = i * rowH + 6, segs = 32, sw = (w - 70) / segs;
-    g.font = '600 13px Bahnschrift'; g.fillStyle = C.white; g.fillText(`${k.name}:`, 0, y + 14);
-    for (let s = 0; s < segs; s++) {
-      const on = s / segs < k.used / 100;
-      g.fillStyle = on ? (k.used > 90 ? C.red : k.used > 75 ? C.amber : C.cyan) : rgba(C.cyan, 0.1);
-      g.fillRect(24 + s * sw, y + 4, sw - 2, 12);
-    }
-    g.font = '10px Consolas'; g.fillStyle = rgba(C.cyan, 0.8); g.textAlign = 'right';
-    g.fillText(`${k.used}%`, w, y + 14); g.fillStyle = rgba(C.cyan, 0.45); g.fillText(`${k.totalGB} GB`, w, y + 27); g.textAlign = 'left';
-  });
-}
-const blips = [];
-function drawRadar(t) {
-  const cvr = $('radar'), { g, w, h } = fit(cvr), R = Math.min(w, h) / 2 - 6; g.clearRect(0, 0, w, h);
-  g.save(); g.translate(w / 2, h / 2);
-  for (let i = 1; i <= 4; i++) arc(g, R * i / 4, 0, TAU, 1, rgba(C.cyan, i === 4 ? 0.5 : 0.15));
-  g.strokeStyle = rgba(C.cyan, 0.15);
-  for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(0, 0); g.lineTo(...P(i * TAU / 12, R)); g.stroke(); }
-  for (let i = 0; i < 72; i++) { const a = i * TAU / 72; g.beginPath(); g.moveTo(...P(a, R)); g.lineTo(...P(a, R - (i % 6 ? 3 : 7))); g.stroke(); }
-  const sa = (t / 1000 * (1.2 + S.heat * 2)) % TAU;
-  const sw = g.createConicGradient(sa - 1.2, 0, 0);
-  sw.addColorStop(0, rgba(C.cyan, 0)); sw.addColorStop(1.2 / TAU, rgba(C.cyan, 0.35)); sw.addColorStop(1.2 / TAU + 0.001, 'rgba(0,0,0,0)');
-  g.fillStyle = sw; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill();
-  g.strokeStyle = C.cyan; g.lineWidth = 1.5; g.shadowBlur = 8; g.shadowColor = C.cyan;
-  g.beginPath(); g.moveTo(0, 0); g.lineTo(...P(sa, R)); g.stroke(); g.shadowBlur = 0;
-  // blips: one per CPU core, distance from centre = load, lit when the sweep passes
-  const n = S.coresS.length;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU + 0.2, d = 0.3 + 0.65 * S.coresS[i] / 100;
-    blips[i] ??= 0;
-    const diff = ((sa - a) % TAU + TAU) % TAU; if (diff < 0.08) blips[i] = 1;
-    blips[i] *= 0.985;
-    const col = S.coresS[i] > 80 ? C.red : S.coresS[i] > 50 ? C.amber : C.cyan;
-    g.fillStyle = rgba(col, 0.2 + blips[i] * 0.8); g.shadowBlur = 10 * blips[i]; g.shadowColor = col;
-    g.beginPath(); g.arc(...P(a, R * d), 2.5 + blips[i] * 1.5, 0, TAU); g.fill(); g.shadowBlur = 0;
-  }
-  g.restore();
-}
-function drawClockRing() {
-  const { g, w, h } = fit($('clockRing')), d = new Date(), R = Math.min(w, h) / 2 - 3; g.clearRect(0, 0, w, h);
-  g.save(); g.translate(w / 2, h / 2); g.rotate(-Math.PI / 2);
-  const sec = (d.getSeconds() + d.getMilliseconds() / 1000) / 60;
-  arc(g, R, 0, TAU, 1, rgba(C.cyan, 0.2)); arc(g, R, 0, sec * TAU, 2.5, C.cyan, 8);
-  arc(g, R - 6, 0, (d.getMinutes() / 60) * TAU, 1.5, C.amber, 6);
-  g.restore();
+  $('disks').replaceChildren(...(S.stats.disks || []).map(k => {
+    const d = document.createElement('div'); d.className = 'disk';
+    d.innerHTML = '<b></b><div class="bar"><i></i></div><em></em>';
+    d.children[0].textContent = `${k.name}:`; d.children[2].textContent = `${k.used}% of ${k.totalGB} GB`;
+    const i = d.querySelector('i'); i.style.width = `${k.used}%`; i.classList.toggle('hot', k.used > 90);
+    return d;
+  }));
 }
 
 // ---------- data-burst particles from input to reactor on send ----------
@@ -448,24 +383,23 @@ function frame(t) {
   if (anim === 'off') return requestAnimationFrame(frame);   // paused while hidden/minimised (gaming)
   if (t - lastDraw < 13) return requestAnimationFrame(frame);   // ~60 fps on 240 Hz, 72 on 144 Hz: the glows are GPU-heavy and gain nothing above this
   lastDraw = t;
-  drawBg(t); drawReactor(t); drawRadar(t); drawClockRing(); drawCores(); drawFx();
+  drawFloor(); drawBg(t); drawReactor(t); drawCores(); drawFx();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // ---------- live data ----------
-const dur = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return `${d}D ${h}H ${m}M`; };
+const dur = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return `${d}d ${h}h ${m}m`; };
 let tweenFrom = { cpu: 0, mem: 0 }, tweenTo = { cpu: 0, mem: 0 }, tweenAt = 0;
 async function poll() {
   const st = await jarvis.stats();
   tweenFrom = { cpu: +$('cpuV').textContent || 0, mem: +$('memV').textContent || 0 }; tweenTo = st; tweenAt = performance.now();
   S.stats = st;
-  S.cpuHist.push(st.cpu); S.cpuHist.shift();
   st.cores.forEach((v, i) => { S.coresS[i] = v; S.peaks[i] = Math.max(v, (S.peaks[i] ?? 0) - 4); });
   $('up').textContent = dur(st.uptime); $('ram').textContent = `${st.memGB} GB`; $('host').textContent = st.host;
   $('model').textContent = st.model || '-'; $('model').title = st.model || '';
-  $('netChip').textContent = st.net[0] ? `NET ${st.net[0].ip}` : 'NET OFFLINE';
-  drawSpark(); drawDisks();
+  $('net').textContent = st.net[0]?.ip || 'offline';
+  drawDisks();
 }
 // Gauges only redraw while a tween is running (they used to repaint every frame, even hidden behind a game).
 (function tween() {
@@ -481,35 +415,28 @@ setInterval(() => { if (anim !== 'off') poll(); }, 1500); poll();   // hidden/mi
 
 function tick() {
   const d = new Date();
-  $('clock').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  $('date').textContent = d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  $('clock').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  $('date').textContent = d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'long' });
 }
 setInterval(tick, 1000); tick();
 
-// NEXT UP (Systems panel): the next reminder or calendar event; hover lists the next few.
+// Next up (title of the chat panel): the next reminder or calendar event; hover lists the next few.
 const whenLbl = at => {
   const d = new Date(at), days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
   const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return days === 0 ? t : days === 1 ? 'TOMORROW ' + t : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase() + ' ' + t;
+  return days === 0 ? t : days === 1 ? 'tomorrow ' + t : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + t;
 };
 async function agenda() {
   let a; try { a = await jarvis.agenda(); } catch { return; }
   if (!Array.isArray(a)) return;                    // phone talking to an older app: leave the dash
-  $('next').textContent = a[0] ? `${whenLbl(a[0].at)} · ${a[0].text}` : 'NOTHING DUE';
+  $('next').textContent = a[0] ? `Next: ${a[0].text}, ${whenLbl(a[0].at)}` : '';
   $('next').title = a.map(x => `${whenLbl(x.at)} · ${x.text}`).join('\n');
 }
 setInterval(() => { if (anim !== 'off') agenda(); }, 60000); setTimeout(agenda, 5000);
 
-// hex stream: cosmetic telemetry noise, speeds up when busy
-setInterval(() => {
-  const el = $('hex'); if (!el.offsetHeight || anim !== 'on') return;   // only while he's actually looking
-  const line = Array.from({ length: 6 }, () => (Math.random() * 0xffff | 0).toString(16).toUpperCase().padStart(4, '0')).join(' ');
-  el.textContent = (line + '\n' + el.textContent).split('\n').slice(0, 30).join('\n');
-}, 220);
-
 // ---------- memories ----------
 function renderMemories(ms) {
-  $('memCount').textContent = `${ms.length} ENGRAMS`;
+  $('memCount').textContent = `${ms.length} saved`;
   ms.forEach((m, i) => {
     const d = document.createElement('div'); d.className = 'mem'; d.style.animationDelay = `${1.2 + i * 0.12}s`;
     const k = document.createElement('i'), imp = document.createElement('span'); imp.className = 'imp';
@@ -526,9 +453,9 @@ let live = null, liveText = null;
 function add(cls, text, when) {
   const d = document.createElement('div'); d.className = 'm ' + cls;
   const h = document.createElement('div'); h.className = 'h';
-  const b = document.createElement('b'); b.textContent = cls === 'user' ? 'YOU' : cls === 'err' ? 'SYSTEM' : 'JARVIS';
+  const b = document.createElement('b'); b.textContent = cls === 'user' ? 'You' : cls === 'err' ? 'System' : 'Jarvis';
   const tm = document.createElement('time'); tm.textContent = (when ? new Date(when) : new Date()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  h.append(b, tm); const body = document.createElement('span'); body.textContent = text;
+  h.append(b, tm); d.title = `${b.textContent}, ${tm.textContent}`; const body = document.createElement('span'); body.textContent = text;
   d.append(h, body); log.append(d); log.scrollTop = 1e9; return body;
 }
 jarvis.onDelta(t => {
@@ -563,8 +490,8 @@ function addFile(f) {
 $('att').onclick = () => $('file').click();
 $('file').onchange = e => { [...e.target.files].forEach(addFile); e.target.value = ''; };
 q.addEventListener('paste', e => [...e.clipboardData.files].forEach(f => { e.preventDefault(); addFile(f); }));
-$('chat').addEventListener('dragover', e => e.preventDefault());
-$('chat').addEventListener('drop', e => { e.preventDefault(); [...e.dataTransfer.files].forEach(addFile); });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); [...e.dataTransfer.files].forEach(addFile); });
 function send() {
   const text = q.value.trim(); if (!text && !files.length) return;
   const imgs = files.map(f => f.data), n = imgs.length;
@@ -599,9 +526,8 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && $('setModal').hidde
   S.booted = true; S.bootAt = performance.now(); window.__booted = true;
   const st = S.status;
   $('linkDot').className = 'dot ' + (st?.claude.connected ? 'on' : 'warn');
-  $('link').textContent = st?.claude.connected ? 'CLAUDE LINKED' : 'SETUP NEEDED';
-  $('brain').textContent = st?.claude.connected ? `CLAUDE ${st.claude.version}` : (st?.claude.error || '-');
-  $('memChip').textContent = `MEMORY ${st?.memories ?? '-'}`;
+  $('link').textContent = st?.claude.connected ? 'Claude linked' : 'Setup needed';
+  $('linkChip').title = st?.claude.connected ? `CLAUDE ${st.claude.version}` : (st?.claude.error || '-');
   renderMemories(S.memories);
   setTimeout(() => q.focus(), 1200);
 })();
@@ -665,7 +591,7 @@ const Voice = (() => {
 let voiceOn = true;
 function showEngine(engine) {
   $('voiceDot').className = 'dot ' + (voiceOn ? (engine === 'none' ? 'warn' : 'on') : '');
-  $('voiceLbl').textContent = !voiceOn ? 'VOICE OFF' : engine === 'elevenlabs' ? 'VOICE · ELEVENLABS' : engine === 'piper' ? 'VOICE · LOCAL' : 'VOICE UNAVAILABLE';
+  $('voiceLbl').textContent = !voiceOn ? 'Voice off' : engine === 'elevenlabs' ? 'ElevenLabs voice' : engine === 'piper' ? 'Local voice' : 'Voice unavailable';
 }
 try { voiceOn = localStorage.getItem('jarvis.voice') !== 'off'; } catch {}
 jarvis.voice(voiceOn).then(v => showEngine(v.engine));
@@ -737,12 +663,12 @@ jarvis.onPttHold(() => {
 jarvis.onTool(t => {
   const cmd = t.input?.command || t.input?.query || t.input?.url || '';
   const pc = /pc\.js\s+(.*)$/.exec(cmd);
-  const label = pc ? pc[1].toUpperCase() : t.name === 'WebSearch' ? `SEARCH · ${cmd}` : t.name === 'WebFetch' ? `FETCH · ${cmd}` : `${t.name} · ${cmd}`;
-  const row = add('err', label).parentElement; row.classList.add('tool'); row.querySelector('b').textContent = 'EXECUTING';
+  const label = pc ? pc[1] : t.name === 'WebSearch' ? `SEARCH · ${cmd}` : t.name === 'WebFetch' ? `FETCH · ${cmd}` : `${t.name} · ${cmd}`;
+  const row = add('err', label).parentElement; row.classList.add('tool'); row.querySelector('b').textContent = 'Executing';
   setMode('thinking', 'Executing'); S.glitch = 0.3; S.energy = Math.min(1.3, S.energy + 0.6);
 });
 
-jarvis.onReminder(r => { agenda(); const row = add('err', r.text).parentElement; row.classList.add('tool'); row.querySelector('b').textContent = 'REMINDER'; S.glitch = 0.4; S.energy = 1.2; });
+jarvis.onReminder(r => { agenda(); const row = add('err', r.text).parentElement; row.classList.add('tool'); row.querySelector('b').textContent = 'Reminder'; S.glitch = 0.4; S.energy = 1.2; });
 
 // ---------- hands-free: always-on mic, VAD-segmented phrases, wake word "Jarvis" ----------
 const WAKE = /^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*(.*)$/i;
@@ -790,7 +716,7 @@ const HandsFree = (() => {
     if (v === on) return; on = v;
     if (on && !(await start())) on = false;
     if (!on) stop();
-    $('hfDot').className = 'dot ' + (on ? 'on' : ''); $('hfLbl').textContent = on ? 'HANDS-FREE · SAY "JARVIS"' : 'HANDS-FREE OFF';
+    $('hfDot').className = 'dot ' + (on ? 'on' : ''); $('hfLbl').textContent = on ? 'Say "Jarvis"' : 'Hands-free off';
     try { localStorage.setItem('jarvis.handsfree', on ? 'on' : 'off'); } catch {}
   }
   return { set, toggle: () => set(!on), active: () => on };
@@ -807,8 +733,8 @@ setTimeout(() => { if (voiceOn && !location.search.includes('demo')) jarvis.say(
 jarvis.onNowPlaying(n => {
   const has = !!(n && n.title);
   $('npTitle').textContent = has ? n.title : 'Nothing playing';
-  $('npArtist').textContent = has ? [n.artist, n.status].filter(Boolean).join(' · ').toUpperCase() : '';
-  $('npApp').textContent = has ? String(n.app || '').replace(/\.exe$/i, '').split(/[!.\\]/).pop().toUpperCase() : '-';
+  $('npArtist').textContent = has ? n.artist || '' : '';
+  $('npPanel').title = has ? [n.title, n.artist, String(n.app || '').replace(/\.exe$/i, '').split(/[!.\\]/).pop(), n.status].filter(Boolean).join(', ') : '';
   $('npEq').className = 'eq' + (has && n.status === 'Playing' ? ' on' : '');
 });
 
@@ -847,7 +773,7 @@ const Settings = (() => {
   $('sScan').onclick = scan;
   $('sTheme').onchange = () => {
     try { localStorage.setItem('jarvis.theme', $('sTheme').value); } catch {}
-    applyTheme(C, $('sTheme').value); bg._dirty = true;   // hex grid is cached, so rebuild it in the new colour
+    applyTheme(C, $('sTheme').value); // the floor redraws itself: its cache key includes the colour
   };
   $('sStt').onchange = async () => { await jarvis.setSettings({ stt: $('sStt').value }); msg('Switching speech recognition, ready in a few seconds.'); refresh(); };
   $('sBrain').onchange = async () => { await jarvis.setSettings({ brain: $('sBrain').value }); msg($('sBrain').value === 'local' ? 'Using the local model for everything.' : 'Using Claude, local model as backup.'); };
@@ -901,7 +827,7 @@ document.querySelectorAll('.qrow button').forEach(b => b.onclick = async () => {
   const r = await jarvis.quick(a, v); b.disabled = false;
   if (r.error) add('err', r.error); else if (a === 'lights') add('err', r.result);
 });
-jarvis.onTwitch(s => { $('liveChip').hidden = !s.live; $('liveChip').title = s.text; $('liveChip').querySelector('span').textContent = s.live ? 'LIVE · ' + (/(\d+) viewers/.exec(s.text)?.[1] || '') + ' VIEWERS' : 'LIVE'; });
+jarvis.onTwitch(s => { $('liveChip').hidden = !s.live; $('liveChip').title = s.text; $('liveChip').querySelector('span').textContent = s.live ? 'Live, ' + (/(\d+) viewers/.exec(s.text)?.[1] || 0) + ' viewers' : 'Live'; });
 // First launch of the day before noon: Jarvis gives the briefing himself (not in demo/private screenshot modes).
 setTimeout(() => {
   if (/demo|private/.test(location.search)) return;
