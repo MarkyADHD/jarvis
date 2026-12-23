@@ -3,8 +3,15 @@
 // Index.md is the boot note loaded every session; other notes are pulled in on demand (pc.js recall).
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 
-const DIR = process.env.JARVIS_VAULT || 'E:/JarvisMemory/Vault';
+// Memory folder: Settings > Memory folder (settings.json memoryDir), else JarvisMemory in his user folder. It used to be
+// fixed to E:, until that drive died (23 Dec 2026).
+const DATA = path.join(process.env.JARVIS_USER_DATA || path.join(process.env.APPDATA || os.homedir(), 'jarvis'), 'data');
+const saved = () => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'settings.json'), 'utf8')).memoryDir; } catch { return ''; } };
+const root = () => saved() || path.join(os.homedir(), 'JarvisMemory');
+const ROOT = root();
+const DIR = process.env.JARVIS_VAULT || path.join(ROOT, 'Vault');
 const LINE = /^- \[(\d+)\] (.+)$/;
 const norm = t => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const noteFile = name => path.join(DIR, name.replace(/[^\w -]/g, '').trim() + '.md');
@@ -68,10 +75,75 @@ function migrate(jsonl) {
   return n;
 }
 
-module.exports = { DIR, all, add, recall, boot, migrate, done, website };
+// The app reads the vault through here, never directly: the work happens in a child process with a time limit, so a dying
+// drive can't freeze Jarvis (23 Dec 2026: E: threw hardware errors and he hung until Windows closed him). The last good
+// copy is kept in dataDir and used whenever the drive is missing, broken or slow.
+const EMPTY = { all: [], boot: '', website: null };
+const cached = dataDir => { try { return { ...EMPTY, ...JSON.parse(fs.readFileSync(path.join(dataDir, 'vault-cache.json'), 'utf8')) }; } catch { return { ...EMPTY }; } };
+// One vault job in a child process. Own timer, not just execFile's: a process stuck on a bad disk can't be killed until
+// the disk answers. Rejects on failure or no answer.
+const run = (args, ms, script = __filename) => new Promise((ok, fail) => {
+  const t = setTimeout(() => { child.kill(); fail(new Error(`no answer in ${ms / 1000}s`)); }, ms);
+  const child = require('child_process').execFile(process.execPath, [script, ...args],
+    { windowsHide: true, maxBuffer: 32 << 20, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }, (err, out, se) => {
+      clearTimeout(t); let r; try { r = JSON.parse(out); } catch {}
+      if (err || !r) return fail(new Error(String(se || err?.message || 'unreadable').trim().split('\n').find(l => /Error/.test(l)) || 'failed'));
+      ok(r);
+    });
+});
+const snapshot = (dataDir, ms = 5000, script) => run(['--snapshot', dataDir], ms, script).then(s => {
+  fs.writeFile(path.join(dataDir, 'vault-cache.json'), JSON.stringify(s), () => {}); return s;
+}, e => ({ ...cached(dataDir), error: e.message }));
 
-if (require.main === module) {   // self-check: node src/main/vault.js
-  const assert = require('assert'), os = require('os');
+// Adds everything in one memory folder to another: missing notes are copied, notes both have gain the lines they lack.
+// The source is only read. Also how files recovered from a dead drive get merged in: node src/main/vault.js --merge <from> <to>
+function merge(from, to) {
+  const src = path.join(from, 'Vault'), dst = path.join(to, 'Vault'), files = fs.readdirSync(src).filter(f => f.endsWith('.md'));
+  const lines = f => fs.readFileSync(f, 'utf8').split(/\r?\n/).filter(l => l.trim());
+  const key = l => norm(l.replace(LINE, '- $2')) || l.trim();
+  fs.mkdirSync(dst, { recursive: true });
+  for (const f of files) {
+    const s = path.join(src, f), d = path.join(dst, f);
+    if (!fs.existsSync(d)) { fs.copyFileSync(s, d); continue; }
+    const have = new Set(lines(d).map(key)), add = lines(s).filter(l => !have.has(key(l)));
+    if (add.length) fs.appendFileSync(d, (fs.readFileSync(d, 'utf8').endsWith('\n') ? '' : '\n') + add.join('\n') + '\n');
+  }
+  const kl = path.join('elgato', 'keylights.json');
+  if (fs.existsSync(path.join(from, kl)) && !fs.existsSync(path.join(to, kl))) { fs.mkdirSync(path.join(to, 'elgato'), { recursive: true }); fs.copyFileSync(path.join(from, kl), path.join(to, kl)); }
+  for (const f of files) {   // prove it before anyone switches over
+    const have = new Set(lines(path.join(dst, f)).map(key)), lost = lines(path.join(src, f)).filter(l => !have.has(key(l)));
+    if (lost.length) throw new Error(`${f}: ${lost.length} line(s) did not copy`);
+  }
+  return files.length;
+}
+// Rebuilds notes from the last good copy, for when the old folder can't be read any more.
+function seed(mems, vaultDir) {
+  fs.mkdirSync(vaultDir, { recursive: true });
+  const by = {}; for (const m of mems) (by[m.kind] ||= []).push(`- [${m.importance}] ${m.text}`);
+  for (const [k, ls] of Object.entries(by)) { const f = path.join(vaultDir, k + '.md'); if (!fs.existsSync(f)) fs.writeFileSync(f, `# ${k}\n\n${ls.join('\n')}\n`); }
+}
+// Settings > Memory folder. Copies (never deletes) the current folder; falls back to the last good copy if it can't be read.
+async function moveTo(dataDir, to, ms = 30000) {
+  const from = root();
+  if (path.resolve(from).toLowerCase() === path.resolve(to).toLowerCase()) return { same: true };
+  try { return await run(['--merge', from, to], ms); }
+  catch (e) { return { ...(await run(['--seed', dataDir, to], ms)), error: e.message }; }
+}
+
+module.exports = { DIR, ROOT, root, all, add, recall, boot, migrate, done, website, cached, snapshot, merge, moveTo };
+
+const [cmd, a, b] = process.argv.slice(2), isMain = require.main === module;
+if (isMain && cmd === '--snapshot') {
+  fs.mkdirSync(DIR, { recursive: true });   // throws if the drive is gone
+  if (!fs.readdirSync(DIR).some(f => f.endsWith('.md'))) seed(cached(a).all, DIR);   // an empty folder: put the last good copy back
+  migrate(path.join(a, 'memories.jsonl'));
+  // Throws if any note can't be read, so a half-dead drive never overwrites the good copy with blanks.
+  for (const f of fs.readdirSync(DIR)) if (f.endsWith('.md')) fs.readFileSync(path.join(DIR, f));
+  process.stdout.write(JSON.stringify({ all: all(), boot: boot(), website: website() }));
+} else if (isMain && cmd === '--merge') process.stdout.write(JSON.stringify({ notes: merge(a, b) }));
+else if (isMain && cmd === '--seed') { seed(cached(a).all, path.join(b, 'Vault')); process.stdout.write(JSON.stringify({ seeded: cached(a).all.length })); }
+else if (require.main === module) {   // self-check: node src/main/vault.js
+  const assert = require('assert');
   process.env.JARVIS_VAULT = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-'));
   delete require.cache[__filename]; const v = require(__filename);
   const j = path.join(process.env.JARVIS_VAULT, '..', `m-${Date.now()}.jsonl`);

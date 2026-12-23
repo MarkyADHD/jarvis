@@ -840,6 +840,7 @@ const Settings = (() => {
     $('sStt').value = s.stt; $('sSttState').textContent = s.sttEngine === 'loading' ? 'loading (first time downloads the model)…' : s.sttEngine;
     $('sVoice').textContent = voiceOn ? 'On' : 'Off'; $('sHf').textContent = HandsFree.active() ? 'On' : 'Off';
     $('sTheme').value = document.documentElement.classList.contains('vice') ? 'vice' : 'default';
+    $('sMemDir').textContent = s.memoryDir || '';
     $('sBrain').value = s.brain; $('sLocalUrl').value = s.localUrl; brain = s; scan();
   }
   // Local brain: list every model the local AI apps on this PC report; picking one saves it straight away.
@@ -890,6 +891,11 @@ const Settings = (() => {
   for (const [btn, which] of [['sSpConn', 'spotify'], ['sTwConn', 'twitch'], ['sNlPair', 'nanoleaf'], ['sKlPair', 'keylight']]) $(btn).onclick = async () => {
     await $('sSave').onclick(); msg(which === 'keylight' ? 'Searching the network for Key Lights…' : 'Opening ' + which + ' login…');
     const r = await jarvis.connect(which); r.error ? msg(r.error, true) : msg(r.msg); refresh();
+  };
+  $('sMemPick').onclick = async () => {
+    if (!jarvis.chooseMemory) return msg('Change the memory folder from the PC, not the phone.', true);
+    msg('Pick a folder…'); const r = await jarvis.chooseMemory();
+    r.error ? msg(r.error, true) : msg(r.msg || ''); refresh();
   };
   $('sCalConn').onclick = async () => {
     if (!jarvis.calendarConnect) return msg('Connect the calendar from the PC, not the phone.', true);

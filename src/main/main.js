@@ -143,11 +143,14 @@ app.whenReady().then(() => {
     if (fs.existsSync(skills)) fs.cpSync(skills, path.join(ws, '.claude', 'skills'), { recursive: true });
     claude.cwd = ws;
   }
-  // Legacy Python memory locations (read-only import).
-  db.importLegacy(['E:/JarvisMemory/jarvis_memory.jsonl', 'E:/JarvisMemory/jarvis_long_memory_v2.jsonl', 'C:/AI-Agent/JarvisMemory/jarvis_long_memory_v2.jsonl']);
-  // Memories now live in the markdown vault; move memories.jsonl over once (backed up first).
-  // Vault lives on E:; if that drive is unplugged, mkdir throws and would kill startup before the window/tray exist.
-  try { vault.migrate(path.join(app.getPath('userData'), 'data', 'memories.jsonl')); } catch (e) { console.error('[jarvis] memory vault unavailable:', e.message); }
+  // Long-term memory is only ever read off the main thread (the folder can be on a dying drive), see vault.snapshot. Start from the last good copy.
+  const vaultDir = path.join(app.getPath('userData'), 'data');
+  let mem = vault.cached(vaultDir), memJob = null, memErr = '';
+  const refreshMem = () => memJob ||= vault.snapshot(vaultDir).then(m => {
+    memJob = null; mem = m; claude.context = m.boot; claude.site = m.website;
+    if ((m.error || '') !== memErr) { memErr = m.error || ''; recoverLog(memErr ? 'memory drive unavailable, using last copy: ' + memErr : 'memory drive back'); }
+    return m;
+  });
 
   // Voice: each finished sentence is synthesised immediately (in parallel) and sent to the
   // renderer strictly in order, so first audio starts while Claude is still writing.
@@ -202,7 +205,7 @@ app.whenReady().then(() => {
   app.on('will-quit', () => speech.stop());
 
   // Long-term memory goes into the system prompt, most important first.
-  claude.context = vault.boot();
+  claude.context = mem.boot; claude.site = mem.website;
   // Pick the conversation back up across restarts (like backtalk's resume_last_session).
   const sessFile = path.join(app.getPath('userData'), 'data', 'claude-session.txt');
   // ...but only the same day's. A conversation left for 12 hours starts clean: the old one was a single thread running
@@ -211,7 +214,7 @@ app.whenReady().then(() => {
   claude.on('done', () => { if (claude.sessionId) fs.writeFile(sessFile, claude.sessionId, () => {}); });
   // Warm the Claude CLI at launch (like piper.start() above) so the first message of a session
   // doesn't pay its cold-start cost -- proc is already up by the time send() is first called.
-  claude.resumed = !!claude.sessionId; claude.start();
+  refreshMem().then(() => { if (!claude.proc && !app.isQuitting) { claude.resumed = !!claude.sessionId; claude.start(); } });
   // Now playing (Windows media session), polled only while the HUD is focused: a PowerShell every 8s behind a game is wasted CPU.
   // Refreshed the moment he tabs back in.
   const npScript = path.join(root, 'src', 'tools', 'nowplaying.ps1').replace('app.asar', 'app.asar.unpacked');
@@ -248,7 +251,7 @@ app.whenReady().then(() => {
     return handlers[ch]({ sender: null }, ...args);
   } });
 
-  ipcMain.handle('status', async () => ({ claude: await claude.statusAsync(), memories: vault.all().length, work: workNow() }));
+  ipcMain.handle('status', async () => ({ claude: await claude.statusAsync(), memories: (await (memJob || mem)).all.length, work: workNow() }));
   // Stall detector (seen 2026-11-04: window fine, IPC fine, but every timer dead for hours: no reminders, no bridge, no
   // Spotify/Twitch commands). Timers run on Node's loop, IPC on Chromium's, so the HUD's stats poll can spot the loop dying.
   // A single late beat is not a stall: after sleep, or one long blocking job (36 s seen 2026-11-06), the HUD's poll can land
@@ -273,7 +276,7 @@ app.whenReady().then(() => {
       model: os.cpus()[0]?.model.trim(), os: `${os.type()} ${os.release()}`,
       net: Object.entries(os.networkInterfaces()).flatMap(([n, a]) => a.filter(x => x.family === 'IPv4' && !x.internal).map(x => ({ name: n, ip: x.address }))) };
   });
-  ipcMain.handle('memories', () => vault.all().slice(-50).reverse().map(m => ({ text: m.text, kind: m.kind, importance: m.importance })));
+  ipcMain.handle('memories', async () => (await refreshMem()).all.slice(-50).reverse().map(m => ({ text: m.text, kind: m.kind, importance: m.importance })));
   ipcMain.handle('history', () => db.chat().slice(-100));
   // The instant lane (instant.js): plain commands are done by his hands straight away; anything else, or anything that
   // fails, goes to Claude as before. Claude is told what was done, so "now close it again" still makes sense to him.
@@ -446,7 +449,20 @@ app.whenReady().then(() => {
   ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
     discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
-    calendarConnected: calendar.connected(), brain: s.brain || 'claude', localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
+    calendarConnected: calendar.connected(), memoryDir: vault.root(), brain: s.brain || 'claude', localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
+  // Settings > Memory folder: pick a place, copy everything there, check it, and only then switch. The old folder is left alone.
+  ipcMain.handle('memory:choose', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Where should Jarvis keep his memory?', properties: ['openDirectory', 'createDirectory'], defaultPath: os.homedir() });
+    if (r.canceled || !r.filePaths[0]) return {};
+    const pick = r.filePaths[0], to = path.basename(pick).toLowerCase() === 'jarvismemory' ? pick : path.join(pick, 'JarvisMemory');
+    try {
+      const m = await vault.moveTo(dataDir, to);
+      if (m.same) return { msg: 'Already there.' };
+      fs.writeFileSync(setFile, JSON.stringify({ ...readSet(), memoryDir: to }, null, 2));
+      await memJob; await refreshMem();
+      return { msg: m.error ? `Moved to ${to}, but the old folder couldn't be read, so I used my last copy (${m.seeded} memories).` : `Memory now lives in ${to}. The old folder is still there.` };
+    } catch (e) { return { error: 'Could not use that folder, so nothing changed: ' + e.message }; }
+  });
   ipcMain.handle('local:models', (_e, extra) => require('./local').models(typeof extra === 'string' ? extra.trim() : ''));
   ipcMain.handle('settings:set', (_e, s = {}) => {
     const next = readSet();
@@ -568,13 +584,17 @@ function cpuTimes() {
   }
   return { busy, total, cores };
 }
-let diskAt = 0, diskC = [];
+// Asked in the background, one question at a time per drive: a sync call here froze the whole app when a drive was failing.
+// C: plus the drive his memory is on, nothing else.
+const diskC = {};
 function disks() {
-  if (Date.now() - diskAt < 30000) return diskC;   // disk space barely moves: ask Windows every 30 s, not on every 1.5 s stats poll
-  diskAt = Date.now();
-  return diskC = ['C:\\', 'E:\\'].flatMap(d => {
-    try { const s = require('fs').statfsSync(d); const tot = s.blocks * s.bsize; return [{ name: d[0], used: Math.round(100 * (1 - s.bavail / s.blocks)), totalGB: Math.round(tot / 2 ** 30) }]; }
-    catch { return []; }
-  });
+  for (const d of new Set(['C:\\', path.parse(vault.root()).root.toUpperCase()])) {
+    const c = diskC[d] ||= { at: 0 };
+    if (c.busy || Date.now() - c.at < 30000) continue;   // disk space barely moves: every 30 s, not on every 1.5 s stats poll
+    c.busy = true;
+    fs.statfs(d, (e, s) => { c.busy = false; c.at = Date.now(); const tot = e ? 0 : s.blocks * s.bsize;
+      c.v = e ? null : { name: d[0], used: Math.round(100 * (1 - s.bavail / s.blocks)), totalGB: Math.round(tot / 2 ** 30) }; });
+  }
+  return Object.values(diskC).map(c => c.v).filter(Boolean);
 }
 app.on('before-quit', () => { app.isQuitting = true; claude.cancel(true); });
