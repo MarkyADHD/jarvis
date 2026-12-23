@@ -175,8 +175,8 @@ public static class Hands {
     return hit.Count == 1 ? hit[0] : -1;
   }
   public static string Click(string q) {
-    var w = Target(true); var e = Pick(Controls(w), q);
-    if (e == null) throw new Exception("nothing called \"" + q + "\" in " + w.Title);
+    var w = Target(true); var all = Controls(w); var e = Pick(all, q);
+    if (e == null) throw new Exception("nothing called \"" + q + "\" in " + w.Title + (all.Count < 6 ? " (it hides its buttons)" : ""));   // only minimise, maximise and close
     Exception bad = null; bool used = true; var k = e.Cached.ControlType;
     // On its own thread: a button that opens a dialog doesn't return until the dialog shuts.
     var t = new Thread(delegate() { try {

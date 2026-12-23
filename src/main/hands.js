@@ -58,7 +58,7 @@ class Hands {
         for (let i = 0; ; i++) try { return await this.ask(v, arg); } catch (e) {
           if (!/^(?:nothing called|no window)/.test(e.message)) throw e;
           // The app may hide its buttons (Spotify, games): click the label where it's written on screen.
-          if (v === 'click' && (i === 2 || i === 10)) try { return await this.ask('clicktext', arg); } catch (x) { if (/^several/.test(x.message)) throw x; }
+          if (v === 'click' && (i === 2 || i === 10 || (i === 0 && /hides its buttons/.test(e.message)))) try { return await this.ask('clicktext', arg); } catch (x) { if (/^several/.test(x.message)) throw x; }
           if (i === 10) throw e; await wait(150);
         }
       case 'read': {

@@ -7,6 +7,6 @@ $f.Add_Paint({ param($s, $e)
   $font = New-Object Drawing.Font 'Segoe UI', 11
   foreach ($b in $spots) { $e.Graphics.FillRectangle((New-Object Drawing.SolidBrush ([Drawing.ColorTranslator]::FromHtml($b[5]))), $b[1], $b[2], $b[3], $b[4]); $e.Graphics.DrawString($b[0], $font, [Drawing.Brushes]::White, $b[1] + 16, $b[2] + 9) }
   $e.Graphics.DrawString('Press Play to start the music, or pick the next song from the list.', $font, [Drawing.Brushes]::LightGray, 40, 140) })
-$f.Add_MouseClick({ foreach ($b in $spots) { if ($_.X -ge $b[1] -and $_.X -lt $b[1] + $b[3] -and $_.Y -ge $b[2] -and $_.Y -lt $b[2] + $b[4]) { [IO.File]::AppendAllText($Log, "hit $($b[0])!`n"); return } }; [IO.File]::AppendAllText($Log, "missed $($_.X) $($_.Y)`n") })
+$f.Add_MouseDown({ foreach ($b in $spots) { if ($_.X -ge $b[1] -and $_.X -lt $b[1] + $b[3] -and $_.Y -ge $b[2] -and $_.Y -lt $b[2] + $b[4]) { [IO.File]::AppendAllText($Log, "hit $($b[0])!`n"); return } }; [IO.File]::AppendAllText($Log, "missed $($_.X) $($_.Y)`n") })
 $f.Add_Shown({ [IO.File]::AppendAllText($Log, "hidden shown`n") })
 [Windows.Forms.Application]::Run($f)

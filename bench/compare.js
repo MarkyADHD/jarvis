@@ -16,7 +16,7 @@ const eyes = new OldHands();   // sets the scene and checks results, never timed
 const front = async t => { await until(async () => (await eyes.ask('windows')).includes(t), 15000, `no ${t} window`); await eyes.ask('focus', t); await wait(150); };
 const locate = async name => { for (let i = 0; i < 5; i++) { const m = /(-?\d+),(-?\d+)/.exec(execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'locate.ps1'), '-Name', name], { encoding: 'utf8' })); if (m) return { x: +m[1], y: +m[2] }; await wait(300); } throw new Error('even the test could not find ' + name); };
 
-const jarvis = H => { const h = new H(); return { h, ready: async () => { h.start(); await h.ask('windows', '', 60000); await h.refresh(); }, run: steps => h.steps(steps.map(s => s[0] === 'front' ? `wait ${s[1]}` : s[0] === 'spot' ? `look ;; click at ${s[2].join(' ')}` : `${s[0]} ${s[1]}`).join(' ;; ')) }; };
+const jarvis = H => { const h = new H(); return { h, ready: async () => { h.start(); await h.ask('windows', '', 60000); await h.refresh(); }, run: steps => h.steps(steps.map(s => s[0] === 'front' ? `wait ${s[1]}` : s[0] === 'spot' ? `look ;; click at ${s[2].slice(0, 2).join(' ')}` : `${s[0]} ${s[1]}`).join(' ;; ')) }; };
 function sky(ai) {
   const S = f => require(path.join(SKY, 'app', f)), driver = S('native'), { createAdapter, createKeys } = S('controls/windows'), { controlMap, findLabel, center } = S('controls/map');
   const { createRunner } = S('headless/runner'), { local } = S('commands');
@@ -69,9 +69,9 @@ function sky(ai) {
   const jobs = [
     ['Click a button by name', [['click', 'Apply']], P, () => sees('button Apply')],
     ['Tick a box', [['click', 'Loud mode']], P, () => sees('check ')],
+    ['Fill in a text box', [['click', 'Message'], ['type', 'Hello there']], P, () => sees('Hello there')],
     ['Open a menu and pick from it', [['click', 'File'], ['wait', 'Export'], ['click', 'Export']], P, () => sees('menu Export')],
     ['Answer a pop-up question', [['click', 'Ask'], ['wait', 'Yes'], ['click', 'Yes']], P, () => sees('dialog Yes')],
-    ['Fill in a text box', [['click', 'Message'], ['type', 'Hello there']], P, () => sees('Hello there')],
     ['Open a folder in File Explorer', [['click', 'Holiday pics', { double: true }]], async () => { spawn('explorer.exe', [path.join(dir, 'pics')], { detached: true }).unref(); await front('pics'); await wait(400); }, () => title('Holiday pics'), async () => { await eyes.ask('close', 'explorer').catch(() => {}); await wait(600); }],
     ['Notepad: open, write, save as a file', () => [['open', 'notepad'], ['front', 'Notepad'], ['type', 'Saved by a computer'], ['key', 'ctrl+s'], ['front', 'Save as'], ['type', file], ['key', 'enter']], async i => { file = path.join(dir, `n${Date.now()}.txt`); }, () => until(() => fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('Saved by a computer'), 5000, 'the file was not saved right'), async () => { spawn('taskkill', ['/f', '/im', 'notepad.exe']); await wait(900); }],
     ['Website: click a link', [['click', 'Read the news']], page('link.html', 'Start page'), () => title('News page'), shut],
@@ -89,7 +89,7 @@ function sky(ai) {
     for (let i = 0; i < N; i++) {
       try { await before(i); } catch (e) { bad.push('SETUP ' + e.message); await after(); continue; }
       c.think = 0; const t = performance.now();
-      try { await c.run(typeof steps === 'function' ? steps() : steps); await ok(); ms.push(performance.now() - t - c.think); } catch (e) { bad.push(String(e.message).slice(0, 220)); if (/pop-up/.test(name)) await eyes.ask('combo', [27]).catch(() => {}); if (/menu/.test(name)) await eyes.ask('combo', [27]).catch(() => {}); }
+      try { await c.run(typeof steps === 'function' ? steps() : steps); await ok(); ms.push(performance.now() - t - c.think); } catch (e) { bad.push(String(e.message).slice(0, 220)); if (bad.length === 1) console.log('     front to back:', (await eyes.ask('windows')).replace(/\n/g, ' | ')); if (/pop-up/.test(name)) await eyes.ask('combo', [27]).catch(() => {}); if (/menu/.test(name)) for (let e = 0; e < 3; e++) { await eyes.ask('combo', [27]).catch(() => {}); await wait(100); } }
       await after();
       if (bad.length >= 4 && !ms.length) { while (bad.length < N) bad.push(bad[0]); break; }   // never works: don't sit through the rest
     }

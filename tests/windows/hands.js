@@ -59,6 +59,16 @@ async function run(name, n, f, before = () => {}) {
   await run('click works with the taskbar in front', 5, async () => { await h.step('click Apply'); await sees('button Apply'); }, async () => { await clear(); await h.ask('focus', T);
     require('child_process').execFileSync('powershell.exe', ['-NoProfile', '-Command', `Add-Type -Name T -Namespace W -MemberDefinition '[DllImport("user32.dll")]public static extern IntPtr FindWindow(string c,string t);[DllImport("user32.dll")]public static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]public static extern void keybd_event(byte v,byte s,int f,int e);'; [W.T]::keybd_event(0xE8,0,0,0);[W.T]::keybd_event(0xE8,0,2,0);[void][W.T]::SetForegroundWindow([W.T]::FindWindow('Shell_TrayWnd',$null))`]); });
   await run('switch back while another window pops up', 40, async i => { await h.step('focus ' + T); assert.match((await h.step('read')).split('\n')[0], /JarvisTarget/); }, async i => { spawn('explorer.exe', [dir]); await wait([900, 300, 500, 700][i % 4]); });   // uneven gaps, so the pop-up lands at awkward moments
+  // An app that only paints its buttons, like Spotify or a game: by the word on it, by a spot on its picture, and by key position.
+  const hidden = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'hidden.ps1'), '-Log', log]); await sees('hidden shown', 30000);
+  const H = async () => { await h.step('focus HiddenButtons'); await clear(); }; h.pic = path.join(dir, 'pic', 'look.png');
+  await run('app that hides its buttons: click by the word on it', 10, async () => { await h.steps('click Play ;; click Next song'); await sees('hit Play!'); await sees('hit Next song!'); }, H);
+  await run('app that hides its buttons: words can be read', 5, async () => assert.match(await h.step('read'), /Words on screen[^]*Your Library/), H);
+  await run('a word inside a sentence is not a button', 3, async () => { await assert.rejects(h.step('click music'), /nothing called "music"/); assert.ok(!/hit|missed/.test(notes())); }, H);
+  const box = () => h.ask('box'), icon = b => `click at ${Math.round((688 - b[0]) * 1000 / b[2])} ${Math.round((151 - b[1]) * 1000 / b[3])}`;   // the icon with no words, on screen at 688,151
+  await run('click a spot on the picture', 10, async () => { await h.steps(`look ;; ${icon(await box())}`); await sees('hit !'); assert.ok(fs.statSync(h.pic).size > 1000); }, H);
+  await run('a spot is refused once another window is in front', 5, async () => { await h.step('look'); await h.step('focus ' + T); await assert.rejects(h.step('click at 500 500'), /look again/); }, H);
+  hidden.kill();
   await run('close one app', 1, async () => { await h.step('close JarvisTarget'); await sees('closed'); });
   h.stop(); target.kill();
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '```\n' + rows.join('\n') + '\n```\n');
