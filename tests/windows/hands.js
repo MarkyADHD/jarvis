@@ -1,0 +1,62 @@
+// Drives real windows on a real Windows desktop (CI runs it on GitHub's Windows machine): node tests/windows/hands.js
+// Moves the mouse and types, so don't run it on a PC someone is using. Checks what happened, not just that nothing threw.
+const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
+const { Hands } = require('../../src/main/hands');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jhands-')), log = path.join(dir, 'log.txt'); fs.writeFileSync(log, '');
+const notes = () => fs.readFileSync(log, 'utf8');
+const sees = async (s, ms = 2500) => { for (const t = Date.now(); Date.now() - t < ms; await wait(15)) if (notes().includes(s)) return; throw new Error(`never saw "${s.trim()}", last: ${notes().trim().split('\n').slice(-3).join(' | ')}`); };
+const rows = []; let failed = 0;
+async function run(name, n, f, before = () => {}) {
+  const ms = [], bad = [];
+  for (let i = 0; i < n; i++) { await before(i); const t = performance.now(); try { await f(i); ms.push(performance.now() - t); } catch (e) { bad.push(e.message); } }
+  ms.sort((a, b) => a - b); failed += bad.length;
+  const line = `${name.padEnd(52)} ${n - bad.length}/${n}   middle ${Math.round(ms[ms.length >> 1] ?? 0)} ms, worst ${Math.round(ms.at(-1) ?? 0)} ms`; rows.push(line); console.log(line);
+  for (const b of new Set(bad)) console.log('    FAILED: ' + b);
+}
+(async () => {
+  const h = new Hands(async (a, b) => `${a} ${b}`), t0 = Date.now(); h.start();
+  await h.ask('windows', '', 60000); console.log('helper ready in', Date.now() - t0, 'ms'); await h.refresh(); console.log('apps:', h.apps.length);
+  const target = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'target.ps1'), '-Log', log], { windowsHide: false });
+  await sees('shown', 30000); const clear = () => fs.writeFileSync(log, '');
+  const T = 'JarvisTarget';
+  await h.ask('focus', T);
+
+  await run('list windows', 20, async () => assert.match(await h.ask('windows'), /JarvisTarget/));
+  await run('click a button by name', 20, async () => { await h.step('click Apply'); await sees('button Apply'); }, clear);
+  await run('tick a box', 10, async () => { await h.step('click Loud mode'); await sees('check '); }, clear);
+  await run('click a text box, select all, type over it', 20, async i => { await h.steps(`click Message ;; key ctrl+a ;; type Hello there, Mark £${i} é`); await sees(`text Hello there, Mark £${i} é\n`); }, clear);
+  await run('open a menu and pick from it', 10, async () => { await h.steps('click File ;; wait Export ;; click Export'); await sees('menu Export'); }, clear);
+  await run('answer a pop-up question', 10, async () => { await h.steps('click Ask ;; wait Yes ;; click Yes'); await sees('dialog Yes'); }, async () => { await wait(200); clear(); });
+  await run('scroll', 10, async () => { await h.step('scroll down'); }, clear);
+  await run('unclear name is refused, not guessed', 5, async () => { await assert.rejects(h.step('click Track'), /several things match/); await wait(100); assert.ok(!notes().includes('Track')); }, clear);
+  await run('missing button is reported', 5, () => assert.rejects(h.step('click Teleport'), /nothing called "Teleport"/));
+  await run('reading a window hides passwords', 5, async () => { const r = await h.step('read'); assert.match(r, /Button: Apply/); assert.match(r, /password box/); assert.doesNotMatch(r, /hunter2/); });
+
+  // Real programs: Notepad (type, save through the Save As box, close) and File Explorer (open a folder by clicking it).
+  await run('Notepad: open, type, save, close', 5, async i => {
+    const f = path.join(dir, `note${i}.txt`);
+    await h.steps(`open notepad ;; type Saved by Jarvis ${i} ;; key ctrl+s ;; wait Save as ;; wait 400 ;; type ${f} ;; key enter`);
+    for (let k = 0; k < 50 && !fs.existsSync(f); k++) await wait(100);
+    assert.equal(fs.readFileSync(f, 'utf8').trim(), `Saved by Jarvis ${i}`); await h.step('close notepad'); await wait(400);
+  });
+  fs.mkdirSync(path.join(dir, 'Holiday pics'));
+  await run('File Explorer: open a folder by name, close', 5, async () => {
+    spawn('explorer.exe', [dir], { detached: true }).unref();
+    await h.steps(`wait ${path.basename(dir)} ;; focus ${path.basename(dir)} ;; click Holiday pics ;; key enter ;; wait 700`);
+    assert.match(await h.ask('windows'), /Holiday pics/); await h.step('close'); await wait(500);
+  });
+  // The browser he'd use: click a link on a page, open and close a tab.
+  const page = path.join(dir, 'page.html'); fs.writeFileSync(page, '<title>Start page</title><h1>Hi</h1><a href="next.html">Read the news</a>'); fs.writeFileSync(path.join(dir, 'next.html'), '<title>News page</title>news');
+  const edge = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);
+  if (edge) await run('Edge: click a link, new tab, close tab', 5, async i => {
+    spawn(edge, ['--no-first-run', '--no-default-browser-check', '--user-data-dir=' + path.join(dir, 'edge'), '--new-window', 'file:///' + page.replace(/\\/g, '/')], { detached: true, stdio: 'ignore' }).unref();
+    await h.steps('wait Start page ;; focus Start page ;; wait Read the news ;; click Read the news ;; wait News page ;; key ctrl+t ;; wait 600 ;; key ctrl+w ;; wait News page');
+    await h.step('close edge'); await wait(800);
+  });
+  await run('switch between two windows', 20, async i => { if (i % 2) { await h.step('focus ' + T); } else { spawn('explorer.exe', [dir]); await wait(900); await h.step('focus ' + T); } assert.match((await h.step('read')).split('\n')[0], /JarvisTarget/); });
+  await run('close one app', 1, async () => { await h.step('close JarvisTarget'); await sees('closed'); });
+  h.stop(); target.kill();
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '```\n' + rows.join('\n') + '\n```\n');
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
