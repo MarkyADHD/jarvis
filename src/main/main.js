@@ -246,7 +246,7 @@ app.whenReady().then(() => {
   // needs him, and it is never read out, so nothing talks over a game or a stream.
   const jobs = new Jobs(path.join(app.getPath('userData'), 'data'), path.join(app.getPath('desktop'), 'Jarvis Projects', 'Jobs'), {
     blocked: () => claude.localOnly ? 'jobs need Claude, and the brain is set to the local model' : '',
-    busy: async () => [2, 3, 4].includes(await hands.ask('front', '', 20000)),
+    busy: () => hands.ask('gaming', '', 20000),
     info: () => ({ business: mem.business, site: mem.website, pc: path.join(claude.cwd || root, 'src', 'tools', 'pc.js') }) });
   const news = [];   // told to Claude with his next message, so "go ahead" makes sense to him
   jobs.on('change', () => { send('work', work()); send('jobs'); });
