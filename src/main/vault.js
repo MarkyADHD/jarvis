@@ -68,8 +68,36 @@ function migrate(jsonl) {
   return n;
 }
 
-module.exports = { DIR, all, add, recall, boot, migrate, done, website };
+// The app reads the vault through here, never directly: the work happens in a child process with a time limit, so a dying
+// drive can't freeze Jarvis (23 Dec 2026: E: threw hardware errors and he hung until Windows closed him). The last good
+// copy is kept in dataDir and used whenever the drive is missing, broken or slow.
+const EMPTY = { all: [], boot: '', website: null };
+const cached = dataDir => { try { return { ...EMPTY, ...JSON.parse(fs.readFileSync(path.join(dataDir, 'vault-cache.json'), 'utf8')) }; } catch { return { ...EMPTY }; } };
+function snapshot(dataDir, ms = 5000, script = __filename) {
+  return new Promise(ok => {
+    const giveUp = why => { clearTimeout(t); ok({ ...cached(dataDir), error: why }); };
+    // Own timer, not just execFile's: a process stuck on a bad disk can't be killed until the disk answers.
+    const t = setTimeout(() => { child.kill(); giveUp(`no answer in ${ms / 1000}s`); }, ms);
+    const child = require('child_process').execFile(process.execPath, [script, '--snapshot', dataDir],
+      { windowsHide: true, maxBuffer: 32 << 20, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }, (err, out, se) => {
+        let s; try { s = JSON.parse(out); } catch {}
+        if (err || !s) return giveUp(String(se || err?.message || 'unreadable').trim().split('\n').find(l => /Error/.test(l)) || 'failed');
+        clearTimeout(t); fs.writeFile(path.join(dataDir, 'vault-cache.json'), JSON.stringify(s), () => {}); ok(s);
+      });
+  });
+}
 
+module.exports = { DIR, all, add, recall, boot, migrate, done, website, cached, snapshot };
+
+if (require.main === module && process.argv[2] === '--snapshot') {
+  const dataDir = process.argv[3];
+  // Legacy Python memory locations (read-only import), then the one-time move into the vault.
+  require('./store').create(dataDir).importLegacy(['E:/JarvisMemory/jarvis_memory.jsonl', 'E:/JarvisMemory/jarvis_long_memory_v2.jsonl', 'C:/AI-Agent/JarvisMemory/jarvis_long_memory_v2.jsonl']);
+  migrate(path.join(dataDir, 'memories.jsonl'));
+  // Throws if the folder or any note can't be read, so a half-dead drive never overwrites the good copy with blanks.
+  for (const f of fs.readdirSync(DIR)) if (f.endsWith('.md')) fs.readFileSync(path.join(DIR, f));
+  process.stdout.write(JSON.stringify({ all: all(), boot: boot(), website: website() }));
+} else
 if (require.main === module) {   // self-check: node src/main/vault.js
   const assert = require('assert'), os = require('os');
   process.env.JARVIS_VAULT = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-'));
