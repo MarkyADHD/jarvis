@@ -1,0 +1,40 @@
+# TEMPORARY: tests the combined 3.3.0 on real Windows. Removed before merge.
+name: update-e2e
+on: { push: { branches: [claude/project-thread-n2o1rp] } }
+jobs:
+  source:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund 2>&1 | Select-Object -Last 3
+      - run: node .github/e2e/run.js node_modules/electron/dist/electron.exe .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: source, path: 'C:\out' }
+  installed:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          (Get-Content package.json -Raw).Replace('"version": "3.3.0"','"version": "3.2.9"') | Set-Content package.json -Encoding utf8NoBOM
+          mkdir piper_runtime,voices | Out-Null; 'x' > piper_runtime\x.txt; 'x' > voices\x.txt
+          npm install --no-audit --no-fund 2>&1 | Select-Object -Last 3
+          npx electron-builder --win nsis --publish never 2>&1 | Select-Object -Last 3
+          Start-Process (Get-ChildItem dist\*Setup*.exe).FullName -ArgumentList '/S' -Wait
+      - run: node .github/e2e/run.js "$env:LOCALAPPDATA\Programs\Jarvis\Jarvis.exe"
+      - run: |
+          $log="$env:APPDATA\jarvis\data\hud-recovery.log"
+          for ($i=0; $i -lt 40; $i++) { if (Select-String -Quiet 'started 3.2.1' $log) { break }; Start-Sleep 10 }
+          Get-Content $log; (Get-Item "$env:LOCALAPPDATA\Programs\Jarvis\Jarvis.exe").VersionInfo.ProductVersion
+          if (-not (Select-String -Quiet 'started 3.2.1' $log)) { throw 'did not self-update' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: installed, path: 'C:\out' }
