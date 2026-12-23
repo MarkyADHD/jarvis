@@ -1,7 +1,7 @@
 name: CI
 
 # Jarvis v3 (Electron/Node). Unit tests only: the live parts (Claude login, microphone, Spotify,
-# Twitch, lights, FFmpeg exports) need real hardware and accounts a hosted runner doesn't have.
+# Twitch, lights) need real hardware and accounts a hosted runner doesn't have.
 
 on:
   push:

@@ -1,4 +1,4 @@
-// Read-only snapshot of what Marky has been up to (new games, projects, clips) so Jarvis can suggest things like a mate.
+// Read-only snapshot of what Marky has been up to (new games, projects) so Jarvis can suggest things like a mate.
 // Local files only, no secrets, nothing written.
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
 const DESK = path.join(os.homedir(), 'Desktop');
@@ -17,8 +17,6 @@ function context(steamGames = () => []) {
   const proj = newest(path.join(DESK, 'Jarvis Projects'), f => !f.startsWith('.'));
   if (proj.length) out.push('Recent projects: ' + proj.map(p => `${p.f} (${ago(p.t)})`).join(', '));
   try { out.push('Latest Jarvis commits: ' + execFileSync('git', ['-C', path.join(__dirname, '..', '..'), 'log', '-3', '--format=%s (%cr)'], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim().split('\n').join('; ')); } catch {}
-  const clips = newest(path.join(DESK, 'Jarvis Clips'), f => /\.(mp4|mkv|png)$/i.test(f), 2);
-  if (clips.length) out.push('Latest clips: ' + clips.map(c => `${c.f} (${ago(c.t)})`).join(', '));
   return out.join('\n');
 }
 module.exports = { context };

@@ -1,6 +1,6 @@
 // Speech-to-text, all local, no Python, no API.
 // Live voice: NVIDIA Parakeet TDT 0.6B v2 (ONNX, CC-BY-4.0) on onnxruntime-node -- GPU via DirectML or CPU int8.
-// Clip captions: Whisper (transformers.js), because clips.caption needs Whisper's word timestamps.
+// Whisper (transformers.js) covers while Parakeet is loading, and if it can't load.
 // Models download once to %LOCALAPPDATA%/jarvis-v3/models, then stay warm in memory.
 const path = require('path');
 const os = require('os');
@@ -15,7 +15,7 @@ const THREADS = Math.max(2, Math.floor(os.cpus().length / 4));
 // CPU by default: on his RTX 4070 the int8 CPU encoder beat DirectML (0.1-0.4 s vs 0.25-0.7 s a phrase); GPU is opt-in.
 let asrP = null, voiceP = null, live = null, mode = 'cpu', current = 'loading';
 
-// Whisper pipeline (clip captions + fallback if Parakeet can't load).
+// Whisper pipeline (fallback if Parakeet can't load).
 function load() {
   asrP ??= (async () => {
     const { pipeline, env } = await import('@huggingface/transformers');
@@ -127,4 +127,4 @@ function cleanTranscript(t) {
   return JUNK.test(s) ? '' : s.replace(WAKE_ISH, (_m, g) => (g ? g.replace(/^you\b/i, 'Yo') : '') + 'Jarvis');
 }
 
-module.exports = { load, voice, setMode, engine: () => current, transcribe, cleanTranscript };
+module.exports = { voice, setMode, engine: () => current, transcribe, cleanTranscript };
