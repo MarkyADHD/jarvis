@@ -31,6 +31,10 @@ contextBridge.exposeInMainWorld('jarvis', {
   onDelta: f => ipcRenderer.on('delta', (_e, t) => f(t)),
   core: c => ipcRenderer.send('core', c),
   onCore: f => ipcRenderer.on('core', (_e, c) => f(c)),
+  jobs: () => ipcRenderer.invoke('jobs'),
+  jobDo: (verb, id) => ipcRenderer.invoke('jobs:do', verb, id),
+  onJob: f => ipcRenderer.on('job', (_e, r) => f(r)),
+  onJobs: f => ipcRenderer.on('jobs', () => f()),
   onDone: f => ipcRenderer.on('done', (_e, r) => f(r)),
   onWork: f => ipcRenderer.on('work', (_e, w) => f(w)),
 });

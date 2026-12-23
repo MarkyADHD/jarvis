@@ -29,6 +29,7 @@
     status: call('status'), history: call('history'), send: call('send'), cancel: call('cancel'), stats: call('stats'),
     memories: call('memories'), agenda: call('agenda'), voice: call('voice'), say: call('say'), transcribe: call('transcribe'), peek: call('peek'),
     getSettings: call('settings:get'), setSettings: call('settings:set'), connect: w => call('connect:' + w)(),
+    jobs: call('jobs'), jobDo: call('jobs:do'), onJob: on('job'), onJobs: on('jobs'),
     quick: call('pc:quick'), core: () => {},
     onAudio: on('audio'), onTool: on('tool'), onReminder: on('reminder'), onUi: on('ui'), onNowPlaying: on('nowplaying'),
     onNotice: on('notice'), onTwitch: on('twitch'), onPtt: on('ptt'), onAnim: on('anim'), onPttHold: on('ptt-hold'),
