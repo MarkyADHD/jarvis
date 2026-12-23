@@ -159,9 +159,11 @@ don't push unless he asks.
 
 ## Memory
 
-v3's memory core is `%APPDATA%\jarvis\data\memories.jsonl` (shown in the HUD, top 40 fed to Claude at
-session start). Jarvis adds to it with `pc.js remember`. The legacy file `E:\JarvisMemory\jarvis_memory.jsonl`
-is imported read-only, once.
+v3's memory is a folder of markdown notes (`Vault`, see `src/main/vault.js`), in `C:\Users\<user>\JarvisMemory` unless
+Settings > Memory folder says otherwise (`memoryDir` in settings.json). Jarvis adds to it with `pc.js remember`; the app reads
+it only through `vault.snapshot` (child process, time limit, last good copy in `%APPDATA%\jarvis\data\vault-cache.json`).
+It lived on E: until that drive died on 23 Dec 2026: don't read or repair E:. Merge recovered files with
+`node src/main/vault.js --merge <recovered JarvisMemory> <current JarvisMemory>`.
 
 ## Known quirks & hard-won lessons
 

@@ -141,7 +141,7 @@ app.whenReady().then(() => {
     if (fs.existsSync(skills)) fs.cpSync(skills, path.join(ws, '.claude', 'skills'), { recursive: true });
     claude.cwd = ws;
   }
-  // Long-term memory (on E:) is only ever read off the main thread, see vault.snapshot. Start from the last good copy.
+  // Long-term memory is only ever read off the main thread (the folder can be on a dying drive), see vault.snapshot. Start from the last good copy.
   const vaultDir = path.join(app.getPath('userData'), 'data');
   let mem = vault.cached(vaultDir), memJob = null, memErr = '';
   const refreshMem = () => memJob ||= vault.snapshot(vaultDir).then(m => {
@@ -416,7 +416,20 @@ app.whenReady().then(() => {
   ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
     discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
-    calendarConnected: calendar.connected(), brain: s.brain || 'claude', localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
+    calendarConnected: calendar.connected(), memoryDir: vault.root(), brain: s.brain || 'claude', localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
+  // Settings > Memory folder: pick a place, copy everything there, check it, and only then switch. The old folder is left alone.
+  ipcMain.handle('memory:choose', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Where should Jarvis keep his memory?', properties: ['openDirectory', 'createDirectory'], defaultPath: os.homedir() });
+    if (r.canceled || !r.filePaths[0]) return {};
+    const pick = r.filePaths[0], to = path.basename(pick).toLowerCase() === 'jarvismemory' ? pick : path.join(pick, 'JarvisMemory');
+    try {
+      const m = await vault.moveTo(dataDir, to);
+      if (m.same) return { msg: 'Already there.' };
+      fs.writeFileSync(setFile, JSON.stringify({ ...readSet(), memoryDir: to }, null, 2));
+      await memJob; await refreshMem();
+      return { msg: m.error ? `Moved to ${to}, but the old folder couldn't be read, so I used my last copy (${m.seeded} memories).` : `Memory now lives in ${to}. The old folder is still there.` };
+    } catch (e) { return { error: 'Could not use that folder, so nothing changed: ' + e.message }; }
+  });
   ipcMain.handle('local:models', (_e, extra) => require('./local').models(typeof extra === 'string' ? extra.trim() : ''));
   ipcMain.handle('settings:set', (_e, s = {}) => {
     const next = readSet();
@@ -529,10 +542,11 @@ function cpuTimes() {
   }
   return { busy, total, cores };
 }
-// Asked in the background, one question at a time per drive: a sync call here froze the whole app when E: was failing.
+// Asked in the background, one question at a time per drive: a sync call here froze the whole app when a drive was failing.
+// C: plus the drive his memory is on, nothing else.
 const diskC = {};
 function disks() {
-  for (const d of ['C:\\', 'E:\\']) {
+  for (const d of new Set(['C:\\', path.parse(vault.root()).root.toUpperCase()])) {
     const c = diskC[d] ||= { at: 0 };
     if (c.busy || Date.now() - c.at < 30000) continue;   // disk space barely moves: every 30 s, not on every 1.5 s stats poll
     c.busy = true;
