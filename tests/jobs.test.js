@@ -28,13 +28,14 @@ test('when a job runs, and what it may do', () => {
 
 test('a job runs by itself, remembers, records what it really did and says when it needs him', { skip }, async () => {
   const use = (id, name, input) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
-  const { jobs, done, read } = make(out(use('1', 'WebSearch', { query: 'shop prices' }), use('2', 'Write', { file_path: '/x/plan.md' }), use('3', 'Write', { file_path: '/etc/no' }),
+  const { jobs, done, read } = make(out(use('1', 'WebSearch', { query: 'shop prices' }), use('2', 'Write', { file_path: '/x/plan.md' }), use('3', 'Write', { file_path: '/etc/no' }), use('4', 'WebFetch', { url: 'https://shop.example' }),
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: '4', content: 'The server returned HTTP 403 Forbidden.' }] } },
     { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: '3', is_error: true, content: 'denied' }] } },
     { type: 'result', result: 'Wrote a plan, sir. It is in plan.md.\n\nNEEDS YOU: which plan do you like?' }), { info: () => ({ business: 'Sells mugs', site: '/site' }) });
   const d = done(); assert.match(jobs.command('add My Shop ;; every 2h ;; Look after my mug shop'), /only research and draft/);
   const r = await d;
   assert.equal(r.report, 'Wrote a plan, sir. It is in plan.md.'); assert.equal(r.needs, 'which plan do you like?');
-  assert.deepEqual(r.did, ['searched "shop prices"', 'wrote plan.md', 'tried, but it failed: wrote no']);
+  assert.deepEqual(r.did, ['searched "shop prices"', 'wrote plan.md', 'tried, but it failed: wrote no', 'tried, but it failed: read https://shop.example']);
   const args = read('args'); assert.doesNotMatch(args, /Bash|PowerShell|add-dir/);   // nothing granted: no commands, no website folder
   assert.match(read('prompt'), /mug shop[\s\S]*Sells mugs[\s\S]*first run/);
   assert.ok(new Date(jobs.s.jobs[0].nextAt) - Date.now() > 7e6);
@@ -50,6 +51,7 @@ test('a job runs by itself, remembers, records what it really did and says when 
 test('stays quiet in a game, within the daily limit and while paused; run now ignores the first two', { skip }, async () => {
   let game = true; const { jobs, done } = make(out({ type: 'result', result: 'Done, sir.' }), { busy: async () => game });
   jobs.command('add A ;; daily 9am ;; x'); await until(() => jobs.busyWhy); assert.match(jobs.command('list'), /full-screen game/); assert.ok(!jobs.running);
+  jobs.busy = async () => { throw new Error('no answer'); }; await jobs.tick(); assert.ok(!jobs.running); assert.match(jobs.command('list'), /can't tell/); jobs.busy = async () => game;
   let d = done(); jobs.command('run a'); let r = await d; assert.equal(r.asked, true); assert.equal(r.report, 'Done, sir.'); assert.equal(jobs.today(), 0);
   game = false; jobs.command('limit 1'); d = done(); jobs.command('tell a ;; more'); await d; assert.equal(jobs.today(), 1);
   jobs.s.jobs[0].nextAt = new Date(0).toISOString(); await jobs.tick(); assert.ok(!jobs.running); assert.match(jobs.command('list'), /limit of 1 runs is used up/);

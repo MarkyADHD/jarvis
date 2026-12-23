@@ -6,7 +6,7 @@
 // commands, no files outside its own folder). Granting anything that needs a shell opens the shell, and from there the
 // finer limits are orders in the prompt, not a lock.
 const fs = require('fs'), path = require('path');
-const { spawn, execFile } = require('child_process');
+const { spawn } = require('child_process');
 const { EventEmitter } = require('events');
 const { resolveBin, killTree, claudeEnv, ALLOWED } = require('./claude');
 const rem = require('./reminders');
@@ -41,11 +41,6 @@ function nextRun(when, now = new Date()) {
   return rem.nextRepeat({ at, repeatDays: d }, now);
 }
 
-// Is a full-screen game (or film, or presentation) in front? Asks Windows, only at the moment a job wants to start.
-const gaming = () => new Promise(res => process.platform !== 'win32' ? res(false) : execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-  `Add-Type -MemberDefinition '[DllImport("shell32.dll")]public static extern int SHQueryUserNotificationState(out int s);' -Name S -Namespace W;$s=0;[W.S]::SHQueryUserNotificationState([ref]$s)|Out-Null;$s`],
-  { windowsHide: true, timeout: 20000 }, (e, out) => res(!e && ['2', '3', '4'].includes(String(out).trim()))));
-
 // One line per thing a run really did, from the tool calls themselves rather than from what it says it did.
 function describe(name, i = {}) {
   const base = p => String(p || '').split(/[\\/]/).pop();
@@ -72,13 +67,13 @@ function prompt(job, { notes = '', past = [], business = '', site = '', pc = '',
     `YOUR NOTES (notes.md in this folder, the only thing you remember between runs):\n${notes.trim() || '(empty: this is the first run. Work out a short plan first and write it to notes.md, then do the first useful piece of it.)'}`,
     past.length && `YOUR LAST REPORTS:\n${past.map(p => `- ${p.at.slice(0, 16)}: ${p.report}${p.needs ? ' NEEDS YOU: ' + p.needs : ''}`).join('\n')}`,
     `HOW TO WORK: do the one or two most useful things for this job right now and really finish them. You use his Claude allowance, so keep it lean: if nothing is worth doing, stop there. Do not redo work or ask again for something you are still waiting on. Before you finish, update notes.md: the plan, what is done, what is next, what you are waiting for. Keep it under two pages.`,
-    `FINISH with a report he can read in ten seconds: one to three plain sentences on what you actually did or found, naming any file he should open. No headings, no lists, no em dashes. Never claim something you did not do. Only if you truly need him, add one last line starting "NEEDS YOU:" with the single thing you need.`,
+    `FINISH with a report he can read in ten seconds, and nothing before it (no "wrapping up now"): one to three plain sentences on what you actually did or found, naming any file he should open. No headings, no lists, no em dashes. Never claim something you did not do. Only if you truly need him, add one last line starting "NEEDS YOU:" with the single thing you need.`,
   ].filter(Boolean).join('\n\n');
 }
 
 class Jobs extends EventEmitter {
-  // blocked(): a reason not to start on his own right now, or ''. info(): { business, site, pc }.
-  constructor(dataDir, workDir, { bin = process.env.JARVIS_CLAUDE_BIN || 'claude', blocked = () => '', info = () => ({}), busy = gaming, maxMs = MAX_MS } = {}) {
+  // blocked(): a reason not to start on his own right now, or ''. busy(): is a full-screen game or film in front? info(): { business, site, pc }.
+  constructor(dataDir, workDir, { bin = process.env.JARVIS_CLAUDE_BIN || 'claude', blocked = () => '', info = () => ({}), busy = async () => false, maxMs = MAX_MS } = {}) {
     super(); Object.assign(this, { workDir, blocked, info, busy, maxMs, bin });
     fs.mkdirSync(dataDir, { recursive: true });
     this.file = path.join(dataDir, 'jobs.json'); this.logFile = path.join(dataDir, 'jobs-log.jsonl');
@@ -149,7 +144,10 @@ class Jobs extends EventEmitter {
     const next = () => this.s.jobs.filter(j => !j.paused && new Date(j.nextAt) <= new Date()).sort((a, b) => new Date(a.nextAt) - new Date(b.nextAt))[0];
     this.busyWhy = ''; if (!next() || this.waiting()) return;
     this.checking = true;
-    try { if (await this.busy()) { this.busyWhy = "he's in a full-screen game or video"; return; } } finally { this.checking = false; }
+    try { if (await this.busy()) this.busyWhy = "he's in a full-screen game or video"; }
+    catch { this.busyWhy = "can't tell whether he's in a game, checking again in a minute"; }   // never guess "no": that would start work on top of a game
+    finally { this.checking = false; }
+    if (this.busyWhy) return;
     const j = next(); if (j && !this.s.paused && !this.waiting()) this.start(j);   // things may have changed while Windows was answering
   }
 
@@ -177,11 +175,12 @@ class Jobs extends EventEmitter {
     proc.stdin.end(prompt(job, { ...info, notes, past: this.log().filter(x => x.id === job.id).slice(-3) }));
   }
   read(run, line) {
+    const text = c => typeof c.content === 'string' ? c.content : c.content?.[0]?.text || '';   // a refused web page comes back as plain text, not as an error
     let m; try { m = JSON.parse(line); } catch { return; }
     if (m.type === 'rate_limit_event') { const r = m.rate_limit_info || {}; run.reset = (r.resetsAt || 0) * 1000; run.low = r.status === 'allowed_warning'; }
     for (const c of Array.isArray(m.message?.content) ? m.message.content : []) {
       if (m.type === 'assistant' && c.type === 'tool_use') { const d = describe(c.name, c.input); if (d) run.calls.set(c.id, d); }
-      if (m.type === 'user' && c.type === 'tool_result' && c.is_error && run.calls.has(c.tool_use_id)) run.calls.set(c.tool_use_id, 'tried, but it failed: ' + run.calls.get(c.tool_use_id));
+      if (m.type === 'user' && c.type === 'tool_result' && (c.is_error || /^The server returned HTTP [45]/.test(text(c))) && run.calls.has(c.tool_use_id)) run.calls.set(c.tool_use_id, 'tried, but it failed: ' + run.calls.get(c.tool_use_id));
     }
     if (m.type === 'result') return m;
   }
@@ -221,4 +220,4 @@ class Jobs extends EventEmitter {
   }
   stop() { const r = this.running; if (r) { r.stopped = true; killTree(r.proc); } }
 }
-module.exports = { Jobs, parseMay, nextRun, prompt, describe, gaming, MAY };
+module.exports = { Jobs, parseMay, nextRun, prompt, describe, MAY };

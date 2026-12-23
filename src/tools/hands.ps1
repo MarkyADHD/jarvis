@@ -28,6 +28,9 @@ public static class Hands {
   [DllImport("user32.dll")] static extern void mouse_event(int f, int x, int y, int d, IntPtr e);
   [DllImport("user32.dll")] static extern void keybd_event(byte v, byte s, int f, IntPtr e);
   [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
+  [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
+  // What Windows says is in front: 2, 3 or 4 = a full-screen game, film or presentation.
+  public static int Front() { int s; if (SHQueryUserNotificationState(out s) != 0) throw new Exception("Windows did not say"); return s; }
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
   // The union is as big as its largest member (MOUSEINPUT), hence the padding.
   [StructLayout(LayoutKind.Sequential)] struct INPUT { public int type; public KEY k; }
@@ -195,6 +198,7 @@ while ($null -ne ($line = $stdin.ReadLine())) {
     $a = $q.a
     $r = switch ($q.op) {
       'windows' { [Hands]::List() }
+      'front' { [Hands]::Front() }
       'focus' { [Hands]::Focus([string]$a) }
       'close' { [Hands]::Close([string]$a) }
       'keys' { [Hands]::Keys([int[]]$a) }

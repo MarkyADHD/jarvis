@@ -30,6 +30,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   await js(`jarvis.jobDo('run', 'j1')`); await wait(6000);
   const job = JSON.parse(await js(`jarvis.jobs().then(v => JSON.stringify(v.jobs[0]))`)), jobOk = job.log[0]?.report === 'Checked the shop.' && job.log[0].needs === 'a price';
   if (!jobOk) bad++; console.log(`${jobOk ? 'ok    ' : 'FAILED'} an ongoing job runs and reports ${JSON.stringify(job)}`);
-  const game = await require('../../src/main/jobs').gaming(); if (game) bad++; console.log(`${game ? 'FAILED' : 'ok    '} an ordinary desktop is not taken for a full-screen game`);
+  // Ongoing jobs wait for full-screen games: an ordinary desktop must not look like one, a borderless full-screen window must.
+  const front = () => eyes.ask('front', '', 20000), game = s => [2, 3, 4].includes(s), calm = await front();
+  if (game(calm)) bad++; console.log(`${game(calm) ? 'FAILED' : 'ok    '} an ordinary desktop is not taken for a game (${calm})`);
+  const full = spawn('powershell.exe', ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = 'FakeGame'; $f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'; $f.Bounds = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $f.TopMost = $true; $f.ShowDialog()"]);
+  for (let i = 0; i < 40 && !/FakeGame/.test(await wins()); i++) await wait(500);
+  await eyes.ask('focus', 'FakeGame').catch(() => {}); let on; for (let i = 0; i < 10 && !game(on = await front()); i++) await wait(500);
+  full.kill(); if (!game(on)) bad++; console.log(`${game(on) ? 'ok    ' : 'FAILED'} a full-screen window is taken for a game (${on})`);
   eyes.stop(); app.kill(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
