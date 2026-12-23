@@ -8,7 +8,7 @@ const pc = require('../tools/pc');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 class Hands {
   // other(action, arg): how to run any pc.js action that isn't a hands step (lights, spotify...).
-  constructor(other = async (a, b) => pc.run(a, b)) { this.other = other; this.pending = new Map(); this.n = 0; this.apps = []; this.gen = 0; }
+  constructor(other = async (a, b) => pc.run(a, b)) { this.other = other; this.pending = new Map(); this.n = 0; this.apps = []; this.gen = 0; this.pic = path.join(process.cwd(), 'temp_screenshots', 'jarvis_screen.png'); }
   start() {
     if (this.proc || process.platform !== 'win32') return;
     const script = path.join(__dirname, '..', 'tools', 'hands.ps1').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep);
@@ -54,15 +54,26 @@ class Hands {
       }
       // A window still opening, a page still loading, or a browser asked for its buttons for the first time: give it a moment.
       case 'focus': case 'click':
-        for (let i = 0; ; i++) try { return await this.ask(v, arg); } catch (e) { if (i === 10 || !/^(?:nothing called|no window)/.test(e.message)) throw e; await wait(150); }
-      case 'close': case 'read': case 'type': return this.ask(v, v === 'type' ? rest : arg);
+        const at = v === 'click' && /^at\s+(\d+)[\s,]+(\d+)$/i.exec(arg); if (at) return this.ask('clickat', [+at[1], +at[2]]);
+        for (let i = 0; ; i++) try { return await this.ask(v, arg); } catch (e) {
+          if (!/^(?:nothing called|no window)/.test(e.message)) throw e;
+          // The app may hide its buttons (Spotify, games): click the label where it's written on screen.
+          if (v === 'click' && (i === 2 || i === 10)) try { return await this.ask('clicktext', arg); } catch (x) { if (/^several/.test(x.message)) throw x; }
+          if (i === 10) throw e; await wait(150);
+        }
+      case 'read': {
+        const r = await this.ask('read', arg); if (arg || r.split('\n').length > 8) return r;   // a few lines = only the window's own buttons, the app hides the rest
+        const t = await this.ask('text').catch(() => ''); return t ? `${r}\nWords on screen (click works on these too):\n${t}` : r;
+      }
+      case 'look': await this.ask('look', this.pic); return 'picture of the window in front saved: temp_screenshots/jarvis_screen.png (Read it, then: click at <x> <y>, in thousandths across and down the picture)';
+      case 'close': case 'type': return this.ask(v, v === 'type' ? rest : arg);
       case 'windows': return this.ask('windows');
       case 'desktop': return this.ask('desktop');
       case 'key': await this.ask('combo', pc.comboCodes(arg)); return `pressed ${arg}`;
       case 'scroll': { const [d, n] = arg.toLowerCase().split(/\s+/); await this.ask('scroll', (d === 'up' ? 1 : -1) * (Math.min(50, +n) || 5)); return `scrolled ${d}`; }
       case 'wait': {
         if (/^\d+$/.test(arg)) { await wait(Math.min(10000, +arg)); return 'waited'; }
-        for (let i = 0; i < 40; i++) { if (await this.ask('has', arg)) return `${arg} is there`; await wait(200); }
+        for (let i = 0; i < 40; i++) { if (await this.ask('has', arg) || (i % 6 === 5 && await this.ask('hastext', arg).catch(() => false))) return `${arg} is there`; await wait(200); }
         throw new Error(`"${arg}" never appeared`);
       }
       case 'media': if (!['play', 'pause', 'next', 'previous'].includes(arg)) break; await this.ask('keys', [K[arg], 1]); return `media ${arg} sent`;
@@ -71,7 +82,7 @@ class Hands {
         if (!['up', 'down', 'mute'].includes(arg)) break; await this.ask('keys', [K[arg], arg === 'mute' ? 1 : 5]); return `volume ${arg}`;
       case 'lights': case 'spotify': case 'lock': return this.other(v, arg);
     }
-    throw new Error(`no such step "${s.trim()}". Steps: open, focus, close, click, type, key, scroll, wait, read, windows, desktop, volume, media, lights, spotify, lock`);
+    throw new Error(`no such step "${s.trim()}". Steps: open, focus, close, click, type, key, scroll, wait, read, look, click at, windows, desktop, volume, media, lights, spotify, lock`);
   }
   async steps(raw) {
     const list = (Array.isArray(raw) ? raw : String(raw).split(/\s*;;\s*/)).filter(s => s.trim()), gen = this.gen, out = [];

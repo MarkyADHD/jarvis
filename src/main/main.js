@@ -334,6 +334,7 @@ app.whenReady().then(() => {
   const nanoleaf = new Nanoleaf(dataDir, () => (readSet().nanoleafIp || '').trim());
   // His hands: one helper kept open for keys, typing and pressing buttons by name (hands.js). Lights and Spotify are answered here.
   const hands = new Hands((a, b) => a === 'spotify' ? (([, k, q]) => spotify.play(q, k))(/^play (\S+) (.+)$/.exec(b)) : require('../tools/pc').run(a, b));
+  hands.pic = path.join(claude.cwd || root, 'temp_screenshots', 'jarvis_screen.png');   // where Claude may Read it
   setTimeout(() => hands.start(), 2500); app.on('will-quit', () => hands.stop());
   // iCloud calendar (calendar.js): login encrypted in dataDir like the others; pc.js calendar reaches it through the bridge.
   const calendar = new Calendar(dataDir);

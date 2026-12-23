@@ -29,6 +29,9 @@ public static class Hands {
   [DllImport("user32.dll")] static extern void keybd_event(byte v, byte s, int f, IntPtr e);
   [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
+  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT v, int n);
+  [DllImport("user32.dll")] static extern uint MapVirtualKey(uint v, uint kind);
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
   // The union is as big as its largest member (MOUSEINPUT), hence the padding.
   [StructLayout(LayoutKind.Sequential)] struct INPUT { public int type; public KEY k; }
   [StructLayout(LayoutKind.Sequential)] struct KEY { public ushort vk; public ushort scan; public int flags; public int time; public IntPtr extra; public int pad1; public int pad2; }
@@ -107,9 +110,10 @@ public static class Hands {
   }
   public static string Combo(int[] vks) {
     if (vks.All(v => v != 0x5B)) Target(true);
-    foreach (var v in vks) keybd_event((byte)v, 0, Ext(v), IntPtr.Zero); Thread.Sleep(30);
-    foreach (var v in vks.Reverse()) keybd_event((byte)v, 0, Ext(v) | 2, IntPtr.Zero); return "ok";
+    foreach (var v in vks) keybd_event((byte)v, Scan(v), Ext(v), IntPtr.Zero); Thread.Sleep(30);
+    foreach (var v in vks.Reverse()) keybd_event((byte)v, Scan(v), Ext(v) | 2, IntPtr.Zero); return "ok";
   }
+  static byte Scan(int v) { return (byte)MapVirtualKey((uint)v, 0); }   // games and web apps tell keys apart by this (idea: Opensky)
   static int Ext(int v) { return (v >= 0x21 && v <= 0x28) || v == 0x2D || v == 0x2E || v == 0x5B ? 1 : 0; }   // arrows, Home/End, Win
   public static string TypeText(string s) {
     var w = Target(true); var a = new List<INPUT>();
@@ -149,6 +153,27 @@ public static class Hands {
     var r = e.Cached.BoundingRectangle; if (r.IsEmpty) throw new Exception("it has no place on screen to click");
     SetCursorPos((int)(r.X + r.Width / 2), (int)(r.Y + r.Height / 2)); mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero);
   }
+  // For apps that hide their buttons: where the window in front is, so it can be read or looked at as a picture.
+  static IntPtr looked; static int[] box;
+  public static int[] Box() {
+    var w = Target(true); RECT r; if (DwmGetWindowAttribute(w.H, 9, out r, 16) != 0 || r.R - r.L < 20 || r.B - r.T < 20) throw new Exception("can't see " + w.Title);   // 9 = what's drawn, without the invisible border
+    looked = w.H; return box = new[] { r.L, r.T, r.R - r.L, r.B - r.T };
+  }
+  public static void ClickXY(int x, int y) { SetCursorPos(x, y); Thread.Sleep(15); mouse_event(2, 0, 0, 0, IntPtr.Zero); mouse_event(4, 0, 0, 0, IntPtr.Zero); }
+  // x and y are thousandths across and down the picture "look" took. Another or a moved window = look again, never click blind.
+  public static string ClickAt(int x, int y) {
+    var h = looked; var b = box; if (b == null) throw new Exception("run look first");
+    if (x < 0 || y < 0 || x > 1000 || y > 1000) throw new Exception("x and y go from 0 to 1000");
+    if (!Box().SequenceEqual(b) || looked != h) { box = null; throw new Exception("a different window is in front, or it moved: look again"); }
+    ClickXY(b[0] + Math.Min(b[2] - 1, b[2] * x / 1000), b[1] + Math.Min(b[3] - 1, b[3] * y / 1000)); return "clicked at " + x + " " + y;
+  }
+  // A label read off the picture: the whole label or nothing, and only if it's there once (idea: Opensky's matchLabel).
+  public static int Label(string q, string[] labels) {
+    var n = Flat(q); if (n.Length < 2) return -1;
+    var hit = Enumerable.Range(0, labels.Length).Where(i => Flat(labels[i]) == n).ToList();
+    if (hit.Count > 1) throw new Exception("several things say \"" + q + "\" on screen");
+    return hit.Count == 1 ? hit[0] : -1;
+  }
   public static string Click(string q) {
     var w = Target(true); var e = Pick(Controls(w), q);
     if (e == null) throw new Exception("nothing called \"" + q + "\" in " + w.Title);
@@ -181,11 +206,47 @@ public static class Hands {
       if (line.EndsWith(": ") || !seen.Add(line)) continue;
       o.Add(line); if (o.Count == 150) { o.Add("... (more not shown)"); break; }
     }
-    return "[" + w.Proc + ": " + w.Title + "]\n" + (o.Count > 0 ? string.Join("\n", o) : "(this app shows no readable buttons: use pc.js screen to look instead)");
+    return "[" + w.Proc + ": " + w.Title + "]\n" + (o.Count > 0 ? string.Join("\n", o) : "(this app shows no readable buttons)");
   }
 }
 '@
 [Hands]::Init($JarvisPid)
+# Reads the text on the window in front with Windows' own text recognition. Nothing leaves the PC.
+function Wait-Op($op, $type) { $t = $script:asTask.MakeGenericMethod($type).Invoke($null, @($op)); [void]$t.Wait(6000); $t.Result }
+function Photo($b) {
+  $p = New-Object Drawing.Bitmap $b[2], $b[3]; $g = [Drawing.Graphics]::FromImage($p)
+  try { $g.CopyFromScreen($b[0], $b[1], 0, 0, $p.Size) } finally { $g.Dispose() }; $p
+}
+function Resize($p, $k) { $n = New-Object Drawing.Bitmap $p, ([int]($p.Width * $k)), ([int]($p.Height * $k)); $p.Dispose(); $n }
+function Labels {
+  if (-not $script:ocr) {
+    Add-Type -AssemblyName System.Drawing, System.Runtime.WindowsRuntime
+    [void][Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType = WindowsRuntime]
+    [void][Windows.Graphics.Imaging.BitmapDecoder, Windows.Foundation, ContentType = WindowsRuntime]
+    $script:asTask = [WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.IsGenericMethod -and $_.GetGenericArguments().Count -eq 1 -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
+    $script:ocr = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+    if (-not $script:ocr) { throw 'Windows has no text recognition for his language' }
+  }
+  $b = [Hands]::Box(); $p = Photo $b
+  # Small text is read better at double size; there's also a largest size it takes.
+  $k = [Math]::Min($(if ($b[2] -lt 2000) { 2 } else { 1 }), [Windows.Media.Ocr.OcrEngine]::MaxImageDimension / [Math]::Max($b[2], $b[3])); if ($k -ne 1) { $p = Resize $p $k }
+  $m = New-Object IO.MemoryStream; $p.Save($m, [Drawing.Imaging.ImageFormat]::Bmp); $p.Dispose(); $m.Position = 0
+  $dec = Wait-Op ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync([IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream($m))) ([Windows.Graphics.Imaging.BitmapDecoder])
+  $bmp = Wait-Op ($dec.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+  $read = Wait-Op ($script:ocr.RecognizeAsync($bmp)) ([Windows.Media.Ocr.OcrResult]); $m.Dispose()
+  foreach ($line in $read.Lines) {
+    $t = ''; $l = 0; $top = 0; $e = 0; $bot = 0
+    # One line can hold several labels (a menu bar): a gap wider than the letters are tall starts a new one.
+    foreach ($w in $line.Words) {
+      $q = $w.BoundingRect
+      if ($t -and $q.X - $e -gt 1.1 * $q.Height) { @{ t = $t; x = [int]($b[0] + ($l + $e) / 2 / $k); y = [int]($b[1] + ($top + $bot) / 2 / $k) }; $t = '' }
+      if ($t) { $t += ' ' + $w.Text; $top = [Math]::Min($top, $q.Y); $bot = [Math]::Max($bot, $q.Y + $q.Height) } else { $t = $w.Text; $l = $q.X; $top = $q.Y; $bot = $q.Y + $q.Height }
+      $e = $q.X + $q.Width
+    }
+    if ($t) { @{ t = $t; x = [int]($b[0] + ($l + $e) / 2 / $k); y = [int]($b[1] + ($top + $bot) / 2 / $k) } }
+  }
+}
+function Find-Label($name) { $all = @(Labels); $i = [Hands]::Label($name, [string[]]@($all | ForEach-Object { $_.t })); if ($i -ge 0) { $all[$i] } }
 function Reply($o) { [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress -Depth 4)); [Console]::Out.Flush() }
 Reply @{ id = 0; r = 'ready' }
 while ($null -ne ($line = $stdin.ReadLine())) {
@@ -202,6 +263,16 @@ while ($null -ne ($line = $stdin.ReadLine())) {
       'type' { [Hands]::TypeText([string]$a) }
       'scroll' { [Hands]::Scroll([int]$a) }
       'click' { [Hands]::Click([string]$a) }
+      'box' { ,[Hands]::Box() }
+      'clicktext' { $x = Find-Label ([string]$a); if (-not $x) { throw "nothing called `"$a`" on screen" }; [Hands]::ClickXY($x.x, $x.y); "clicked the word $($x.t)" }
+      'hastext' { [bool](Find-Label ([string]$a)) }
+      'text' { (@(Labels) | ForEach-Object { $_.t }) -join "`n" }
+      'clickat' { [Hands]::ClickAt([int]$a[0], [int]$a[1]) }
+      'look' {
+        Add-Type -AssemblyName System.Drawing; [void](New-Item -ItemType Directory -Force (Split-Path $a)); $b = [Hands]::Box(); $p = Photo $b
+        $k = [Math]::Min(1, 1400 / [Math]::Max($b[2], $b[3])); if ($k -lt 1) { $p = Resize $p $k }
+        $p.Save([string]$a, [Drawing.Imaging.ImageFormat]::Png); $p.Dispose(); "picture of the window saved"
+      }
       'has' { [Hands]::Has([string]$a) }
       'read' { [Hands]::Read([string]$a) }
       'desktop' { (New-Object -ComObject Shell.Application).MinimizeAll(); 'all windows minimised' }

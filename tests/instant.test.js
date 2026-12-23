@@ -31,8 +31,15 @@ test('acting early is only for harmless commands, numbers in words work', () => 
 test('steps stop at the first failure and say what was already done', async () => {
   const h = new Hands(), ran = []; h.ask = async (op, a) => { ran.push(op + ' ' + a); if (a === 'Nope') throw new Error('nothing called "Nope"'); return 'ok ' + op; };
   await assert.rejects(h.steps('click File ;; click Nope ;; type never'), /step 2 \(click Nope\) failed: nothing called "Nope"\. Done before that: ok click/);
-  assert.deepEqual([...new Set(ran)], ['click File', 'click Nope']);   // a missing button is tried again for a moment
+  assert.deepEqual([...new Set(ran)], ['click File', 'click Nope', 'clicktext Nope']);   // a missing button is tried again for a moment, and looked for as a word on screen
   await assert.rejects(h.steps('dance'), /no such step/);
+});
+
+test('an app that hides its buttons is used by the words on screen, or by a spot on its picture', async () => {
+  const h = new Hands(), ran = []; h.ask = async (op, a) => { ran.push([op, a]); if (op === 'click') throw new Error('nothing called "Play"'); return op === 'read' ? '[Spotify: Spotify]\nButton: Close' : op === 'text' ? 'Play\nLibrary' : op; };
+  assert.equal(await h.step('click Play'), 'clicktext');
+  assert.match(await h.step('read'), /Words on screen[^]*Play\nLibrary/);
+  await h.steps('look ;; click at 512, 300'); assert.deepEqual(ran.at(-1), ['clickat', [512, 300]]);
 });
 
 test('a browser that is not installed is an error, not a false "opened"', () => {
