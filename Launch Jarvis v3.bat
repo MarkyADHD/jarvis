@@ -5,4 +5,5 @@ rem Launch log: shows whether the Startup shortcut fired and why Jarvis didn't c
 if not exist "%APPDATA%\jarvis\data" mkdir "%APPDATA%\jarvis\data"
 echo %date% %time% launch>> "%APPDATA%\jarvis\data\launch.log"
 if not exist node_modules\electron\dist\electron.exe call npm install>> "%APPDATA%\jarvis\data\launch.log" 2>&1
-start "" node_modules\electron\dist\electron.exe .>> "%APPDATA%\jarvis\data\launch.log" 2>&1
+rem No log redirect on this line: a program Jarvis leaves running (Ollama) can keep the log locked, and then he would not open at all (22 Dec 2026).
+start "" node_modules\electron\dist\electron.exe .
