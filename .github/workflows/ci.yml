@@ -24,7 +24,11 @@ jobs:
         run: node --test tests/*.test.js
 
   hands:
-    name: Computer control on a real Windows desktop
+    name: Computer control on a real Windows desktop (${{ matrix.go }})
+    strategy:   # three at once: a window popping up at the wrong moment is a fault one run can miss
+      fail-fast: false
+      matrix:
+        go: [1, 2, 3]
     if: github.event_name == 'pull_request'   # slow, and Jarvis's self-update waits for every check on main
     runs-on: windows-latest
     timeout-minutes: 25
