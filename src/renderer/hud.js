@@ -613,8 +613,9 @@ function to16k(d, rate) {
 }
 
 // ---------- hearing: mic -> 16 kHz PCM -> local Whisper; auto-stops after you finish talking ----------
+const join = cs => { const pcm = new Float32Array(cs.reduce((n, c) => n + c.length, 0)); let o = 0; for (const c of cs) { pcm.set(c, o); o += c.length; } return pcm; };
 const Mic = (() => {
-  let ctx, stream, node, chunks = [], on = false, heard = false, silent = 0, t0 = 0, held = false;
+  let ctx, stream, node, chunks = [], on = false, heard = false, peeked = false, silent = 0, t0 = 0, held = false;
   async function start(hold = false) {
     if (on) return; held = hold; on = true; Voice.stop();
     try {
@@ -624,7 +625,7 @@ const Mic = (() => {
     const src = ctx.createMediaStreamSource(stream);
     node = ctx.createScriptProcessor(4096, 1, 1);
     src.connect(node); node.connect(ctx.destination);
-    chunks = []; heard = false; silent = 0; t0 = performance.now();
+    chunks = []; heard = false; peeked = false; silent = 0; t0 = performance.now();
     $('mic').classList.add('on'); setMode('listening', 'Listening');
     node.onaudioprocess = e => {
       if (!on) return;
@@ -634,16 +635,21 @@ const Mic = (() => {
       S.energy = Math.max(S.energy, Math.min(1.3, rms * 12));
       if (rms > 0.015) { heard = true; silent = 0; } else silent += d.length / 16;
       const el = performance.now() - t0;
+      if (!held && heard && silent > 350 && !peeked) {   // a pause: if it's already a plain command, do it now
+        peeked = true; const mine = chunks;
+        jarvis.peek(join(chunks)).then(r => { if (r?.text && on && chunks === mine && silent > 350) { finish(); q.value = r.text; send(); } });
+      } else if (rms > 0.015) peeked = false;
       if (!held && ((heard && silent > 1200) || el > 30000 || (!heard && el > 8000))) stop();
     };
   }
-  async function stop() {
-    if (!on) return; on = false;
-    $('mic').classList.remove('on');
+  function finish() {
+    on = false; $('mic').classList.remove('on');
     try { node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close(); } catch {}
+  }
+  async function stop() {
+    if (!on) return; finish();
     if (!heard) { setMode('idle', 'Standing by'); return; }
-    const pcm = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
-    let o = 0; for (const c of chunks) { pcm.set(c, o); o += c.length; }
+    const pcm = join(chunks);
     setMode('thinking', 'Transcribing');
     const r = await jarvis.transcribe(pcm);
     if (r.text) { q.value = r.text; send(); }
@@ -674,7 +680,7 @@ jarvis.onReminder(r => { agenda(); const row = add('err', r.text).parentElement;
 const WAKE = /^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*(.*)$/i;
 function parseWake(text) { const m = WAKE.exec(text || ''); return m ? { rest: m[1].trim() } : null; }
 const HandsFree = (() => {
-  let on = false, ctx, stream, node, seg = [], inSpeech = false, silent = 0, armed = 0, busy = false;
+  let on = false, ctx, stream, node, seg = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false;
   const SR = 16000, THR = 0.02;
   async function start() {
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -687,9 +693,13 @@ const HandsFree = (() => {
       const d = to16k(e.inputBuffer.getChannelData(0), ctx.sampleRate);
       let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
       const rms = Math.sqrt(sum / d.length);
-      if (rms > THR) { inSpeech = true; silent = 0; } else if (inSpeech) silent += d.length / 16;
+      if (rms > THR) { inSpeech = true; silent = 0; peeked = false; } else if (inSpeech) silent += d.length / 16;
       if (inSpeech) seg.push(new Float32Array(d));
       const len = seg.reduce((n, c) => n + c.length, 0) / SR;
+      if (inSpeech && silent > 350 && !peeked && !busy && len > 0.5) {   // same early start as the mic button
+        peeked = true; const mine = seg;
+        jarvis.peek(join(seg), true).then(r => { if (r?.text && seg === mine && silent > 350) { seg = []; inSpeech = false; silent = 0; Voice.stop(); q.value = r.text; send(); } });
+      }
       if (inSpeech && (silent > 800 || len > 15)) { const s = seg; seg = []; inSpeech = false; silent = 0; if (len > 0.5) handle(s); }
     };
     return true;

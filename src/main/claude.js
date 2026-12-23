@@ -41,6 +41,7 @@ You can control this Windows PC with this command (Bash tool). You may also run 
   node src/tools/pc.js news [world|uk|business|technology|science|entertainment|sport]   (top headlines)
   node src/tools/pc.js convert <amount> <from> <to>   (currency, e.g. convert 100 gbp usd)
   node src/tools/pc.js window list | window focus <name> | window close <name> | window minimize-all
+  node src/tools/pc.js ui "<step> ;; <step> ;; ..."   (your hands: do things inside any app by the real names of its buttons, fast. Steps: open <app or url> | focus <window> | close <app> | click <button, tab, link, menu or box name> | type <text> | key <ctrl+s, enter, tab, ...> | scroll up|down [n] | wait <name or milliseconds> | read [window] | windows. They act on the window in front. Put the WHOLE job in one command, e.g. ui "open notepad ;; type hello ;; key ctrl+s ;; wait Save ;; type notes ;; key enter". If you don't know the names, run ui "read" once first, then do the rest in one go. It stops at the first step that fails and says why. Only if read shows no buttons, look with screen. Use this instead of saying you can't do something in an app. Check with him before a click that sends, buys or deletes something he didn't ask for)
   node src/tools/pc.js clipboard get | clipboard set <text>
   node src/tools/pc.js power sleep | power shutdown [minutes] | power restart [minutes] | power cancel   (ALWAYS confirm with him before shutdown/restart)
   node src/tools/pc.js power restart-app   (relaunches the Jarvis app itself, not the PC)
