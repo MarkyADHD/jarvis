@@ -1,0 +1,55 @@
+# TEMPORARY: proves self-update on real Windows. Removed before merge.
+name: update-e2e
+on: { push: { branches: [claude/project-thread-n2o1rp] } }
+jobs:
+  source:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          git clone -q --bare . C:\hub.git
+          git -C C:\hub.git update-ref refs/heads/main a63a7bd8916115db76a9e847c5bdc94034657ba1
+          git -C C:\hub.git tag -f v3.2.10 37df61c1584859ee3b33e1d1ef4a72e2d8fbbd2d
+          git config --global url."file:///C:/hub.git".insteadOf "https://github.com/MarkyADHD/jarvis.git"
+          git archive -o C:\live.zip 37df61c1584859ee3b33e1d1ef4a72e2d8fbbd2d; Expand-Archive C:\live.zip C:\live
+          Add-Content C:\live\src\renderer\theme.js '// my local edit'
+          cd C:\live; npm install --no-audit --no-fund 2>&1 | Select-Object -Last 5
+          Start-Process node_modules\electron\dist\electron.exe -ArgumentList '.' -WorkingDirectory C:\live
+          $log="$env:APPDATA\jarvis\data\hud-recovery.log"
+          for ($i=0; $i -lt 40; $i++) { Start-Sleep 10; if ((Test-Path $log) -and (Select-String -Quiet 'self-update' $log)) { break } }
+          Start-Sleep 20; Get-Content $log
+          Get-Process electron | Format-Table Id,StartTime
+          git rev-parse HEAD; git status --short
+          if ((git rev-parse HEAD) -ne 'a63a7bd8916115db76a9e847c5bdc94034657ba1') { throw 'did not update' }
+          if (-not (Select-String -Quiet 'self-update: Updated' $log)) { throw 'did not come back' }
+          if (-not (Select-String -Quiet 'my local edit' src\renderer\theme.js)) { throw 'lost local edit' }
+          if (-not (Get-Process electron -ErrorAction SilentlyContinue)) { throw 'not running' }
+  installed:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          (Get-Content package.json -Raw).Replace('"version": "3.2.10"','"version": "3.2.9"') | Set-Content package.json -Encoding utf8NoBOM
+          mkdir piper_runtime,voices | Out-Null; 'x' > piper_runtime\x.txt; 'x' > voices\x.txt
+          npm install --no-audit --no-fund 2>&1 | Select-Object -Last 5
+          npx electron-builder --win nsis --publish never 2>&1 | Select-Object -Last 15
+          Start-Process (Get-ChildItem dist\*Setup*.exe).FullName -ArgumentList '/S' -Wait
+          $exe=(Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Jarvis.exe | Select-Object -First 1).FullName
+          "installed: $exe " + (Get-Item $exe).VersionInfo.ProductVersion
+          Start-Process $exe
+          $log="$env:APPDATA\jarvis\data\hud-recovery.log"
+          for ($i=0; $i -lt 90; $i++) { Start-Sleep 10; if ((Test-Path $log) -and (Select-String -Quiet 'started 3.2.10|self-update' $log)) { break } }
+          Start-Sleep 20; Get-Content $log; Get-Content "$env:APPDATA\jarvis\data\update.json"
+          Get-Process Jarvis | Format-Table Id,StartTime,Path
+          "now: " + (Get-Item $exe).VersionInfo.ProductVersion
+          if ((Get-Item $exe).VersionInfo.ProductVersion -notlike '3.2.10*') { throw 'did not update' }
+          if (-not (Select-String -Quiet 'started 3.2.10' $log)) { throw 'did not restart' }
