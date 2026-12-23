@@ -22,3 +22,27 @@ jobs:
         run: for f in $(git ls-files 'src/**/*.js' 'tests/*.js'); do node --check "$f"; done
       - name: Run tests (no Electron download needed)
         run: node --test tests/*.test.js
+
+  hands:
+    name: Computer control on a real Windows desktop
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Hands (buttons, typing, Notepad, Explorer, Edge)
+        run: node tests/windows/hands.js
+      - name: Install the app
+        if: always()
+        run: npm ci || npm install
+      - name: Whole app, by typed command
+        if: always()
+        run: node tests/windows/app.js
+      - name: Hearing model still downloadable
+        if: always()
+        shell: bash
+        run: |
+          curl -s https://huggingface.co/api/models/istupakov/parakeet-tdt-0.6b-v2-onnx | head -c 1500; echo
+          curl -sIL -o /dev/null -w '%{http_code}\n' https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/main/nemo128.onnx

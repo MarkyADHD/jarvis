@@ -306,7 +306,8 @@ app.whenReady().then(() => {
       toClaude(text, [], 'Your instant hands just tried this and ' + e.message + '. Finish it another way, and do not repeat the parts already done');
     }
   };
-  const plan = text => instant.match(text, { apps: hands.apps, spotify: spotify.connected() });
+  const handsOn = () => readSet().hands !== false;   // Settings > Computer control
+  const plan = text => handsOn() && instant.match(text, { apps: hands.apps, spotify: spotify.connected() });
   ipcMain.handle('send', (_e, text, imgs) => {
     if (typeof text !== 'string' || !text.trim()) return;
     imgs = Array.isArray(imgs) ? imgs.filter(i => typeof i === 'string').slice(0, 5) : [];
@@ -473,7 +474,7 @@ app.whenReady().then(() => {
   ipcMain.handle('hands', async () => { try { return { msg: await openHands() }; } catch (e) { return { error: e.message }; } });
   bridge.serve(dataDir, {
     'hands.open': () => openHands(), 'hands.close': () => { handsWin?.close(); return 'board closed'; },
-    'nanoleaf': a => nanoleaf.run(a), 'ui': s => hands.steps(s),
+    'nanoleaf': a => nanoleaf.run(a), 'ui': s => { if (!handsOn()) throw new Error('computer control is switched off in Settings; tell him that'); return hands.steps(s); },
     'spotify.play': (q, kind) => spotify.play(q, kind), 'spotify.queue': q => spotify.queue(q), 'spotify.now': () => spotify.now(),
     'spotify.like': () => spotify.like(), 'spotify.shuffle': on => spotify.shuffle(on),
     'twitch.status': () => twitch.status(), 'twitch.clip': () => twitch.clip(), 'twitch.ad': s => twitch.ad(s),
@@ -500,7 +501,7 @@ app.whenReady().then(() => {
   ipcMain.handle('connect:twitch', async () => { try { return { msg: await twitch.connect(win) }; } catch (e) { return { error: e.message }; } });
   ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
-    discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
+    hands: handsOn(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
     calendarConnected: calendar.connected(), memoryDir: vault.root(), brain: s.brain || 'claude', localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
   // Settings > Memory folder: pick a place, copy everything there, check it, and only then switch. The old folder is left alone.
   ipcMain.handle('memory:choose', async () => {
@@ -524,6 +525,7 @@ app.whenReady().then(() => {
       next.voiceId = s.voiceId.trim();
     }
     if (['claude', 'local'].includes(s.brain)) next.brain = s.brain;
+    if (typeof s.hands === 'boolean') next.hands = s.hands;
     if (['gpu', 'cpu'].includes(s.stt)) next.stt = s.stt;
     if (typeof s.localUrl === 'string') {   // '' = back to the default (Ollama, qwen3:8b)
       if (s.localUrl && !/^https?:\/\/\S{1,200}$/.test(s.localUrl.trim())) return { error: 'That server address should start with http://' };
