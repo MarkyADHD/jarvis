@@ -345,6 +345,7 @@ body.private #mems,body.private #log,body.private #npPanel .npt,body.private #ne
   <div class="srow" style="grid-template-columns:170px 1fr 130px auto"><label>Push-to-talk</label><button type="button" id="sPtt"></button><input id="sPttKey" placeholder="Home" title="Click, then press a key"><small>hold to talk, release to send</small></div>
   <div class="srow"><label>Speech recognition</label><select id="sStt"><option value="cpu">CPU (fastest on most PCs)</option><option value="gpu">GPU (falls back to CPU)</option></select><small id="sSttState"></small></div>
   <div class="srow"><label>Home city</label><input id="sCity" placeholder="e.g. Manchester"><small>weather and briefings</small></div>
+  <div class="srow"><label>Memory folder</label><small id="sMemDir" style="overflow-wrap:anywhere"></small><button type="button" id="sMemPick">Change</button></div>
   <div class="srow"><label>Brain</label><select id="sBrain"><option value="claude">Claude, local model as backup</option><option value="local">Local model only</option></select><small id="sBrainState"></small></div>
   <div class="srow"><label>Local model</label><select id="sModel"></select><button type="button" id="sScan">Scan PC</button></div>
   <div class="srow"><label>Model server</label><input id="sLocalUrl" placeholder="Ollama, LM Studio or any server ending in /v1"><small>found automatically; type one here and Scan</small></div>

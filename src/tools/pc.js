@@ -26,7 +26,7 @@ function keys(vk, times = 1) {
 // Key Lights from the old app's discovery cache (read-only) or JARVIS_KEYLIGHTS=host[:port],...
 function keylights() {
   if (process.env.JARVIS_KEYLIGHTS) return process.env.JARVIS_KEYLIGHTS.split(',').map(h => { const [host, port] = h.split(':'); return { host, port: +port || 9123 }; });
-  try { return JSON.parse(require('fs').readFileSync('E:/JarvisMemory/elgato/keylights.json', 'utf8')); } catch { return []; }
+  try { return JSON.parse(require('fs').readFileSync(require('path').join(require('../main/vault').ROOT, 'elgato', 'keylights.json'), 'utf8')); } catch { return []; }
 }
 // Scans the local /24 for Elgato's accessory-info endpoint (port 9123, no auth) and caches hits.
 async function discoverKeylights() {
@@ -50,7 +50,7 @@ async function light(arg) {
   if (arg === 'find' || arg === 'discover' || arg === 'connect') {
     const found = await discoverKeylights();
     if (!found.length) throw new Error('no Elgato Key Light found on the local network');
-    const file = 'E:/JarvisMemory/elgato/keylights.json';
+    const file = require('path').join(require('../main/vault').ROOT, 'elgato', 'keylights.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(found, null, 2));
     return `found and connected: ${found.map(d => `${d.name} (${d.host})`).join(', ')}`;
