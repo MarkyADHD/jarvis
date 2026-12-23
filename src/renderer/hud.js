@@ -13,6 +13,7 @@ const S = {
   status: null, memories: [],
   mx: 0, my: 0, px: 0, py: 0,                 // mouse target + smoothed parallax
   booted: false, bootAt: 0, glitch: 0,
+  mouth: { open: 0, wide: 0, teeth: 0 },      // from the voice, for his face (face.js lipSync)
   work: [],                                   // jobs still running in the background (main.js 'work')
 };
 function setMode(m, label) {
@@ -34,7 +35,8 @@ let coreLive = false;
 setInterval(() => {
   if (anim === 'off') S.energy *= 0.8;   // drawReactor normally decays it, but it isn't running while hidden
   const on = S.mode !== 'idle';   // listening -> thinking -> speaking, stays up until he's done
-  if (on || coreLive) jarvis.core(on ? { mode: S.mode, energy: S.energy } : null);
+  if (on || coreLive) jarvis.core(on ? { mode: S.mode, energy: S.energy, mouth: S.mouth } : null);
+  if (!voiceOn) S.mouth.open *= 0.7;
   coreLive = on;
 }, 33);
 addEventListener('mousemove', e => { S.mx = e.clientX / innerWidth - 0.5; S.my = e.clientY / innerHeight - 0.5; });
@@ -273,6 +275,7 @@ function drawReactor(t) {
     const core = g.createRadialGradient(0, 0, 0, 0, 0, R * 0.58);
     core.addColorStop(0, C.core0); core.addColorStop(0.7, C.core1); core.addColorStop(1, C.core2);
     g.fillStyle = core; g.beginPath(); g.arc(0, 0, R * 0.575, 0, TAU); g.fill();
+    if (faceMode) return drawFace(g, R * 0.575, s, C, S);   // face.js: instead of the circuitry and name
     g.save(); g.beginPath(); g.arc(0, 0, R * 0.57, 0, TAU); g.clip();
     const sw = g.createConicGradient(s * 0.8 * sp, 0, 0);
     sw.addColorStop(0, rgba(C.cyan, 0.22)); sw.addColorStop(0.12, rgba(C.cyan, 0)); sw.addColorStop(1, rgba(C.cyan, 0));
@@ -292,7 +295,7 @@ function drawReactor(t) {
   });
 
   // name plate with occasional chromatic glitch
-  layer(g, 2, () => {
+  if (!faceMode) layer(g, 2, () => {
     const fs = Math.max(18, R * 0.15);
     g.font = `600 ${fs}px Bahnschrift, "Segoe UI", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     if (Math.random() < 0.004) S.glitch = 0.25;
@@ -461,6 +464,7 @@ function add(cls, text, when) {
 jarvis.onDelta(t => {
   if (S.mode !== 'speaking') setMode('speaking', 'Responding');
   S.energy = Math.min(1.3, S.energy + 0.22);
+  if (!voiceOn) S.mouth = { open: 0.4 + Math.random() * 0.6, wide: Math.random() * 2 - 1, teeth: 0 };   // voice off: his mouth goes with the words as they appear
   if (!live) { live = add('jarvis', ''); liveText = document.createTextNode(''); live.append(liveText); const c = document.createElement('i'); c.className = 'caret'; live.append(c); }
   liveText.data += t; log.scrollTop = 1e9;
 });
@@ -560,6 +564,15 @@ const Voice = (() => {
         S.energy = Math.max(S.energy, Math.min(1.4, Math.sqrt(sum / data.length) / 22));
       }
       setTimeout(meter, 33);   // timer, not rAF: keeps metering for the voice overlay while the HUD is hidden
+    })();
+    const lips = ctx.createAnalyser(); lips.fftSize = 1024; lips.smoothingTimeConstant = 0; an.connect(lips);
+    const wave = new Uint8Array(1024), freq = new Uint8Array(512), mem = {};
+    (function mouth() {
+      if (playing && faceMode) {
+        lips.getByteTimeDomainData(wave); lips.getByteFrequencyData(freq);
+        S.mouth = lipSync(wave, freq, ctx.sampleRate / 1024, mem);
+      } else if (voiceOn) S.mouth.open = 0;
+      setTimeout(mouth, faceMode ? 16 : 500);
     })();
   }
   async function pump() {
@@ -767,6 +780,7 @@ const Settings = (() => {
     $('sStt').value = s.stt; $('sSttState').textContent = s.sttEngine === 'loading' ? 'loading (first time downloads the model)…' : s.sttEngine;
     $('sVoice').textContent = voiceOn ? 'On' : 'Off'; $('sHf').textContent = HandsFree.active() ? 'On' : 'Off';
     $('sTheme').value = document.documentElement.classList.contains('vice') ? 'vice' : 'default';
+    $('sFace').value = faceMode;
     $('sMemDir').textContent = s.memoryDir || '';
     $('sBrain').value = s.brain; $('sLocalUrl').value = s.localUrl; brain = s; scan();
   }
@@ -787,6 +801,7 @@ const Settings = (() => {
     try { localStorage.setItem('jarvis.theme', $('sTheme').value); } catch {}
     applyTheme(C, $('sTheme').value); // the floor redraws itself: its cache key includes the colour
   };
+  $('sFace').onchange = () => { try { localStorage.setItem('jarvis.face', $('sFace').value); } catch {} setFace($('sFace').value); };
   $('sStt').onchange = async () => { await jarvis.setSettings({ stt: $('sStt').value }); msg('Switching speech recognition, ready in a few seconds.'); refresh(); };
   $('sBrain').onchange = async () => { await jarvis.setSettings({ brain: $('sBrain').value }); msg($('sBrain').value === 'local' ? 'Using the local model for everything.' : 'Using Claude, local model as backup.'); };
   $('sModel').onchange = async () => {

@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const TAU = Math.PI * 2, rad = d => d * Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = t => 1 - Math.pow(1 - clamp(t), 3);
 const C = { red: '#ff4d5e' }; applyTheme(C);   // the rest of the palette comes from theme.js
-addEventListener('storage', e => { if (e.key === 'jarvis.theme') applyTheme(C); });   // follow the HUD's Settings live
+addEventListener('storage', e => { if (e.key === 'jarvis.theme') applyTheme(C); if (e.key === 'jarvis.face') setFace(); });   // follow the HUD's Settings live
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; };
 
 // ---------- shared state ----------
@@ -12,7 +12,7 @@ const S = {
   stats: { cpu: 0, mem: 0, cores: [], disks: [], net: [] }, coresS: [], peaks: [],
   status: null, memories: [],
   mx: 0, my: 0, px: 0, py: 0,                 // mouse target + smoothed parallax
-  booted: false, bootAt: 0, glitch: 0,
+  booted: false, bootAt: 0, glitch: 0, mouth: { open: 0, wide: 0, teeth: 0 },
 };
 // ---------- canvas helpers ----------
 function fit(cv) {
@@ -194,6 +194,7 @@ function drawReactor(t) {
     const core = g.createRadialGradient(0, 0, 0, 0, 0, R * 0.58);
     core.addColorStop(0, C.core0); core.addColorStop(0.7, C.core1); core.addColorStop(1, C.core2);
     g.fillStyle = core; g.beginPath(); g.arc(0, 0, R * 0.575, 0, TAU); g.fill();
+    if (faceMode) return drawFace(g, R * 0.575, s, C, S);   // face.js: instead of the circuitry and name
     g.save(); g.beginPath(); g.arc(0, 0, R * 0.57, 0, TAU); g.clip();
     const sw = g.createConicGradient(s * 0.8 * sp, 0, 0);
     sw.addColorStop(0, rgba(C.cyan, 0.22)); sw.addColorStop(0.12, rgba(C.cyan, 0)); sw.addColorStop(1, rgba(C.cyan, 0));
@@ -213,7 +214,7 @@ function drawReactor(t) {
   });
 
   // name plate with occasional chromatic glitch
-  layer(g, 2, () => {
+  if (!faceMode) layer(g, 2, () => {
     const fs = Math.max(18, R * 0.15);
     g.font = `600 ${fs}px Bahnschrift, "Segoe UI", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     if (Math.random() < 0.004) S.glitch = 0.25;
