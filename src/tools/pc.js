@@ -448,6 +448,7 @@ function run(action, arg = '') {
       return clips.probe(file).then(p => clips.exportClip({ input: file, start: Math.max(0, p.duration - secs), end: p.duration, layout }))
         .then(out => `clip saved: ${out}`);
     }
+    case 'update': return require('../main/bridge').call(DATA, 'app.update', [], 100000);   // self-update from GitHub
     case 'clipthat': return require('../main/bridge').call(DATA, 'clips.live', []);   // live: Twitch clip -> vertical captioned short
     case 'vod': {                         // vod <link|latest> [count<=25] [bold|pop|highlight|boxed|classic captions] [layout <saved layout name>]: auto-clip a whole VOD (chat/audio picks moments, only those get downloaded)
       const br = require('../main/bridge'), lay = /\blayout\s+(.+)$/i.exec(arg)?.[1].trim(), [what = 'latest', ...rest] = arg.replace(/\blayout\s+.+$/i, '').trim().split(/\s+/);
@@ -539,7 +540,7 @@ function run(action, arg = '') {
       return JSON.stringify({ host: os.hostname(), cpu: os.cpus()[0]?.model.trim(), cores: os.cpus().length,
         ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), freeGB: +(os.freemem() / 2 ** 30).toFixed(1), uptimeH: +(os.uptime() / 3600).toFixed(1) });
     default:
-      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, clipboard, power, clip, clipthat, vod, thumbnail, twitch, discord, hands, business, context, health, doctor, lock, info');
+      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, clipboard, power, update, clip, clipthat, vod, thumbnail, twitch, discord, hands, business, context, health, doctor, lock, info');
   }
 }
 

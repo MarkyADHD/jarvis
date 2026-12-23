@@ -44,6 +44,7 @@ You can control this Windows PC with this command (Bash tool). You may also run 
   node src/tools/pc.js clipboard get | clipboard set <text>
   node src/tools/pc.js power sleep | power shutdown [minutes] | power restart [minutes] | power cancel   (ALWAYS confirm with him before shutdown/restart)
   node src/tools/pc.js power restart-app   (relaunches the Jarvis app itself, not the PC)
+  node src/tools/pc.js update   ("update yourself": gets your newest version from GitHub and restarts into it; you also do this on your own while he's away)
   node src/tools/pc.js health   (checks Claude CLI, Spotify, Twitch, Nanoleaf, voice engine in one go)
   node src/tools/pc.js clipthat   ("clip that" / "clip it" while he is live: Twitch clip of the last ~30s, then a vertical split-facecam short with word-synced captions lands in Jarvis Clips a minute later)
   node src/tools/pc.js vod <link|latest> [count<=25] [bold|pop|highlight|boxed|classic]   ("find clips from my latest VOD" = vod latest. Auto-clips a whole Twitch/YouTube VOD into up to 25 ranked shorts (virality score, hook title, hashtags in clips.txt) with word-synced captions, in the background; default captions bold = white caps with the spoken word popping yellow; pop = one word at a time; highlight = green box on the spoken word; add "layout <name>" last to use one of his saved custom layouts from Clip Studio, else his default layout is used)

@@ -38,7 +38,12 @@ const send = (ch, a) => { if (win && !win.isDestroyed()) win.webContents.send(ch
 const claude = new Claude();
 // Phone access (src/main/phone.js) calls the same handlers the HUD uses, so remember them as they're registered.
 const handlers = {}; const ipcHandle = ipcMain.handle.bind(ipcMain);
-ipcMain.handle = (ch, f) => { handlers[ch] = f; return ipcHandle(ch, f); };
+// Counted too, so a self-update never restarts him in the middle of a clip export or a chat.
+let inFlight = 0, lastTalk = 0;
+ipcMain.handle = (ch, f) => {
+  handlers[ch] = async (...a) => { if (ch === 'send') lastTalk = Date.now(); inFlight++; try { return await f(...a); } finally { inFlight--; } };
+  return ipcHandle(ch, handlers[ch]);
+};
 let phone;
 
 // After sitting occluded a while (e.g. behind an exclusive-fullscreen game), Chromium's paint
@@ -48,8 +53,10 @@ let phone;
 // Force both a repaint and an explicit 'on' on every show() so it always recovers.
 function show() { if (!win || win.isDestroyed()) createWindow(); win.show(); win.focus(); win.webContents.invalidate(); send('anim', 'on'); }
 
+let startHidden = false;   // back from a self-update that began with the window hidden: don't pop up over his game
 function createWindow() {
   win = new BrowserWindow({
+    show: !startHidden,
     width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#03060b', title: 'Jarvis', autoHideMenuBar: true,
     icon: path.join(res, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
@@ -67,6 +74,7 @@ function createWindow() {
   // Gaming: tell the HUD to stop animating when hidden/minimised; full speed whenever visible, focused or not (throttling itself stays off, see black-HUD note).
   for (const [ev, s] of [['hide', 'off'], ['minimize', 'off'], ['show', 'on'], ['restore', 'on'], ['focus', 'on']]) win.on(ev, () => send('anim', s));   // the event itself says visible/hidden; isVisible() lags inside 'show', which left the HUD stuck 'off' (frozen black reactor)
   win.on('focus', () => showOverlay(null));
+  if (startHidden) { startHidden = false; win.webContents.once('did-finish-load', () => { if (!win.isVisible()) send('anim', 'off'); }); }
   // Black-HUD safety net: log why, then reload. Covers renderer/GPU crashes, sleep/display changes, and a silently stalled render loop.
   let lastRecover = 0;   // display changes fire in bursts (4 in 1s seen in the log): one reload per burst, not four
   const recover = why => { if (Date.now() - lastRecover < 10000) return; lastRecover = Date.now(); recoverLog(why); if (!win.isDestroyed()) win.webContents.reload(); };
@@ -363,6 +371,51 @@ app.whenReady().then(() => {
     })()).catch(e => new Notification({ title: 'Jarvis clip', body: 'Clip that failed: ' + e.message }).show());
     return `Clipped it on Twitch (${link}). The vertical, captioned version lands in Jarvis Clips in about a minute.`;
   };
+  // releaseSingleInstanceLock() first: relaunch() spawns the new process immediately, and without this
+  // it loses the single-instance-lock race against the still-alive old one and quits itself silently.
+  const restart = () => { app.isQuitting = true; app.releaseSingleInstanceLock(); app.relaunch(); app.exit(0); };
+  // Self-update (update.js): look every 10 minutes, then restart into it once he's been away from the PC for 2 minutes and
+  // nothing is running. "Update yourself" / the tray item skip the waiting. Off switch: tray > Update automatically.
+  const update = require('./update'), updFile = path.join(dataDir, 'update.json');
+  let pending = null, updForce = false, updBusy = false, updTold = '', updSkip = '';
+  const upd = (() => { try { return JSON.parse(fs.readFileSync(updFile, 'utf8')); } catch { return {}; } })();
+  if (upd.restarting) {
+    fs.writeFileSync(updFile, JSON.stringify({ tried: upd.tried }));
+    startHidden = !!upd.hidden;
+    const line = 'Updated to version ' + app.getVersion() + ', sir.';
+    // An installer that didn't take is not tried again (it would restart him for ever); the next release is.
+    if (!upd.installer || app.getVersion() === upd.tried) { recoverLog('self-update: ' + line); setTimeout(() => { new Notification({ title: 'Jarvis', body: line }).show(); send('notice', line); }, 8000); }
+    else recoverLog('self-update: installing ' + upd.tried + ' did not work');
+  }
+  const checkUpdate = async () => {
+    try {
+      const u = app.isPackaged ? await update.checkRelease(app.getVersion(), path.join(app.getPath('userData'), 'updates'), process.execPath) : await update.checkSource(root);
+      pending = u && u.id !== updSkip && !(u.installer && u.id === upd.tried) ? u : null;
+      return pending ? '' : 'Already on the latest version, sir.';
+    } catch (e) {
+      pending = null;
+      const why = e.blocked ? `There's an update for me, sir, but ${e.message}.` : 'Could not check for updates: ' + e.message;
+      if (e.blocked && updTold !== e.blocked) { updTold = e.blocked; recoverLog('self-update: ' + why); send('notice', why); }
+      return why;
+    }
+  };
+  const applyUpdate = async () => {
+    const away = require('electron').powerMonitor.getSystemIdleTime() >= 120 && Date.now() - lastTalk > 120000;
+    if (!pending || updBusy || inFlight || workNow().length || claude.busy || claude.localBusy || handsWin || !(updForce || away)) return;
+    updBusy = true; const u = pending;
+    try {
+      await u.apply();
+      fs.writeFileSync(updFile, JSON.stringify({ restarting: true, tried: u.id, installer: !!u.installer, hidden: !win || win.isDestroyed() || !win.isVisible() || win.isMinimized() }));
+      if (!u.installer) return restart();
+      app.isQuitting = true; app.exit(0);   // the installer starts him again
+    } catch (e) { updSkip = u.id; pending = null; updForce = false; recoverLog('self-update failed: ' + e.message); send('notice', 'My update failed, sir, so I stayed on the old version: ' + e.message); }
+    finally { updBusy = false; }
+  };
+  const updateNow = async () => { const no = await checkUpdate(); if (no) return no; updForce = true; return `Found version ${pending.label}. Installing it and restarting as soon as I've finished talking, sir.`; };
+  const autoUpdate = () => !process.env.JARVIS_USER_DATA && readSet().autoUpdate !== false;   // test copies stay put
+  setTimeout(() => { if (autoUpdate()) checkUpdate(); }, 60000);
+  setInterval(() => { if (autoUpdate() && !updBusy) checkUpdate(); }, 600000);
+  setInterval(() => { if (updForce || autoUpdate()) applyUpdate(); }, 5000);
   // barehands (Jared Rhodenizer, AGPL-3.0, in barehands/): its own window, only when asked for.
   // The Python board server runs only while that window is open.
   let handsWin = null, handsSrv = null;
@@ -392,9 +445,8 @@ app.whenReady().then(() => {
     'clips.vod': (url, n, style, lay) => clipVod(url, n, style, lay), 'clips.live': () => clipThat(),
     'calendar.events': (from, to) => calendar.events(new Date(from), new Date(to)),
     'calendar.add': o => calendar.addEvent({ ...o, start: new Date(o.start) }).then(m => { calAt = 0; return m; }),
-    // releaseSingleInstanceLock() first: relaunch() spawns the new process immediately, and without this
-    // it loses the single-instance-lock race against the still-alive old one and quits itself silently.
-    'app.restart': () => { setTimeout(() => { app.isQuitting = true; app.releaseSingleInstanceLock(); app.relaunch(); app.exit(0); }, 200); return 'restarting'; },
+    'app.restart': () => { setTimeout(restart, 200); return 'restarting'; },
+    'app.update': () => updateNow(),
     'health': () => ({ spotify: spotify.connected(), twitch: twitch.connected(), nanoleaf: nanoleaf.connected(), calendar: calendar.connected(), voice: speech.engine() }),
   });
   // HUD quick controls: only these tool actions can be triggered from the UI.
@@ -511,6 +563,9 @@ app.whenReady().then(() => {
     // The chat is resumed across restarts for ever; this starts a clean one (the memory vault is not touched).
     { label: 'New conversation', click: () => { claude.cancel(true); claude.sessionId = null; claude.localHistory = []; fs.rm(sessFile, { force: true }, () => {}); send('notice', 'Fresh conversation started, sir. Everything in my memory core is still there.'); } },
     { label: 'Toggle hands-free', click: () => send('ui', 'handsfree') },
+    { type: 'separator' },
+    { label: 'Update now', click: async () => send('notice', await updateNow()) },
+    { label: 'Update automatically', type: 'checkbox', checked: autoUpdate(), click: i => fs.writeFileSync(setFile, JSON.stringify({ ...readSet(), autoUpdate: i.checked }, null, 2)) },
     { type: 'separator' },
     { label: 'Quit', click: () => { app.isQuitting = true; app.quit(); } },
   ]));
