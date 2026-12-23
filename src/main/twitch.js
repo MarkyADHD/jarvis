@@ -1,11 +1,11 @@
-// Twitch (Helix) for his own channel: live status, clip it, run an ad, set title/category, last VOD.
+// Twitch (Helix) for his own channel: live status, run an ad, set title/category.
 // Authorization-code flow with his Twitch developer app (client ID + secret), same redirect as the old Jarvis.
 const crypto = require('crypto');
 const path = require('path');
 const { signIn, saveSecret, loadSecret } = require('./oauth');
 
 const REDIRECT = 'http://localhost:8792/twitch/callback';
-const SCOPES = 'clips:edit channel:edit:commercial channel:manage:broadcast user:read:email';
+const SCOPES = 'channel:edit:commercial channel:manage:broadcast user:read:email';
 
 class Twitch {
   constructor(dataDir, getCreds) { this.file = path.join(dataDir, 'twitch.token'); this.creds = getCreds; }
@@ -48,11 +48,6 @@ class Twitch {
     const mins = Math.round((Date.now() - new Date(s.started_at)) / 60000);
     return `LIVE for ${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}m, ${s.viewer_count} viewers, playing ${s.game_name}: "${s.title}" (twitch.tv/${login})`;
   }
-  async clip() {
-    const { user_id } = this.me();
-    const c = (await this.api('POST', `/clips?broadcaster_id=${user_id}`)).data[0];
-    return `Clip created: https://clips.twitch.tv/${c.id} (edit: ${c.edit_url})`;
-  }
   async ad(seconds = 90) {
     const { user_id } = this.me();
     const a = (await this.api('POST', '/channels/commercial', { broadcaster_id: user_id, length: Math.min(180, Math.max(30, +seconds || 90)) })).data[0];
@@ -66,10 +61,6 @@ class Twitch {
     const g = (await this.api('GET', `/search/categories?${new URLSearchParams({ query: name, first: '1' })}`)).data[0];
     if (!g) throw new Error(`No Twitch category like "${name}".`);
     await this.api('PATCH', `/channels?broadcaster_id=${this.me().user_id}`, { game_id: g.id }); return `Category set: ${g.name}`;
-  }
-  async lastVod() {
-    const v = (await this.api('GET', `/videos?user_id=${this.me().user_id}&type=archive&first=1`)).data[0];
-    return v ? `${v.title} (${v.duration}): ${v.url}` : 'No past broadcasts found.';
   }
 }
 

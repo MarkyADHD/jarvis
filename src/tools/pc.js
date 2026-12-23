@@ -386,7 +386,7 @@ function run(action, arg = '') {
       if (sub === 'site') { if (!require('fs').existsSync(rest)) throw new Error('folder not found: ' + rest); v.done('Business', 'website folder'); v.add('business', 9, 'Website folder: ' + require('path').resolve(rest)); return 'website folder saved; restart-app so I can edit it'; }
       return ['Business', 'Goals', 'Tasks'].map(n => v.recall(n)).join('\n');
     }
-    case 'context':                       // read-only snapshot of recent games, projects, clips and time of day, for suggestions
+    case 'context':                       // read-only snapshot of recent games, projects and time of day, for suggestions
       return require('./context').context(steamGames);
     case 'recall': {                      // pull a vault note by name, or every memory matching the words
       if (!raw) throw new Error('recall <note name | words>');
@@ -444,53 +444,13 @@ function run(action, arg = '') {
       }
       throw new Error('window: list | focus <name> | close <name> | minimize-all');
     }
-    case 'clip': {                        // clip [latest|<file>] [seconds=30] [crop|blur|split]: last N seconds -> 9:16 in Desktop\Jarvis Clips
-      const clips = require('../main/clips');
-      const parts = raw.match(/"[^"]+"|\S+/g) || [], words = parts.map(p => p.replace(/"/g, ''));
-      const layout = words.find(w => clips.LAYOUTS.includes(w.toLowerCase()))?.toLowerCase() || 'blur';
-      const secs = +(words.find(w => /^\d+$/.test(w)) || 30);
-      let file = words.find(w => /\.(mp4|mkv|mov|webm|flv|avi)$/i.test(w));
-      if (!file) {
-        const dirs = [path.join(os.homedir(), 'Videos'), path.join(os.homedir(), 'Videos', 'Captures')];
-        const vids = dirs.flatMap(d => { try { return fs.readdirSync(d).filter(f => /\.(mp4|mkv|mov|webm|flv)$/i.test(f)).map(f => path.join(d, f)); } catch { return []; } });
-        file = vids.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
-        if (!file) throw new Error('no recordings found in Videos');
-      }
-      return clips.probe(file).then(p => clips.exportClip({ input: file, start: Math.max(0, p.duration - secs), end: p.duration, layout }))
-        .then(out => `clip saved: ${out}`);
-    }
+    // Clipping moved to its own app in 3.3.0.
+    case 'clip': case 'clipthat': case 'vod': return 'Clipping has moved out of Jarvis into its own app, LocalClip: https://github.com/MarkyADHD/LocalClip';
     case 'update': return require('../main/bridge').call(DATA, 'app.update', [], 100000);   // self-update from GitHub
-    case 'clipthat': return require('../main/bridge').call(DATA, 'clips.live', []);   // live: Twitch clip -> vertical captioned short
-    case 'vod': {                         // vod <link|latest> [count<=25] [bold|pop|highlight|boxed|classic captions] [layout <saved layout name>]: auto-clip a whole VOD (chat/audio picks moments, only those get downloaded)
-      const br = require('../main/bridge'), lay = /\blayout\s+(.+)$/i.exec(arg)?.[1].trim(), [what = 'latest', ...rest] = arg.replace(/\blayout\s+.+$/i, '').trim().split(/\s+/);
-      const n = rest.find(w => /^\d+$/.test(w)), style = rest.map(w => w.toLowerCase()).find(w => w in require('../main/clips').CAPTION_STYLES);
-      const link = /^https?:/i.test(what) ? Promise.resolve(what) : br.call(DATA, 'twitch.vod', []).then(v => (/(https:\/\/\S+)/.exec(v) || [])[1]);
-      return link.then(url => { if (!url) throw new Error('vod <link|latest> [count]: no VOD link found'); return br.call(DATA, 'clips.vod', [url, n, style, lay]); });
-    }
-    case 'thumbnail': {                   // thumbnail "<title>" [latest|"<file>"] [at <seconds>]   |   thumbnail ai "<scene prompt>" "<title>"
-      const thumbs = require('../main/thumbs'), clips = require('../main/clips');
-      const q = [...raw.matchAll(/"([^"]+)"/g)].map(m => m[1]);
-      if (/^ai\b/i.test(raw)) {
-        if (q.length < 2) throw new Error('thumbnail ai "<scene>" "<title>"');
-        return thumbs.aiBackground(q[0]).then(bg => thumbs.make({ title: q[1], image: bg })).then(o => `thumbnail saved: ${o}`);
-      }
-      if (!q[0]) throw new Error('thumbnail "<title>" [latest|"<file>"] [at <seconds>]');
-      let file = q.find(x => /\.(mp4|mkv|mov|webm|flv|avi)$/i.test(x));
-      if (!file) {
-        const dirs = [path.join(os.homedir(), 'Videos'), path.join(os.homedir(), 'Videos', 'Captures')];
-        file = dirs.flatMap(d => { try { return fs.readdirSync(d).filter(f => /\.(mp4|mkv|mov|webm|flv)$/i.test(f)).map(f => path.join(d, f)); } catch { return []; } })
-          .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
-        if (!file) throw new Error('no recordings found in Videos');
-      }
-      const at = /\bat\s+(\d+(?:\.\d+)?)/i.exec(raw);
-      // No time given: use the loudest moment in the recording.
-      const when = at ? Promise.resolve(+at[1]) : clips.findMoments(file, null).then(m => m[0]?.peak ?? 1);
-      return when.then(t => thumbs.make({ title: q[0], video: file, at: t })).then(o => `thumbnail saved: ${o}`);
-    }
     case 'twitch': {                      // his channel, via the app's Twitch connection
       const br = require('../main/bridge'), [sub = 'status', ...rest] = raw.split(' '), r = rest.join(' ').trim();
-      const map = { status: 'twitch.status', live: 'twitch.status', clip: 'twitch.clip', ad: 'twitch.ad', ads: 'twitch.ad', title: 'twitch.title', category: 'twitch.category', game: 'twitch.category', vod: 'twitch.vod' };
-      if (!map[sub.toLowerCase()]) throw new Error('twitch: status | clip | ad [seconds] | title <text> | category <game> | vod');
+      const map = { status: 'twitch.status', live: 'twitch.status', ad: 'twitch.ad', ads: 'twitch.ad', title: 'twitch.title', category: 'twitch.category', game: 'twitch.category' };
+      if (!map[sub.toLowerCase()]) throw new Error('twitch: status | ad [seconds] | title <text> | category <game>');
       return br.call(DATA, map[sub.toLowerCase()], r ? [r] : []);
     }
     case 'discord': {                     // keypresses only (his own Discord keybinds): no account API, no ban risk
@@ -555,7 +515,7 @@ function run(action, arg = '') {
       return JSON.stringify({ host: os.hostname(), cpu: os.cpus()[0]?.model.trim(), cores: os.cpus().length,
         ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), freeGB: +(os.freemem() / 2 ** 30).toFixed(1), uptimeH: +(os.uptime() / 3600).toFixed(1) });
     default:
-      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, clipboard, power, update, clip, clipthat, vod, thumbnail, twitch, discord, hands, business, context, health, doctor, lock, info');
+      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, clipboard, power, update, twitch, discord, hands, business, context, health, doctor, lock, info');
   }
 }
 
