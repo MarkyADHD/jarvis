@@ -72,22 +72,30 @@ public static class Hands {
     }
     throw new Exception("Windows would not bring " + w.Title + " to the front");
   }
-  // The window he means: whatever is in front, or the one behind Jarvis if the HUD is in front.
+  // The window he means: whatever is in front. If that's Jarvis or a bit of Windows itself (taskbar, Start, a notification), the app behind it.
+  static readonly Regex Shell = new Regex("^(explorer|SearchHost|SearchApp|StartMenuExperienceHost|ShellExperienceHost|ShellHost|TextInputHost|LockApp|Idle)$", RegexOptions.IgnoreCase);
+  // Just after "focus X" the window meant is X, even if something popped up over it in between.
+  static IntPtr aim; static DateTime aimed;
   static Win Target(bool front) {
-    Win w = null;
+    Win w = null; string what = "nothing";
+    if ((DateTime.UtcNow - aimed).TotalMilliseconds < 500) w = Windows().FirstOrDefault(x => x.H == aim);
+    if (front) aimed = DateTime.MinValue;   // once it's been clicked or typed in, what it opens counts
     for (int i = 0; i < 15 && w == null; i++) {   // for a moment while windows swap over, Windows says none is in front
       if (i > 0) Thread.Sleep(50);
       var f = GetForegroundWindow(); var ws = Windows(); w = ws.FirstOrDefault(x => x.H == f);
-      if (w == null) { int pid; GetWindowThreadProcessId(f, out pid); if (pid == me) w = ws.FirstOrDefault(x => !IsIconic(x.H)); }
+      if (w != null || f == IntPtr.Zero) continue;
+      int pid; GetWindowThreadProcessId(f, out pid); what = "?"; try { what = Process.GetProcessById(pid).ProcessName; } catch { }
+      if (pid == me || Shell.IsMatch(what)) w = ws.FirstOrDefault(x => !IsIconic(x.H));
+      else if (IsWindowVisible(f)) w = new Win { H = f, Pid = pid, Proc = what, Title = what };   // an app's untitled pop-up is still what he's looking at
     }
-    if (w == null) throw new Exception("no app window in front");
+    if (w == null) throw new Exception("no app window in front (" + what + " is)");
     // The one hard limit: never touch virus protection.
     if (Regex.IsMatch(w.Title + " " + w.Proc, "Windows Security|SecHealthUI|Defender|antivirus", RegexOptions.IgnoreCase)) throw new Exception("that is the virus protection window, he has to use it himself");
     if (front) Front(w);
     return w;
   }
   public static string List() { return string.Join("\n", Windows().Select(w => w.Proc + ": " + w.Title)); }
-  public static string Focus(string q) { var w = Find(q, false); if (w == null) throw new Exception("no window matching \"" + q + "\""); Front(w); return "focused " + w.Title; }
+  public static string Focus(string q) { var w = Find(q, false); if (w == null) throw new Exception("no window matching \"" + q + "\""); Front(w); aim = w.H; aimed = DateTime.UtcNow; return "focused " + w.Title; }
   public static string Close(string q) {
     var w = q == "" ? Target(false) : Find(q, true); if (w == null) throw new Exception("no app window matching \"" + q + "\"");
     PostMessage(w.H, 0x10, IntPtr.Zero, IntPtr.Zero); return "closed " + w.Title;   // WM_CLOSE = its X button, so it can still ask to save

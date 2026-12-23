@@ -129,7 +129,7 @@ function showOverlay(c) {
   if (!overlay.isVisible()) overlay.showInactive();
   overlay.webContents.send('core', c);
 }
-ipcMain.on('core', (_e, c) => showOverlay(c && ['listening', 'thinking', 'speaking'].includes(c.mode) ? { mode: c.mode, energy: +c.energy || 0 } : null));
+ipcMain.on('core', (_e, c) => showOverlay(c && ['listening', 'thinking', 'speaking'].includes(c.mode) ? { mode: c.mode, energy: +c.energy || 0, mouth: { open: +c.mouth?.open || 0, wide: +c.mouth?.wide || 0, teeth: +c.mouth?.teeth || 0 } } : null));
 
 app.on('second-instance', show);
 // A throw inside this setup used to vanish as an unhandled rejection, leaving a half-wired app (no bridge, no voice, no
