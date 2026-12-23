@@ -45,6 +45,7 @@ async function checkSource(root, { url = `https://github.com/${REPO}.git`, passe
     const differs = new Set(await list('diff', '--name-only', '--no-renames', to)), edited = new Set(await list('diff', '--name-only', '--no-renames', from));
     const loose = new Set(await list('ls-files', '--others'));
     for (const f of changed) {
+      if (f === 'package-lock.json') continue;   // npm install rewrites it by itself: nobody's work, replaced in apply()
       if (loose.has(f)) { if (await git('hash-object', '--', f) !== await git('rev-parse', `${to}:${f}`).catch(() => '')) out.push(f); else await git('add', '-f', '--', f); }
       else if (edited.has(f)) { if (differs.has(f)) out.push(f); else await git('add', '-A', '--', f); }   // already identical to the update
     }
@@ -56,6 +57,7 @@ async function checkSource(root, { url = `https://github.com/${REPO}.git`, passe
     await stop();   // he may have edited something since the check
     const deps = async c => { const p = JSON.parse(await git('show', `${c}:package.json`)); return JSON.stringify([p.dependencies, p.devDependencies]); };
     const needDeps = await deps(from) !== await deps(to);
+    await git('checkout', '-q', from, '--', 'package-lock.json').catch(() => {});
     await git('merge', '-q', '--ff-only', to);
     if (needDeps) try { await install(root); } catch (e) { await git('reset', '-q', '--keep', from); throw e; }   // old code with old packages still runs
   } };

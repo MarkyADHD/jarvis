@@ -14,7 +14,7 @@ const pkg = (v, deps = {}) => JSON.stringify({ version: v, dependencies: deps })
 function setup(t) {
   const d = tmp(t), hub = path.join(d, 'hub'), live = path.join(d, 'live'); fs.mkdirSync(hub); fs.mkdirSync(live);
   git(hub, 'init', '-q', '-b', 'main');
-  for (const x of [hub, live]) { put(x, 'package.json', pkg('1.0.0')); put(x, 'a.js', 'old a\n'); put(x, 'b.js', 'old b\n'); }
+  for (const x of [hub, live]) { put(x, 'package.json', pkg('1.0.0')); put(x, 'a.js', 'old a\n'); put(x, 'b.js', 'old b\n'); put(x, 'package-lock.json', 'lock 1\n'); }
   git(hub, 'add', '.'); git(hub, 'commit', '-qm', 'one'); git(hub, 'tag', 'v1.0.0');
   const push = (files, v = '1.0.1', deps) => { put(hub, 'package.json', pkg(v, deps)); for (const f in files) put(hub, f, files[f]); git(hub, 'add', '.'); git(hub, 'commit', '-qm', v); };
   return { hub, live, push, check: (o = {}) => checkSource(live, { url: hub, passed: async () => true, ...o }) };
@@ -24,11 +24,13 @@ test('source copy: a push arrives, local edits elsewhere survive', async t => {
   const { live, push, check } = setup(t);
   assert.strictEqual(await check(), null);                 // same version: nothing to do
   put(live, 'b.js', 'my unreleased work\n'); put(live, 'notes.txt', 'mine\n');
-  push({ 'a.js': 'new a\n', 'c.js': 'new c\n' });
+  put(live, 'package-lock.json', 'rewritten by npm\n');
+  push({ 'a.js': 'new a\n', 'c.js': 'new c\n', 'package-lock.json': 'lock 2\n' });
   assert.strictEqual(await check({ passed: async () => false }), null);   // tests on the push still running
   const u = await check(); assert.strictEqual(u.label, '1.0.1');
   assert.strictEqual(get(live, 'a.js'), 'old a\n');        // checking changes nothing
   await u.apply();
+  assert.strictEqual(get(live, 'package-lock.json'), 'lock 2\n');
   assert.strictEqual(get(live, 'a.js'), 'new a\n'); assert.strictEqual(get(live, 'c.js'), 'new c\n');
   assert.strictEqual(get(live, 'b.js'), 'my unreleased work\n'); assert.strictEqual(get(live, 'notes.txt'), 'mine\n');
   assert.strictEqual(await check(), null);
