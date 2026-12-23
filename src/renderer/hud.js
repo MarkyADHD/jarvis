@@ -504,7 +504,7 @@ q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.p
 $('stop').onclick = () => { jarvis.cancel(); Voice.stop(); };
 $('core').onclick = () => q.focus();
 // Esc with Settings open only closes that (its own listener); it used to cut Jarvis off mid-sentence as well.
-addEventListener('keydown', e => { if (e.key === 'Escape' && $('setModal').hidden) { jarvis.cancel(); Voice.stop(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('setModal').hidden && $('jobModal').hidden) { jarvis.cancel(); Voice.stop(); } });
 
 // ---------- boot sequence (real checks, shown as they resolve) ----------
 (async function boot() {
@@ -675,6 +675,45 @@ jarvis.onTool(t => {
 });
 
 jarvis.onReminder(r => { agenda(); const row = add('err', r.text).parentElement; row.classList.add('tool'); row.querySelector('b').textContent = 'Reminder'; S.glitch = 0.4; S.energy = 1.2; });
+
+// ---------- ongoing jobs: what he looks after by himself, and what he did while nobody was watching ----------
+jarvis.onJob?.(r => add('jarvis', r.text));
+const JobsUI = (() => {
+  const m = $('jobModal'), el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+  const at = t => new Date(t).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const msg = t => { $('jobMsg').textContent = t || ''; };
+  const act = (label, verb, id) => { const b = el('button', label); b.type = 'button'; b.onclick = async () => { b.disabled = true; const r = await jarvis.jobDo(verb, id); msg(r.error || ''); refresh(); }; return b; };
+  function card(j) {
+    const d = el('div', '', 'job'), last = j.log[0], b = el('div', '', 'jbtns');
+    d.append(el('h3', j.name), el('p', `${j.when}, ${j.state}`, 'dim'), el('p', j.brief), el('p', 'Allowed without asking you: ' + (j.may.length ? j.may.map(k => MAY[k] || k).join(', ') : 'only research and drafts'), 'dim'));
+    if (last) d.append(el('p', `${at(last.at)}: ${last.report}`)); if (last?.needs) d.append(el('p', 'Needs you: ' + last.needs, 'needs'));
+    if (j.log.length) {
+      const h = el('details'), ul = el('ul'); h.append(el('summary', 'Everything I did'), ul); h.open = open.has(j.id); h.ontoggle = () => h.open ? open.add(j.id) : open.delete(j.id);
+      for (const x of j.log) { const li = el('li', `${at(x.at)}: ${x.report}`); if (x.did?.length) { const s = el('ul'); x.did.forEach(t => s.append(el('li', t))); li.append(s); } ul.append(li); }
+      d.append(h);
+    }
+    const rm = el('button', 'Remove'); rm.type = 'button';   // two presses, not a pop-up
+    rm.onclick = async () => { if (rm.dataset.sure) { const r = await jarvis.jobDo('remove', j.id); msg(r.error || r.msg); refresh(); } else { rm.dataset.sure = 1; rm.textContent = 'Really remove?'; } };
+    b.append(act('Run now', 'run', j.id), act(j.paused ? 'Resume' : 'Pause', j.paused ? 'resume' : 'pause', j.id), ...(window.PHONE ? [] : [act('Open folder', 'open', j.id)]), rm);
+    d.append(b); return d;
+  }
+  const open = new Set(), MAY = { edit: 'edit your website files', commands: 'use this PC', publish: 'publish things', message: 'message people', delete: 'delete files', spend: 'spend money' };
+  async function refresh() {
+    const v = await jarvis.jobs?.().catch(() => null); if (!v?.jobs) return;   // phone talking to an older app
+    const needs = v.jobs.some(j => j.log[0]?.needs), busy = v.jobs.some(j => /^working/.test(j.state));
+    $('jobDot').className = 'dot ' + (needs ? 'warn' : v.jobs.length && !v.paused ? 'on' : '');
+    $('jobLbl').textContent = !v.jobs.length ? 'Jobs' : v.paused ? 'Jobs paused' : needs ? 'A job needs you' : busy ? 'On a job' : `${v.jobs.length} job${v.jobs.length > 1 ? 's' : ''}`;
+    if (m.hidden) return;
+    $('jobSum').textContent = v.jobs.length ? `${v.today} of ${v.limit} runs used today` : '';
+    $('jobList').replaceChildren(...(v.jobs.length ? v.jobs.map(card) : [el('p', 'Nothing yet. Ask me to look after something, like "look after my business, check on it every weekday morning", and I\'ll keep working on it by myself and report back here.')]));
+    $('jobAll').hidden = !v.jobs.length; $('jobAll').textContent = v.paused ? 'Resume all jobs' : 'Pause all jobs'; $('jobAll').onclick = async () => { await jarvis.jobDo(v.paused ? 'resume' : 'pause', ''); refresh(); };
+  }
+  $('jobChip').onclick = () => { m.hidden = false; msg(''); refresh(); $('jobClose').focus(); };
+  $('jobClose').onclick = () => { m.hidden = true; }; m.onclick = e => { if (e.target === m) m.hidden = true; };
+  addEventListener('keydown', e => { if (e.key === 'Escape') m.hidden = true; });
+  jarvis.onJobs?.(refresh); refresh();
+  return { refresh };
+})();
 
 // ---------- hands-free: always-on mic, VAD-segmented phrases, wake word "Jarvis" ----------
 const WAKE = /^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*(.*)$/i;

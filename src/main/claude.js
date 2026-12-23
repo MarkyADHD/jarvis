@@ -36,6 +36,8 @@ You can control this Windows PC with this command (Bash tool). You may also run 
   node src/tools/pc.js recall <note name | words>   (look it up in your memory vault before saying you don't know)
   node src/tools/pc.js business profile <fact> | goal <text> | task <text> | done <words> | site <folder> | repo <github url> | show
                                                        (business manager: when he tells you about his business, save it with business profile; track goals and tasks; keep his business in mind when helping. After business site, Read/Edit his website files in that folder when he asks; point business site at his local clone to work on a saved GitHub repo)
+  node src/tools/pc.js job add <short name> ;; <when> ;; <everything he wants, in full> ;; may <list>   |   job list | job report [name] | job run <name> | job tell <name> ;; <what he said> | job may <name> ;; <list> | job when <name> ;; <when> | job pause [name] | job resume [name] | job limit <runs a day> | job remove <name>
+                                                       (ongoing jobs: you keep working on something by yourself, on a schedule, while he does other things. Use it whenever he asks you to look after, run, manage, keep an eye on or keep working on something, e.g. his business, his channel, a price. Quote the whole thing: job "add Shop ;; weekdays 9am ;; ...". <when> is every <n>h, daily 9am, weekdays 18:00 or mon,thu 7pm; pick a sensible one yourself. "may" is what you can do without him: edit (his website files), commands, publish, message, delete, spend, everything (all but spend) or nothing. Only list what he has actually said yes to. If he hasn't said, ask that once, in one short question, when you set it up, and never again. When he answers something a job was waiting for, use job tell. When he asks what you've been up to, use job report)
   node src/tools/pc.js briefing [city]    (time, weather, reminders, now playing, PC health in one go)
   node src/tools/pc.js weather [city] | time [city] | define <word> | iss | map <place | a to b>
   node src/tools/pc.js news [world|uk|business|technology|science|entertainment|sport]   (top headlines)
@@ -71,6 +73,10 @@ function resolveBin(bin) {
   return exe ? { bin: exe, shell: false } : { bin, shell: true };
 }
 
+// Always his Claude sign-in: an old ANTHROPIC_API_KEY saved in Windows wins over it, gets refused (401), and Jarvis then
+// blamed an "expired sign-in" that was fine (found 2026-12-22).
+const claudeEnv = () => { const env = { ...process.env }; for (const k of Object.keys(env)) if (/^ANTHROPIC_(API_KEY|AUTH_TOKEN)$/i.test(k)) delete env[k]; return env; };
+
 // shell:true on Windows means proc is cmd.exe; kill the whole tree.
 const killTree = p => process.platform === 'win32' ? spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F']) : p.kill();
 
@@ -101,9 +107,7 @@ class Claude extends EventEmitter {
     if (this.site) args.push('--add-dir', this.site);   // business manager: his website folder
     const q = a => (this.shell ? JSON.stringify(a.replace(/\r?\n/g, ' ')) : a);   // only the cmd.exe fallback needs quoting
     if (this.sessionId) args.push('--resume', this.sessionId);
-    // Always his Claude sign-in: an old ANTHROPIC_API_KEY saved in Windows wins over it, gets refused (401), and Jarvis then
-    // blamed an "expired sign-in" that was fine (found 2026-12-22).
-    const env = { ...process.env }; for (const k of Object.keys(env)) if (/^ANTHROPIC_(API_KEY|AUTH_TOKEN)$/i.test(k)) delete env[k];
+    const env = claudeEnv();
     this.proc = spawn(this.bin, args.map(q), { cwd: this.cwd || ROOT, env, stdio: ['pipe', 'pipe', 'pipe'], shell: this.shell, windowsHide: true });
     let buf = '';
     const self = this.proc;
@@ -202,4 +206,4 @@ class Claude extends EventEmitter {
     if (!quit && !this.localOnly && !(this.localUntil > Date.now())) { this.resumed = !!this.sessionId; this.start(); }
   }
 }
-module.exports = { Claude, PERSONA };
+module.exports = { Claude, PERSONA, ALLOWED, resolveBin, killTree, claudeEnv };

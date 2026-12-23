@@ -5,7 +5,11 @@ const { Hands } = require('../../src/main/hands');
 const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirname, '..', '..');
 (async () => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'japp-'));
-  const app = spawn(require('electron'), ['.', '--remote-debugging-port=9333'], { cwd: root, env: { ...process.env, JARVIS_USER_DATA: data, JARVIS_NO_ELEVENLABS: '1' } });
+  // An ongoing job waiting in the list, and a stand-in Claude that answers it (the real one is not signed in here).
+  const stub = path.join(data, 'claude.cmd'); fs.mkdirSync(path.join(data, 'data'));
+  fs.writeFileSync(path.join(data, 'out.json'), JSON.stringify({ type: 'result', result: 'Checked the shop.\nNEEDS YOU: a price' }) + '\n'); fs.writeFileSync(stub, '@type "%~dp0out.json"\r\n');
+  fs.writeFileSync(path.join(data, 'data', 'jobs.json'), JSON.stringify({ jobs: [{ id: 'j1', name: 'CI shop', when: 'daily 9am', brief: 'Look after "my" shop', may: [], nextAt: '2099-01-01T00:00:00Z' }] }));
+  const app = spawn(require('electron'), ['.', '--remote-debugging-port=9333'], { cwd: root, env: { ...process.env, JARVIS_USER_DATA: data, JARVIS_NO_ELEVENLABS: '1', JARVIS_CLAUDE_BIN: stub } });
   app.stdout.on('data', d => process.stdout.write(d)); app.stderr.on('data', d => process.stderr.write(d));
   let page; for (let i = 0; i < 60 && !page; i++) { await wait(1000); page = await fetch('http://127.0.0.1:9333/json').then(r => r.json()).then(l => l.find(p => /hud\.html/.test(p.url))).catch(() => null); }
   assert.ok(page, 'the HUD never opened');
@@ -23,5 +27,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   await check('Close Notepad', async r => acked(r));
   await check('minimise everything', acked);
   await check('Open Notepad', async r => acked(r) && /notepad/i.test(await wins()));
+  await js(`jarvis.jobDo('run', 'j1')`); await wait(6000);
+  const job = JSON.parse(await js(`jarvis.jobs().then(v => JSON.stringify(v.jobs[0]))`)), jobOk = job.log[0]?.report === 'Checked the shop.' && job.log[0].needs === 'a price';
+  if (!jobOk) bad++; console.log(`${jobOk ? 'ok    ' : 'FAILED'} an ongoing job runs and reports ${JSON.stringify(job)}`);
+  const game = await require('../../src/main/jobs').gaming(); if (game) bad++; console.log(`${game ? 'FAILED' : 'ok    '} an ordinary desktop is not taken for a full-screen game`);
   eyes.stop(); app.kill(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
