@@ -40,3 +40,9 @@ jobs:
       - name: Whole app, by typed command
         if: always()
         run: node tests/windows/app.js
+      - name: Hearing model still downloadable
+        if: always()
+        shell: bash
+        run: |
+          curl -s https://huggingface.co/api/models/istupakov/parakeet-tdt-0.6b-v2-onnx | head -c 1500; echo
+          curl -sIL -o /dev/null -w '%{http_code}\n' https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/main/nemo128.onnx

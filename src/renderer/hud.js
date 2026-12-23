@@ -836,6 +836,7 @@ const Settings = (() => {
     $('sCalState').textContent = s.calendarConnected ? 'iCloud calendar connected' : 'not connected. The password is an app-specific one from account.apple.com, not your normal Apple password.'; $('sCalPw').value = '';
     $('sDcMute').value = s.discord.mute || ''; $('sDcDeaf').value = s.discord.deafen || ''; $('sDcLeave').value = s.discord.leave || '';
     $('sEngine').textContent = s.engine === 'elevenlabs' ? 'using ElevenLabs' : s.engine === 'piper' ? 'using local voice' : 'no voice available';
+    $('sHands').textContent = s.hands ? 'On' : 'Off';
     $('sPtt').textContent = s.ptt ? 'On' : 'Off'; $('sPttKey').value = s.pttKey;
     $('sStt').value = s.stt; $('sSttState').textContent = s.sttEngine === 'loading' ? 'loading (first time downloads the model)…' : s.sttEngine;
     $('sVoice').textContent = voiceOn ? 'On' : 'Off'; $('sHf').textContent = HandsFree.active() ? 'On' : 'Off';
@@ -874,6 +875,7 @@ const Settings = (() => {
   addEventListener('keydown', e => { if (e.key === 'Escape') m.hidden = true; });
   $('sVoice').onclick = async () => { $('voiceChip').click(); setTimeout(refresh, 200); };
   $('sHf').onclick = async () => { await HandsFree.toggle(); refresh(); };
+  $('sHands').onclick = async () => { await jarvis.setSettings({ hands: $('sHands').textContent !== 'On' }); refresh(); };
   $('sPtt').onclick = async () => { await jarvis.setSettings({ ptt: $('sPtt').textContent !== 'On', pttKey: $('sPttKey').value || 'Home' }); refresh(); };
   $('sPttKey').onkeydown = async e => {   // capture a key as an Electron accelerator
     e.preventDefault(); if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;

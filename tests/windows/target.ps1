@@ -4,7 +4,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 function Note($s) { [IO.File]::AppendAllText($Log, "$s`n") }
 $f = New-Object Windows.Forms.Form -Property @{ Text = 'Practice - JarvisTarget'; Width = 640; Height = 420; StartPosition = 'Manual'; Location = '40,40' }
 $m = New-Object Windows.Forms.MenuStrip; $file = $m.Items.Add('File'); $x = $file.DropDownItems.Add('Export'); $x.Add_Click({ Note 'menu Export' }); $f.Controls.Add($m)
-$t = New-Object Windows.Forms.TextBox -Property @{ Left = 20; Top = 50; Width = 380; AccessibleName = 'Message' }; $t.Add_TextChanged({ Note "text $($t.Text)" }); $f.Controls.Add($t)
+$t = New-Object Windows.Forms.TextBox -Property @{ Left = 20; Top = 50; Width = 380; AccessibleName = 'Message' }; $t.Add_TextChanged({ Note "text $($t.Text)" }); $t.Add_KeyDown({ Note "keys $($_.KeyData)" }); $f.Controls.Add($t)
 $p = New-Object Windows.Forms.TextBox -Property @{ Left = 20; Top = 80; Width = 380; UseSystemPasswordChar = $true; Text = 'hunter2'; AccessibleName = 'Secret' }; $f.Controls.Add($p)
 $b = New-Object Windows.Forms.Button -Property @{ Left = 20; Top = 120; Text = 'Apply' }; $b.Add_Click({ Note 'button Apply' }); $f.Controls.Add($b)
 $d = New-Object Windows.Forms.Button -Property @{ Left = 120; Top = 120; Text = 'Ask' }; $d.Add_Click({ Note ('dialog ' + [Windows.Forms.MessageBox]::Show($f, 'Sure?', 'Question', 'YesNo')) }); $f.Controls.Add($d)

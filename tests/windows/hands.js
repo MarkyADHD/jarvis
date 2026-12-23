@@ -12,22 +12,23 @@ async function run(name, n, f, before = () => {}) {
   for (let i = 0; i < n; i++) { await before(i); const t = performance.now(); try { await f(i); ms.push(performance.now() - t); } catch (e) { bad.push(e.message); } }
   ms.sort((a, b) => a - b); failed += bad.length;
   const line = `${name.padEnd(52)} ${n - bad.length}/${n}   middle ${Math.round(ms[ms.length >> 1] ?? 0)} ms, worst ${Math.round(ms.at(-1) ?? 0)} ms`; rows.push(line); console.log(line);
-  for (const b of new Set(bad)) console.log('    FAILED: ' + b);
+  for (const b of new Set(bad)) console.log('    FAILED: ' + b.slice(-300));
 }
 (async () => {
   const h = new Hands(async (a, b) => `${a} ${b}`), t0 = Date.now(); h.start();
   await h.ask('windows', '', 60000); console.log('helper ready in', Date.now() - t0, 'ms'); await h.refresh(); console.log('apps:', h.apps.length);
   const target = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'target.ps1'), '-Log', log], { windowsHide: false });
-  await sees('shown', 30000); const clear = () => fs.writeFileSync(log, '');
+  await sees('shown', 30000); const clear = async () => { for (let i = 0; ; i++) try { return fs.writeFileSync(log, ''); } catch (e) { if (i > 50) throw e; await wait(20); } };
   const T = 'JarvisTarget';
   await h.ask('focus', T);
 
   await run('list windows', 20, async () => assert.match(await h.ask('windows'), /JarvisTarget/));
   await run('click a button by name', 20, async () => { await h.step('click Apply'); await sees('button Apply'); }, clear);
   await run('tick a box', 10, async () => { await h.step('click Loud mode'); await sees('check '); }, clear);
-  await run('click a text box, select all, type over it', 20, async i => { await h.steps(`click Message ;; key ctrl+a ;; type Hello there, Mark £${i} é`); await sees(`text Hello there, Mark £${i} é\n`); }, clear);
+  await run('click a text box, select it all, type over it', 20, async i => { await h.steps(`click Message ;; key end ;; key shift+home ;; type Hello there, Mark £${i} é`); await sees(`text Hello there, Mark £${i} é\n`); }, clear);
+  await run('ctrl key combos arrive', 10, async () => { await h.step('key ctrl+shift+k'); await sees('keys K, Shift, Control'); }, clear);
   await run('open a menu and pick from it', 10, async () => { await h.steps('click File ;; wait Export ;; click Export'); await sees('menu Export'); }, clear);
-  await run('answer a pop-up question', 10, async () => { await h.steps('click Ask ;; wait Yes ;; click Yes'); await sees('dialog Yes'); }, async () => { await wait(200); clear(); });
+  await run('answer a pop-up question', 10, async () => { await h.steps('click Ask ;; wait Yes ;; click Yes'); await sees('dialog Yes'); }, async () => { await wait(200); await clear(); });
   await run('scroll', 10, async () => { await h.step('scroll down'); }, clear);
   await run('unclear name is refused, not guessed', 5, async () => { await assert.rejects(h.step('click Track'), /several things match/); await wait(100); assert.ok(!notes().includes('Track')); }, clear);
   await run('missing button is reported', 5, () => assert.rejects(h.step('click Teleport'), /nothing called "Teleport"/));
