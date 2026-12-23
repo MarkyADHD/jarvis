@@ -56,6 +56,9 @@ async function run(name, n, f, before = () => {}) {
     await h.step('close edge'); await wait(800);
   });
   await run('switch back while another window pops up', 40, async i => { await h.step('focus ' + T); assert.match((await h.step('read')).split('\n')[0], /JarvisTarget/); }, async i => { spawn('explorer.exe', [dir]); await wait([900, 300, 500, 700][i % 4]); });   // uneven gaps, so the pop-up lands at awkward moments
+  // The taskbar in front, as after he clicks it: his app is the one behind.
+  await run('click works with the taskbar in front', 5, async () => { await h.step('click Apply'); await sees('button Apply'); }, async () => { await clear(); await h.ask('focus', T);
+    require('child_process').execFileSync('powershell.exe', ['-NoProfile', '-Command', `Add-Type -Name T -Namespace W -MemberDefinition '[DllImport("user32.dll")]public static extern IntPtr FindWindow(string c,string t);[DllImport("user32.dll")]public static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]public static extern void keybd_event(byte v,byte s,int f,int e);'; [W.T]::keybd_event(0xE8,0,0,0);[W.T]::keybd_event(0xE8,0,2,0);[void][W.T]::SetForegroundWindow([W.T]::FindWindow('Shell_TrayWnd',$null))`]); });
   await run('close one app', 1, async () => { await h.step('close JarvisTarget'); await sees('closed'); });
   h.stop(); target.kill();
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '```\n' + rows.join('\n') + '\n```\n');

@@ -72,15 +72,19 @@ public static class Hands {
     }
     throw new Exception("Windows would not bring " + w.Title + " to the front");
   }
-  // The window he means: whatever is in front, or the one behind Jarvis if the HUD is in front.
+  // The window he means: whatever is in front. If that's Jarvis or a bit of Windows itself (taskbar, Start, a notification), the app behind it.
+  static readonly Regex Shell = new Regex("^(explorer|SearchHost|SearchApp|StartMenuExperienceHost|ShellExperienceHost|ShellHost|TextInputHost|LockApp|Idle)$", RegexOptions.IgnoreCase);
   static Win Target(bool front) {
-    Win w = null;
+    Win w = null; string what = "nothing";
     for (int i = 0; i < 15 && w == null; i++) {   // for a moment while windows swap over, Windows says none is in front
       if (i > 0) Thread.Sleep(50);
       var f = GetForegroundWindow(); var ws = Windows(); w = ws.FirstOrDefault(x => x.H == f);
-      if (w == null) { int pid; GetWindowThreadProcessId(f, out pid); if (pid == me) w = ws.FirstOrDefault(x => !IsIconic(x.H)); }
+      if (w != null || f == IntPtr.Zero) continue;
+      int pid; GetWindowThreadProcessId(f, out pid); what = "?"; try { what = Process.GetProcessById(pid).ProcessName; } catch { }
+      if (pid == me || Shell.IsMatch(what)) w = ws.FirstOrDefault(x => !IsIconic(x.H));
+      else if (IsWindowVisible(f)) w = new Win { H = f, Pid = pid, Proc = what, Title = what };   // an app's untitled pop-up is still what he's looking at
     }
-    if (w == null) throw new Exception("no app window in front");
+    if (w == null) throw new Exception("no app window in front (" + what + " is)");
     // The one hard limit: never touch virus protection.
     if (Regex.IsMatch(w.Title + " " + w.Proc, "Windows Security|SecHealthUI|Defender|antivirus", RegexOptions.IgnoreCase)) throw new Exception("that is the virus protection window, he has to use it himself");
     if (front) Front(w);
