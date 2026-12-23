@@ -4,20 +4,43 @@
 
 Created by **MarkyADHD**. Tested by **TreeLoc**.
 
-Jarvis v3 is a desktop app (Electron) with Claude as the brain, or any local AI model on your PC. It replaces the old Python Jarvis.
+![Jarvis on a desktop PC: the arc reactor over a glowing floor, with glass panels for the PC, memory and chat](docs/images/hud.jpg)
+
+Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or any local AI model on your PC. It replaces the old Python Jarvis.
+
+**[Download the latest version](../../releases/latest)** or see [what you'll need](#what-youll-need) first.
+
+*Every picture here is the real interface showing made-up sample data.*
+
+## New in 3.3: the end of year update
+
+- **A new look.** Floating glass panels around the arc reactor, and one bar at the bottom for music, lights, typing and talking.
+- **Hands.** Jarvis can use the apps on your PC: open, close and switch windows, press buttons and links by name, type,
+  save, scroll and press keys. It's on by default. Turn it off in **Settings > Computer control**.
+- **Instant commands.** Simple requests like "volume 40", "pause" or "open Notepad" happen straight away, without waiting
+  for the AI. Anything unclear still goes to Claude.
+- **He updates himself.** New versions install while you're away from the PC. More [below](#staying-up-to-date).
+- **Your choice of memory folder.** It's on your C: drive unless you pick somewhere else in **Settings > Memory folder**.
+
+> **Updating, and your memories were on an E: drive?** Jarvis will look like he has forgotten everything. He hasn't: go to
+> **Settings > Memory folder > Change** and pick your E: drive (or its `JarvisMemory` folder).
+
+Computer control was tested on a Windows PC with one screen. Not tested yet: clicking across two screens with different
+scaling, acting the moment you pause while speaking, and the new look on a 4K screen or with a phone keyboard open.
 
 ## What he does
 
-- **HUD:** animated arc reactor projected over a glowing floor, with tilted glass panels for chat, live CPU/RAM/disk readings and memory, and a dock for media, lights and talking to Jarvis.
+- **HUD:** animated arc reactor projected over a glowing floor, with tilted glass panels for chat, live CPU/RAM/disk
+  readings and memory, and a dock for media, lights and talking to Jarvis.
 - **Talk to him:** type, push-to-talk (MIC or Ctrl+Shift+Space), or hands-free ("Jarvis, ...").
   Replies stream in and are spoken sentence by sentence (ElevenLabs, or a local offline voice).
+- **Use your apps:** "open Notepad and type hello", "click Save", "switch to Spotify", "scroll down". He finds buttons by
+  their names, and won't touch the Windows Security window.
 - **Control your PC:** media, volume, any app in your Start menu or Steam library, websites, windows, clipboard,
   sleep/shutdown (he asks first), lock.
-- **Music and streaming:** Spotify playback (songs, artists, playlists), Twitch (live status, clips, ads,
+- **Music and streaming:** Spotify playback (songs, artists, playlists), Twitch (live status, ads,
   title/category), OBS Studio (scenes, recording, replay buffer, mute a source, start/stop the stream after he checks
   with you), Discord (mute/deafen/leave via your keybinds, server jumps), Elgato Key Light.
-- **Clip Studio:** load a recording or a Twitch/YouTube link, find the best moments automatically, trim,
-  pick a 9:16 layout (crop, blur fill, facecam split), auto-captions, export shorts; thumbnails too.
 - **Everyday stuff:** weather, world time, dictionary, maps, reminders (repeating, countdowns, cancel by voice),
   your iCloud calendar ("what's on today?", "add ... on Friday at 7"), notes, a daily briefing,
   screen awareness ("what's on my screen?"), Steam game launching, memory of what matters to you.
@@ -26,14 +49,38 @@ Jarvis v3 is a desktop app (Electron) with Claude as the brain, or any local AI 
   OpenAI-compatible server (address ending in `/v1`). Local mode can run PC commands but has no web search or file editing.
 - **Works on himself:** ask him to fix or add something and he edits his own code, checks it and tells you what changed.
 - **Updates himself:** new versions install on their own while you're away from the PC, or say "update yourself".
-  Turn it off by right-clicking the tray icon and unticking **Update automatically**.
+
+### Pick a theme
+
+The default blue, or **Vice City**: change it in **Settings > Theme**.
+
+![The Vice City theme: the same layout in pink and teal over a sunset](docs/images/vice-city.jpg)
+
+### On your phone
+
+The same Jarvis, from anywhere, over your own private [Tailscale](https://tailscale.com) network. With Tailscale on both
+devices, open `http://<your PC's Tailscale address>:8792` on the phone. Talking to him from the phone needs a secure
+address: run `tailscale serve --bg 8792` on the PC and open the link it gives you.
+
+There's no password beyond Tailscale itself, so **anyone on your Tailscale network can control Jarvis, and through him your
+PC**. Your home Wi-Fi and the internet can't reach it. Never forward this port on your router.
+
+<p align="center">
+  <img src="docs/images/phone.jpg" width="300" alt="Jarvis on a phone, blue theme">
+  &nbsp;&nbsp;
+  <img src="docs/images/phone-vice.jpg" width="300" alt="Jarvis on a phone, Vice City theme">
+</p>
+
+### Looking for clips?
+
+Jarvis doesn't make clips any more. MarkyADHD's separate app **[LocalClip](https://github.com/MarkyADHD/LocalClip)** does: free AI
+clipping for Twitch VODs on your own PC.
 
 ## What you'll need
 
 - Windows 10/11, a microphone and speakers
 - [Claude Code](https://claude.com/claude-code) signed in to your own Claude account (the $20/mo Pro plan is enough),
   or a local AI app such as [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) for the free local brain
-- FFmpeg for Clip Studio (`winget install ffmpeg`)
 - Optional: Spotify, Twitch, ElevenLabs, Discord, Elgato Key Light, OBS Studio 28+ (turn on Tools > WebSocket Server
   Settings > Enable WebSocket server), an iCloud calendar (Settings, with an app-specific password)
 
@@ -54,8 +101,23 @@ npm start
 The offline voice (`voices/`, `piper_runtime/`) isn't in git to keep the repo small; take it from a Release
 build, or just use ElevenLabs. `npm test` runs the unit tests; `npm run dist` builds the Windows installer.
 
-Connect Spotify, Twitch, ElevenLabs and Discord keybinds from **Settings** in the top bar. Your keys, memory
-and settings live in `%APPDATA%\jarvis`, outside the app folder, and are encrypted with Windows DPAPI.
+## Setting him up
+
+Connect Spotify, Twitch, ElevenLabs, your lights, your calendar and Discord keybinds from **Settings** (the sliders icon,
+top right). Your keys and settings live in `%APPDATA%\jarvis`, outside the app folder, and the keys are encrypted with Windows
+DPAPI. Memory is a folder of plain text notes you can read yourself, in `C:\Users\<you>\JarvisMemory` unless you change it.
+
+![The Settings window](docs/images/settings.jpg)
+
+## Staying up to date
+
+- **Installed copy:** Jarvis checks for a new release every 10 minutes, and checks each download against the fingerprint
+  GitHub publishes before installing it. Versions before 3.3 can't do this, so install 3.3 by hand once.
+- **Running from source:** he follows every push to `main` once its tests pass, and never overwrites files you've changed.
+- He only restarts when you've been off the mouse and keyboard for 2 minutes and he isn't busy.
+- Say "update yourself" or right-click the tray icon > **Update now** to skip the wait. Untick **Update automatically**
+  there to turn it off.
+- If you installed him for all users of the PC, he tells you about updates but you install them yourself.
 
 ## Barehands (hand-tracked board)
 
@@ -84,9 +146,9 @@ packages) carry their own separate licenses.
 ## Disclaimer
 
 Jarvis has real, broad access to your machine -- it can control your PC (apps, browser, media, windows,
-power) and modify its own source code when you ask it to. He asks before shutting down or restarting, and
-the only command he's allowed to run is his own tool (`src/tools/pc.js`), but you're responsible for what you
-ask him to do. It's provided **AS IS**, with no warranty of any kind (see LICENSE.txt) -- this is free,
+power), click and type inside your apps, run commands, change files, modify its own source code when you ask it
+to, and install its own updates. He's told to ask before shutting down or restarting, but he can run other commands without asking
+first, and a misheard or misunderstood request is always possible. You're responsible for what you ask him to do. It's provided **AS IS**, with no warranty of any kind (see LICENSE.txt) -- this is free,
 hobbyist software, not a commercial product with support guarantees. The creator isn't liable for damages,
 data loss, or unintended actions arising from installing or using it. Back up anything important first, the
 same as you would with any software that touches your files, and only install it if you're comfortable
