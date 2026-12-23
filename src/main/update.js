@@ -28,7 +28,8 @@ async function checkSource(root, { url = `https://github.com/${REPO}.git`, passe
   const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
   // A folder that was copied rather than cloned: hook it up to GitHub at the version it holds. No file is touched.
   if (!fs.existsSync(path.join(root, '.git'))) { await git('init', '-q', '-b', 'main'); await git('remote', 'add', 'origin', url); }
-  if (await git('remote', 'get-url', 'origin').then(u => !u.replace(/\.git$/, '').toLowerCase().endsWith(url.replace(/\.git$/, '').toLowerCase()), () => true)) return null;   // a fork: not ours to move
+  const remote = await git('config', '--get', 'remote.origin.url').catch(() => '');
+  if (remote !== url && !new RegExp(`[/:]${REPO}(\\.git)?$`, 'i').test(remote)) return null;   // a fork: not ours to move
   if (await git('symbolic-ref', '--short', 'HEAD').catch(() => '') !== 'main') return null;   // someone is working on a branch
   await git('fetch', '-q', '--tags', 'origin', '+refs/heads/main:refs/remotes/origin/main');
   if (!(await git('rev-parse', '-q', '--verify', 'HEAD').catch(() => ''))) await git('reset', '-q', 'v' + version);

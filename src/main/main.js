@@ -395,7 +395,7 @@ app.whenReady().then(() => {
     } catch (e) {
       pending = null;
       const why = e.blocked ? `There's an update for me, sir, but ${e.message}.` : 'Could not check for updates: ' + e.message;
-      if (e.blocked && updTold !== e.blocked) { updTold = e.blocked; recoverLog('self-update: ' + why); send('notice', why); }
+      if (updTold !== (e.blocked || why)) { updTold = e.blocked || why; recoverLog('self-update: ' + why); if (e.blocked) send('notice', why); }   // said once, not every 10 minutes
       return why;
     }
   };
