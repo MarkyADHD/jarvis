@@ -9,6 +9,10 @@ JARVIS is a personal AI assistant with real, broad access to your machine:
   it to. You can turn this off: Settings > Computer control.
 - It can run commands on your PC, change files and delete them when you ask,
   without asking you to confirm.
+- It can work on ongoing jobs by itself, on a schedule, if you hand it one.
+  By default a job only researches and writes drafts. If you allow a job
+  more (such as running commands, publishing, messaging people, deleting
+  files or spending money), it does that without asking you again.
 - It updates itself: new versions are downloaded from its GitHub page and
   installed on their own. To turn this off, right-click its icon by the clock
   and untick "Update automatically".
