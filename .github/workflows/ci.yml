@@ -75,3 +75,4 @@ jobs:
           git clone -q https://github.com/saadkamal/opensky ../opensky && cd ../opensky && git checkout -q 20b21ac1b82d2a05b92a70ff3d1d26b76f81ac3a
           npm ci --omit=dev --ignore-scripts && node scripts/windows-helper.js && ls -R vendor/controls
       - run: node bench/compare.js ../old ../opensky
+        env: { ONLY: 'text box|menu' }

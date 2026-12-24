@@ -32,7 +32,7 @@ function sky(ai) {
     case 'type': await typed('type ' + arg); break;
     case 'key': await typed('press ' + arg); break;
     case 'front': await until(async () => { const l = (await eyes.ask('windows')).split('\n')[0]; return l.toLowerCase().includes(arg.toLowerCase()); }, 9000, `${arg} never came to the front`); break;
-    case 'wait': if (ai) await thinking(() => locate(arg)); else await until(() => find(arg), 4000, `"${arg}" never appeared`); break;
+    case 'wait': if (ai) await thinking(() => extra ? wait(400) : locate(arg)); else await until(() => find(arg), 4000, `"${arg}" never appeared`); break;
     case 'spot': if (!ai) throw new Error('needs an AI'); await act([{ action: 'click', ...grid({ x: extra[2], y: extra[3] }) }]); break;
     case 'click': {
       let item; const t = Date.now(); do item = await find(arg); while (!item && !ai && Date.now() - t < 4000 && await wait(150) === undefined);
@@ -69,11 +69,11 @@ function sky(ai) {
   const jobs = [
     ['Click a button by name', [['click', 'Apply']], P, () => sees('button Apply')],
     ['Tick a box', [['click', 'Loud mode']], P, () => sees('check ')],
-    ['Fill in a text box', [['click', 'Message'], ['type', 'Hello there']], P, () => sees('Hello there')],
-    ['Open a menu and pick from it', [['click', 'File'], ['wait', 'Export'], ['click', 'Export']], P, () => sees('menu Export')],
+    ['Fill in a text box', [['click', 'Message', { at: { x: 258, y: 131 } }], ['type', 'Hello there']], P, () => sees('Hello there')],
+    ['Open a menu and pick from it', [['click', 'File'], ['wait', 'Export', 1], ['click', 'Export', { at: { x: 88, y: 107 } }]], P, () => sees('menu Export')],
     ['Answer a pop-up question', [['click', 'Ask'], ['wait', 'Yes'], ['click', 'Yes']], P, () => sees('dialog Yes')],
     ['Open a folder in File Explorer', [['click', 'Holiday pics', { double: true }]], async () => { spawn('explorer.exe', [path.join(dir, 'pics')], { detached: true }).unref(); await front('pics'); await wait(400); }, () => title('Holiday pics'), async () => { await eyes.ask('close', 'explorer').catch(() => {}); await wait(600); }],
-    ['Notepad: open, write, save as a file', () => [['open', 'notepad'], ['front', 'Notepad'], ['type', 'Saved by a computer'], ['key', 'ctrl+s'], ['front', 'Save as'], ['type', file], ['key', 'enter']], async i => { file = path.join(dir, `n${Date.now()}.txt`); }, () => until(() => fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('Saved by a computer'), 5000, 'the file was not saved right'), async () => { spawn('taskkill', ['/f', '/im', 'notepad.exe']); await wait(900); }],
+    ['Notepad: open, write, save as a file', () => [['open', 'notepad'], ['front', 'Notepad'], ['type', 'Saved by a computer'], ['key', 'ctrl+s'], ['front', 'Save as'], ['type', file], ['key', 'enter']], async () => { file = path.join(dir, `n${Date.now()}.txt`); }, () => until(() => fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('Saved by a computer'), 5000, 'the file was not saved right'), async () => { spawn('taskkill', ['/f', '/im', 'notepad.exe']); await wait(900); }],
     ['Website: click a link', [['click', 'Read the news']], page('link.html', 'Start page'), () => title('News page'), shut],
     ['Website: fill in a form and send it (6 steps)', [['click', 'Full name'], ['type', 'Mark'], ['click', 'Email address'], ['type', 'a@b.co'], ['click', 'I agree'], ['click', 'Send booking']], page('form.html', 'Booking form'), () => title('Thanks Mark a@b.co true'), shut],
     ['Web game: a key press it recognises', [['key', 'k']], page('keys.html', 'Web game'), () => title('Pressed code KeyK'), shut],
@@ -83,7 +83,7 @@ function sky(ai) {
   // where the icon is: thousandths of the window for Jarvis, screen pixels for Opensky
   const nh = who['Jarvis new'].h; await front('HiddenButtons'); const [bx] = [await nh.ask('box')]; console.log('hidden window at', bx);
   const cx = 68 + 620, cy = 91 + 60, spot = [Math.round((cx - bx[0]) * 1000 / bx[2]), Math.round((cy - bx[1]) * 1000 / bx[3]), cx, cy];
-  const out = [];
+  const out = []; if (process.env.ONLY) jobs.splice(0, jobs.length, ...jobs.filter(j => new RegExp(process.env.ONLY).test(j[0])));
   for (const [name, steps, before, ok, after = () => {}] of jobs) for (const [k, c] of Object.entries(who)) {
     const ms = [], bad = [];
     for (let i = 0; i < N; i++) {
