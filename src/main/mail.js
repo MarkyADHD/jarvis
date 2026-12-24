@@ -43,7 +43,7 @@ class Mail {
   connected() { return !!this.login()?.password; }
   // One short connection per request: nothing stays open while he isn't asking.
   async _with(fn, l = this.login()) {
-    if (!l?.password) throw new Error('Email isn\'t connected. He connects it in Settings > Email.');
+    if (!l?.password) throw new Error('Email isn\'t connected. He connects it in Settings > Connections > Email.');
     const { ImapFlow } = require('imapflow');
     const c = new ImapFlow({ host: l.host, port: l.port || 993, secure: l.secure !== false, auth: { user: l.email, pass: l.password }, logger: false, connectionTimeout: 15000, greetingTimeout: 10000, socketTimeout: 45000 });
     c.on('error', () => {});   // a dropped line also rejects the request in progress

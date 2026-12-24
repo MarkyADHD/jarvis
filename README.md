@@ -18,14 +18,14 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 - **A new look.** Floating glass panels around the arc reactor, and one bar at the bottom for music, lights, typing and talking.
 - **Hands.** Jarvis can use the apps on your PC: open, close and switch windows, press buttons and links by name, type,
-  save, scroll and press keys. It's on by default. Turn it off in **Settings > Computer control**.
+  save, scroll and press keys. It's on by default. Turn it off in **Settings > Behaviour > Computer control**.
 - **Instant commands.** Simple requests like "volume 40", "pause" or "open Notepad" happen straight away, without waiting
   for the AI. Anything unclear still goes to Claude.
 - **He updates himself.** New versions install while you're away from the PC. More [below](#staying-up-to-date).
-- **Your choice of memory folder.** It's on your C: drive unless you pick somewhere else in **Settings > Memory folder**.
+- **Your choice of memory folder.** It's on your C: drive unless you pick somewhere else in **Settings > General > Memory folder**.
 
 > **Updating, and your memories were on an E: drive?** Jarvis will look like he has forgotten everything. He hasn't: go to
-> **Settings > Memory folder > Change** and pick your E: drive (or its `JarvisMemory` folder).
+> **Settings > General > Memory folder > Change** and pick your E: drive (or its `JarvisMemory` folder).
 
 Computer control was tested on a Windows PC with one screen. Not tested yet: clicking across two screens with different
 scaling, acting the moment you pause while speaking, and the new look on a 4K screen or with a phone keyboard open.
@@ -37,7 +37,7 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 - **Talk to him:** type, push-to-talk (MIC or Ctrl+Shift+Space), or hands-free ("Jarvis, ...").
   Replies stream in and are spoken sentence by sentence (ElevenLabs, or a local offline voice).
 - **Have a proper chat:** say "let's have a chat" or click **Conversation**, and just talk. No button, no "Jarvis" first.
-  Talk over him and he shuts up and listens; go quiet or ramble on and he may jump in (**Settings > Let him jump in**).
+  Talk over him and he shuts up and listens; go quiet or ramble on and he may jump in (**Settings > Behaviour > Let him jump in**).
   Say "that's all" to finish. It also ends after 90 seconds of silence. The microphone is only open while the button says
   **Microphone on**. PC only for now. Works with Claude or a local model (`qwen3:8b`
   or bigger; tiny ones such as `llama3.2:3b` lose the thread and press buttons nobody asked for); with Claude and ElevenLabs it uses more of your
@@ -56,7 +56,7 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   with you), Discord (mute/deafen/leave via your keybinds, server jumps), Elgato Key Light, Nanoleaf
   (press Pair in Settings or say "pair my Nanoleaf", then hold the panels' power button until it flashes).
 - **Speaks up first:** a rundown when you sit down for the day, a warning ten minutes before calendar events, and jobs that are stuck on you. Quiet during full-screen games and streams; turn it down or off in Settings, or just tell him.
-- **Buzzes your phone:** reminders and anything that needs you, when you're away from the PC or in a game. Free, no extra app: open the phone page, then Settings > Buzz this phone.
+- **Buzzes your phone:** reminders and anything that needs you, when you're away from the PC or in a game. Free, no extra app: open the phone page, then Settings > Behaviour > Buzz this phone.
 - **Remembers your chats:** ask "what did we say about the mugs last week?" and he finds it, exact words not needed. He also saves the lasting bits after a chat without being told. All kept on your PC.
 - **Email:** "anything important in my email?", "what did the printer shop want?", "write them a reply". Gmail, iCloud, Yahoo and most others, with an app password in Settings. He leaves drafts for you to send; he can't send.
 - **Everyday stuff:** weather, world time, dictionary, maps, reminders (repeating, countdowns, cancel by voice),
@@ -107,13 +107,13 @@ Because small models are easier to fool, Jarvis holds them to rules in code as w
 wiping drives or your user folder, no commands or clicks in the same go as reading a web page, and shutting down needs your yes.
 While he's on a local model it shares your graphics card, and it lets go 10 minutes after you last talked to him.
 
-Already run your own models? **Settings > Local model** lists everything in Ollama, LM Studio, llama.cpp, Jan, KoboldCpp or any
+Already run your own models? **Settings > Brain > Local model** lists everything in Ollama, LM Studio, llama.cpp, Jan, KoboldCpp or any
 OpenAI-compatible server (address ending in `/v1`) and says which can do things and which can only chat. In those other apps, set
 the context length to 12288 or more. With Claude set up, the local model is his backup for when Claude stops answering.
 
 ### Pick a theme
 
-The default blue, or **Vice City**: change it in **Settings > Theme**.
+The default blue, or **Vice City**: change it in **Settings > General > Theme**.
 
 ![The Vice City theme: the same layout in pink and teal over a sunset](docs/images/vice-city.jpg)
 
