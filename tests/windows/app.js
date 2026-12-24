@@ -35,6 +35,17 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   // He speaks up about it by himself once he is free (speakup.js looks once a minute; job news waits between 11pm and 8am).
   let up; for (let i = 0; i < 50 && !up; i++) { await wait(2000); if (i % 15 === 0) await eyes.ask('keys', [0x10]).catch(() => {}); up = await js(`told.find(t => /stuck on you, sir: a price/.test(t))`); }
   if (!up) bad++; console.log(`${up ? 'ok    ' : 'FAILED'} he speaks up about a job that is stuck on him ${up || ''}`);
+  // A tool he built needs a key: a box opens, he pastes it, and it is kept locked and handed only to that tool.
+  const br = require('../../src/main/bridge'), dd = path.join(data, 'data'); let key = '', box;
+  try {
+    await br.call(dd, 'tool.askkey', ['trello']);
+    for (let i = 0; i < 20 && !box; i++) { await wait(500); box = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(p => p.url.startsWith('data:text/html')); }
+    const b = new WebSocket(box.webSocketDebuggerUrl); await new Promise(r => { b.onopen = r; }); await wait(500);
+    b.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: `document.getElementById('k').value = ' s3cret '; document.querySelector('button').click()` } })); await wait(1500);
+    key = await br.call(dd, 'tool.key', ['trello']);
+  } catch (e) { key = e.message; }
+  const locked = !fs.readFileSync(path.join(dd, 'tools', 'trello.key')).includes('s3cret'), gone = !(await (await fetch('http://127.0.0.1:9333/json')).json()).some(p => p.url.startsWith('data:text/html'));
+  const keyOk = key === 's3cret' && locked && gone; if (!keyOk) bad++; console.log(`${keyOk ? 'ok    ' : 'FAILED'} a key pasted into the box is kept locked for that tool ${JSON.stringify({ key, locked, gone })}`);
   // Ongoing jobs wait for full-screen games: an ordinary desktop must not look like one, a borderless full-screen window must.
   const game = () => eyes.ask('gaming', '', 20000);
   await eyes.ask('focus', 'notepad'); const calm = await game();
@@ -43,5 +54,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   for (let i = 0; i < 40 && !/FakeGame/.test(await wins()); i++) await wait(500);
   await eyes.ask('focus', 'FakeGame').catch(() => {}); let on; for (let i = 0; i < 10 && !(on = await game()); i++) await wait(500);
   full.kill(); if (on !== true) bad++; console.log(`${on === true ? 'ok    ' : 'FAILED'} a full-screen window is taken for a game`);
+  // The black-screen safety net reloads the HUD: that must not look or sound like Jarvis restarting.
+  await js(`location.reload(); 1`); await wait(700);
+  const shown = await js(`window.heard = 0; jarvis.onAudio(() => heard++); !document.getElementById('boot').classList.contains('gone')`); await wait(8000);
+  const quiet = shown === false && await js(`window.__booted === true && heard === 0`) === true;
+  if (!quiet) bad++; console.log(`${quiet ? 'ok    ' : 'FAILED'} a reloaded HUD comes back without the start-up screen or the welcome`);
   eyes.stop(); app.kill(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
