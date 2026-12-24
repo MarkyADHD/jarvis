@@ -3,7 +3,7 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, globalShortcut, se
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { Claude } = require('./claude');
+const { Claude, PERSONA } = require('./claude');
 const store = require('./store');
 const vault = require('./vault');
 const { Speech, Sentencer, Quiet } = require('./voice');
@@ -220,10 +220,14 @@ app.whenReady().then(() => {
   // ...but only the same day's. A conversation left for 12 hours starts clean: the old one was a single thread running
   // since October, re-read on every launch and dragging stale chatter into every answer. Long-term memory is the vault's job.
   try { if (Date.now() - fs.statSync(sessFile).mtimeMs < 12 * 3600e3) claude.sessionId = fs.readFileSync(sessFile, 'utf8').trim() || null; } catch {}
+  // The local brain has no session of its own to resume, so it gets the last few lines of today's chat back.
+  const recent = db.chat().slice(-12).filter(m => Date.now() - new Date(m.at) < 12 * 3600e3); while (recent.length && recent[0].role !== 'user') recent.shift();
+  claude.localHistory = recent.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.text).slice(0, 1500) }));
   claude.on('done', () => { if (claude.sessionId) fs.writeFile(sessFile, claude.sessionId, () => {}); });
   // Warm the Claude CLI at launch (like piper.start() above) so the first message of a session
   // doesn't pay its cold-start cost -- proc is already up by the time send() is first called.
-  refreshMem().then(() => { if (!claude.proc && !app.isQuitting) { claude.resumed = !!claude.sessionId; claude.start(); } });
+  claude.projects = path.join(app.getPath('desktop'), 'Jarvis Projects');
+  refreshMem().then(() => claude.statusAsync()).then(c => { if (c.connected && !claude.localOnly && !claude.proc && !app.isQuitting) { claude.resumed = !!claude.sessionId; claude.start(); } });
   // Now playing (Windows media session), polled only while the HUD is focused: a PowerShell every 8s behind a game is wasted CPU.
   // Refreshed the moment he tabs back in.
   const npScript = path.join(root, 'src', 'tools', 'nowplaying.ps1').replace('app.asar', 'app.asar.unpacked');
@@ -264,9 +268,9 @@ app.whenReady().then(() => {
   // Ongoing jobs (jobs.js): he works on these by himself. A finished run lands in the chat; Windows is only bothered when it
   // needs him, and it is never read out, so nothing talks over a game or a stream.
   const jobs = new Jobs(path.join(app.getPath('userData'), 'data'), path.join(app.getPath('desktop'), 'Jarvis Projects', 'Jobs'), {
-    blocked: () => claude.localOnly ? 'jobs need Claude, and the brain is set to the local model' : '',
+    local: () => claude.localOnly,
     busy: () => hands.ask('gaming', '', 20000),
-    info: () => ({ business: mem.business, site: mem.website, pc: path.join(claude.cwd || root, 'src', 'tools', 'pc.js') }) });
+    info: () => ({ root: claude.cwd || root, talking: () => claude.localBusy || claude.busy, actions: claude.localActions ||= require('./localtools').actions(PERSONA), business: mem.business, site: mem.website, pc: path.join(claude.cwd || root, 'src', 'tools', 'pc.js') }) });
   const news = [];   // told to Claude with his next message, so "go ahead" makes sense to him
   jobs.on('change', () => { send('work', work()); send('jobs'); });
   jobs.on('report', r => {
@@ -306,7 +310,27 @@ app.whenReady().then(() => {
     return handlers[ch]({ sender: null }, ...args);
   } });
 
-  ipcMain.handle('status', async () => ({ claude: await claude.statusAsync(), memories: (await (memJob || mem)).all.length, work: work() }));
+  // Which brain he is on. Nothing chosen in Settings and no Claude on this PC means the local one: people without Claude
+  // shouldn't have to find that switch, or hear about Claude failing.
+  let noClaude = false;
+  const brainState = async () => {
+    const c = await claude.statusAsync(); noClaude = !c.connected; claude.localOnly = readSet().brain === 'local' || (!readSet().brain && noClaude);
+    if (!claude.localOnly && c.connected) return { ok: true, kind: 'claude', label: 'Claude linked', title: `CLAUDE ${c.version}` };
+    const l = await require('./local').ready();
+    return l.ok ? { ok: true, kind: 'local', label: 'Local brain', title: `LOCAL MODEL ${l.model}`, model: l.model, tools: l.tools } : { ok: false, kind: 'none', label: 'Setup needed', title: l.error };
+  };
+  // The free local brain, installed from the HUD (localsetup.js).
+  const setup = require('./localsetup');
+  ipcMain.handle('brain:plan', () => setup.plan());
+  ipcMain.handle('brain:setup', async e => {
+    if (!e.sender) return { error: 'Do this on the PC, not the phone.' };
+    try {
+      const model = await setup.install(p => send('brain-setup', p)), next = { ...readSet(), localUrl: '', localModel: model, ...(noClaude && { brain: 'local' }) };
+      fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); applySet(next);
+      return { ok: true, model };
+    } catch (x) { recoverLog('local brain setup: ' + x.message); return { error: x.message }; }
+  });
+  ipcMain.handle('status', async () => ({ brain: await brainState(), claude: await claude.statusAsync(), memories: (await (memJob || mem)).all.length, work: work() }));
   // Stall detector (seen 2026-11-04: window fine, IPC fine, but every timer dead for hours: no reminders, no bridge, no
   // Spotify/Twitch commands). Timers run on Node's loop, IPC on Chromium's, so the HUD's stats poll can spot the loop dying.
   // A single late beat is not a stall: after sleep, or one long blocking job (36 s seen 2026-11-06), the HUD's poll can land
@@ -394,7 +418,7 @@ app.whenReady().then(() => {
   const applySet = s => {
     if (s.city) process.env.JARVIS_CITY = s.city;
     if (s.voiceId) { speech.eleven.voiceId = s.voiceId; speech.eleven.enabled = !process.env.JARVIS_NO_ELEVENLABS; }
-    require('./local').configure({ url: s.localUrl, model: s.localModel }); claude.localOnly = s.brain === 'local';
+    require('./local').configure({ url: s.localUrl, model: s.localModel }); claude.localOnly = s.brain === 'local' || (!s.brain && noClaude);
     stt.setMode(s.stt);
   };
   speech.eleven.keyStore = () => { try { return safeStorage.decryptString(fs.readFileSync(keyFile)); } catch { return ''; } };
@@ -513,7 +537,7 @@ app.whenReady().then(() => {
     'convo': on => { send('ui', on ? 'convo-on' : 'convo-off'); return on ? 'conversation mode is on' : 'conversation mode is off'; },
     'camera': camera,
     'job': raw => jobs.command(raw), 'job.away': jobAway, 'job.touched': () => { jobTouched = Date.now(); return true; },
-    'health': () => ({ spotify: spotify.connected(), twitch: twitch.connected(), nanoleaf: nanoleaf.connected(), calendar: calendar.connected(), voice: speech.engine() }),
+    'health': async () => ({ brain: await brainState(), spotify: spotify.connected(), twitch: twitch.connected(), nanoleaf: nanoleaf.connected(), calendar: calendar.connected(), voice: speech.engine() }),
   });
   // HUD quick controls: only these tool actions can be triggered from the UI.
   const QUICK = { media: /^(play|pause|next|previous)$/, volume: /^(up|down|mute)$/, lights: /^(on|off|status)$/ };
@@ -531,7 +555,7 @@ app.whenReady().then(() => {
   ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
     hands: handsOn(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
-    calendarConnected: calendar.connected(), memoryDir: vault.root(), brain: s.brain || 'claude', localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
+    calendarConnected: calendar.connected(), memoryDir: vault.root(), brain: s.brain || (noClaude ? 'local' : 'claude'), localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
   // Settings > Memory folder: pick a place, copy everything there, check it, and only then switch. The old folder is left alone.
   ipcMain.handle('memory:choose', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Where should Jarvis keep his memory?', properties: ['openDirectory', 'createDirectory'], defaultPath: os.homedir() });
@@ -620,7 +644,7 @@ app.whenReady().then(() => {
     { label: 'Hands board', click: () => openHands().catch(e => send('notice', e.message)) },
     { label: 'Toggle voice', click: () => send('ui', 'voice') },
     // The chat is resumed across restarts for ever; this starts a clean one (the memory vault is not touched).
-    { label: 'New conversation', click: () => { claude.cancel(true); claude.sessionId = null; claude.localHistory = []; fs.rm(sessFile, { force: true }, () => {}); send('notice', 'Fresh conversation started, sir. Everything in my memory core is still there.'); } },
+    { label: 'New conversation', click: () => { claude.cancel(true); claude.sessionId = null; claude.localHistory?.splice(0); fs.rm(sessFile, { force: true }, () => {}); send('notice', 'Fresh conversation started, sir. Everything in my memory core is still there.'); } },
     { label: 'Pause ongoing jobs', type: 'checkbox', checked: jobs.s.paused, click: i => jobs.command(i.checked ? 'pause' : 'resume') },
     { label: 'Toggle hands-free', click: () => send('ui', 'handsfree') },
     { type: 'separator' },

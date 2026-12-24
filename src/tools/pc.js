@@ -511,7 +511,7 @@ function run(action, arg = '') {
       const app = await require('../main/bridge').call(DATA, 'health').catch(e => ({ error: e.message }));
       if (app.error) return `Jarvis app: unreachable (${app.error}). Everything else can't be checked without it.`;
       const line = (name, ok) => `${name}: ${ok ? 'OK' : 'not connected'}`;
-      return [claudeOk.connected ? 'Claude CLI: OK' : `Claude CLI: ${claudeOk.error}`, line('Spotify', app.spotify), line('Twitch', app.twitch), line('Nanoleaf', app.nanoleaf), line('Calendar', app.calendar), `Voice engine: ${app.voice}`].join('\n');
+      return [`Brain: ${app.brain ? app.brain.title : 'unknown'}`, app.brain?.kind === 'local' && !claudeOk.connected ? 'Claude: not installed, not needed' : claudeOk.connected ? 'Claude CLI: OK' : `Claude CLI: ${claudeOk.error}`, line('Spotify', app.spotify), line('Twitch', app.twitch), line('Nanoleaf', app.nanoleaf), line('Calendar', app.calendar), `Voice engine: ${app.voice}`].join('\n');
     })();
     case 'doctor': {                      // doctor [check] | optimise | undo | startup enable|disable <app>
       const d = require('../main/pcdoctor'), [sub = 'check', ...rest] = raw.split(' ');

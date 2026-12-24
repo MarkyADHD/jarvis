@@ -152,12 +152,12 @@ input,select{border-radius:10px;background:rgba(var(--dark-rgb),.8);color:var(--
 #bootBar{width:420px;height:2px;background:rgba(var(--c-rgb),.15);margin:22px auto 0;position:relative;overflow:hidden}
 #bootBar i{position:absolute;inset:0;width:0;background:var(--cyan);box-shadow:0 0 12px var(--cyan);transition:width .3s}
 #bootSub{font:13px var(--mono);color:var(--muted);text-align:center;margin-top:14px}
-#setModal,#jobModal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(0,4,8,.72);backdrop-filter:blur(4px)}
-#setModal[hidden],#jobModal[hidden]{display:none}
+#setModal,#jobModal,#brainModal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(0,4,8,.72);backdrop-filter:blur(4px)}
+#setModal[hidden],#jobModal[hidden],#brainModal[hidden]{display:none}
 .job{padding:14px 0;border-top:1px solid rgba(255,255,255,.15);overflow-wrap:anywhere}
 .job h3{margin:0;font:600 17px/1.3 var(--disp);color:var(--white)} .job p{margin:4px 0 0} .job .dim,.job summary{color:var(--muted);font-size:14px}
 .job .needs{color:var(--amber);font-weight:600} .job summary{cursor:pointer;padding:6px 0} .job li{margin-bottom:8px;font-size:14px} .job ul{margin:4px 0 0;padding-left:18px} .job li ul{color:var(--muted)}
-.jbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px} #jobModal button{min-height:34px}
+.jbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px} #jobModal button,#brainModal button{min-height:34px} #brainModal button:disabled{opacity:.45;cursor:default} #bGo{background:var(--cyan2);color:var(--bubt);font-weight:600} #bGo:hover{background:#fff}
 .mk{position:absolute;top:0;bottom:0;width:3px;background:var(--gold);box-shadow:0 0 8px var(--gold);cursor:pointer}
 .mom{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:6px 8px;margin-bottom:4px;border-left:2px solid var(--gold);background:linear-gradient(90deg,rgba(255,210,63,.12),transparent);cursor:pointer}
 .mom:hover{background:linear-gradient(90deg,rgba(255,210,63,.25),transparent)}.mom b{font:600 16px var(--disp);color:var(--gold)}
@@ -203,7 +203,7 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
 
 <header id="top">
   <div id="clock">--:--</div><div id="date"></div>
-  <div class="chip" id="linkChip"><i class="dot" id="linkDot"></i><span id="link">Linking</span></div>
+  <button type="button" class="chip" id="linkChip"><i class="dot" id="linkDot"></i><span id="link">Linking</span></button>
   <button type="button" class="chip" id="voiceChip" title="Toggle voice"><i class="dot" id="voiceDot"></i><span id="voiceLbl">Voice</span></button>
   <button type="button" class="chip" id="hfChip" title="Hands-free: say &quot;Jarvis ...&quot;"><i class="dot" id="hfDot"></i><span id="hfLbl">Hands-free off</span></button>
   <button type="button" class="chip" id="cvChip" aria-pressed="false" title="Conversation mode: talk back and forth, no button and no name needed. Say &quot;that's all&quot; to finish"><i class="dot" id="cvDot"></i><span id="cvLbl">Conversation</span></button>
@@ -266,7 +266,7 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
   <div class="srow"><label>Home city</label><input id="sCity" placeholder="e.g. Manchester"><small>weather and briefings</small></div>
   <div class="srow"><label>Memory folder</label><small id="sMemDir" style="overflow-wrap:anywhere"></small><button type="button" id="sMemPick">Change</button></div>
   <div class="srow"><label>Brain</label><select id="sBrain"><option value="claude">Claude, local model as backup</option><option value="local">Local model only</option></select><small id="sBrainState"></small></div>
-  <div class="srow"><label>Local model</label><select id="sModel"></select><button type="button" id="sScan">Scan PC</button></div>
+  <div class="srow"><label>Local model</label><select id="sModel"></select><span style="display:flex;gap:8px"><button type="button" id="sScan">Scan PC</button><button type="button" id="sSetup">Set up</button></span></div>
   <div class="srow"><label>Model server</label><input id="sLocalUrl" placeholder="Ollama, LM Studio or any server ending in /v1"><small>found automatically; type one here and Scan</small></div>
   <div class="srow"><label>ElevenLabs voice ID</label><input id="sVoiceId" placeholder="voice id"></div>
   <div class="srow"><label>ElevenLabs API key</label><input id="sKey" type="password" autocomplete="off" placeholder="paste to set or replace"><small id="sKeyState"></small></div>
@@ -289,6 +289,18 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
   <div class="ptitle">Ongoing jobs<span id="jobSum"></span></div>
   <div id="jobList"></div>
   <div class="jbtns" style="border-top:1px solid rgba(255,255,255,.15);padding-top:14px"><button type="button" id="jobAll"></button><button type="button" id="jobClose">Close</button><small id="jobMsg" role="status" style="align-self:center;color:var(--muted)"></small></div>
+</div></div>
+<div id="brainModal" hidden><div class="panel setp" role="dialog" aria-label="Choose Jarvis's brain" style="width:min(620px,94vw)">
+  <div class="ptitle">Choose his brain<span>Esc closes</span></div>
+  <div class="job" style="border:0"><h3>Free, on this PC</h3>
+    <p>No account and no monthly cost: the AI itself runs on this PC. He can still use your apps, music, lights, reminders, files and the web. He is not as clever as with Claude: fine for everyday things, but he makes more mistakes on long or fiddly jobs.</p>
+    <p class="dim" id="bPlan"></p>
+    <div class="bar" id="bBar" style="margin-top:12px" hidden><i></i></div>
+    <div class="jbtns"><button type="button" id="bGo">Set it up for me</button></div></div>
+  <div class="job"><h3>Claude</h3>
+    <p>The smartest option. Needs a paid Claude plan. Install Claude Code from claude.com/claude-code, open a terminal, type claude and sign in.</p>
+    <div class="jbtns"><button type="button" id="bCheck">I've done that</button></div></div>
+  <div class="jbtns" style="border-top:1px solid rgba(255,255,255,.15);padding-top:14px"><button type="button" id="bClose">Close</button><small id="bMsg" role="status" style="align-self:center;color:var(--muted)"></small></div>
 </div></div>
 <script src="theme.js"></script>
 <script src="face.js"></script>

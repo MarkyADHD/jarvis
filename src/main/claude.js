@@ -85,6 +85,7 @@ const killTree = p => process.platform === 'win32' ? spawnSync('taskkill', ['/pi
 
 const BACKUP_LINE = "Heads up, boss, the Claude brain isn't answering, so I'm on the local backup.";
 const SIGNED_OUT = "Heads up, boss, my Claude sign-in has expired. Open a terminal, type claude, and sign in again, so I'm on the local backup until you do.";
+const NO_CLI = "Heads up, boss, Claude isn't installed on this PC, so I'm on the local brain. To stop me trying Claude first, pick Local model only in Settings.";
 const NOT_FOUND ='Claude Code not found. Install it and run `claude` once to sign in.';
 class Claude extends EventEmitter {
   constructor(bin = process.env.JARVIS_CLAUDE_BIN || 'claude') { super(); Object.assign(this, resolveBin(bin)); this.sessionId = null; this.proc = null; this.gen = 0; }
@@ -123,7 +124,9 @@ class Claude extends EventEmitter {
     let err = '';
     this.proc.stderr.on('data', d => { err = (err + d).slice(-400); });
     const me = this.proc;
-    me.on('exit', code => {
+    me.stdin.on('error', () => {});
+    me.on('error', e => { err = e.message; gone('not found'); });   // no Claude on this PC: 'exit' never comes
+    const gone = code => {
       this.emit('tasks', []);   // its background jobs died with it
       if (this.proc === me) this.proc = null;
       if (this.busy && this.proc === null) {          // died mid-turn: report, and drop a session that may be stale
@@ -131,7 +134,8 @@ class Claude extends EventEmitter {
         const e = `Claude stopped unexpectedly (${code})${err ? ': ' + err.trim().split('\n').pop() : ''}`;
         if (!this.fallback(e)) this.emit('done', { text: '', error: e });
       }
-    });
+    };
+    me.on('exit', gone);
   }
 
   handle(line) {
@@ -162,7 +166,7 @@ class Claude extends EventEmitter {
 
   send(text, imgs = []) {
     this.last = { text, imgs };
-    if (this.localOnly || this.localUntil > Date.now()) return this.local(text, imgs);   // localOnly: Settings > Brain = local model
+    if (this.localOnly || this.localUntil > Date.now()) return this.local(text, imgs);   // localOnly: Settings > Brain = local model, or no Claude on this PC
     if (!this.proc) { this.resumed = !!this.sessionId; this.start(); }
     this.lastText = this.resumed ? text : null;
     const content = imgs.length ? [...imgs.map(data => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })), { type: 'text', text }] : text;
@@ -181,32 +185,37 @@ class Claude extends EventEmitter {
     const auth = /authenticat|oauth|api key|log ?in|logged out|401/i.test(String(error));
     this.localUntil = Date.now() + (auth ? 300e3 : 3600e3);
     if (this.proc) { killTree(this.proc); this.proc = null; }
-    this.local(this.last.text, this.last.imgs, fresh && (auth ? SIGNED_OUT : BACKUP_LINE));
+    this.local(this.last.text, this.last.imgs, fresh && (auth ? SIGNED_OUT : /not found|not recogni[sz]ed|ENOENT/i.test(String(error)) ? NO_CLI : BACKUP_LINE));
     return true;
   }
 
-  async local(text, imgs, announce = '') {
-    const gen = ++this.gen; this.busy = false; this.localBusy = true;
-    this.localHistory ||= [];
-    const system = PERSONA + (this.context ? '\n\nWhat you remember about him (from his memory core):\n' + this.context : '');
+  async local(text, imgs = [], announce = '') {
+    const L = require('./local'), cwd = this.cwd || ROOT, gen = ++this.gen; this.busy = false; this.localBusy = true;
+    this.stopLocal?.abort(); const stop = this.stopLocal = new AbortController();
+    const history = this.localHistory ||= [], turn = this.localTurns = (this.localTurns || 0) + 1;
+    const mine = (ev, p) => { if (gen === this.gen) this.emit(ev, p); };
+    const intro = () => { if (announce) { mine('delta', announce + ' '); announce = ''; } };
     let out;
     try {
-      out = await require('./local').turn({ text, imgs, system, history: this.localHistory, cwd: this.cwd || ROOT, primary: this.localOnly }, (ev, p) => gen === this.gen && this.emit(ev, p));
-      if (announce) out = announce + ' ' + out;
+      const system = L.instructions({ persona: PERSONA, memory: this.context, site: this.site, projects: this.projects, skills: this.localSkills ??= L.skillList(cwd), backup: !this.localOnly });
+      const ctx = { root: cwd, cwd, projects: this.projects, actions: this.localActions ||= require('./localtools').actions(PERSONA), asked: this.localAsked ||= {}, turn };
+      out = await L.turn({ text, imgs, system, history, ctx, signal: stop.signal }, (ev, p) => { if (ev === 'delta') intro(); if (ev !== 'result') mine(ev, p); });
     } catch (e) {
-      out = announce === SIGNED_OUT ? SIGNED_OUT.replace(/, so .*$/, '.') : "Sorry boss, my brain's offline. Claude isn't answering and the local backup won't start, but the HUD buttons still work.";
+      if (gen !== this.gen) return;   // cancelled meanwhile
       console.log('[jarvis] local brain failed:', e.message);
+      out = announce === SIGNED_OUT ? SIGNED_OUT.replace(/, so .*$/, '.') : this.localOnly ? `Sorry boss, my local brain isn't working: ${e.message}. Have a look at Brain in Settings.`
+        : "Sorry boss, my brain's offline. Claude isn't answering and the local backup won't start, but the HUD buttons still work.";
+      mine('delta', out);
     }
-    if (gen !== this.gen) return;   // cancelled meanwhile
+    if (gen !== this.gen) return;
     this.localBusy = false;
-    this.emit('delta', out);
     this.emit('done', { text: out, error: null });
   }
 
   // Conversation mode: he talked over the answer. Drops this turn but keeps the process, so the next answer comes as fast as
   // ever (cancel() below kills it, which costs a cold start). What was already said stays in Claude's memory of the chat.
   interrupt() {
-    if (this.localBusy) { this.localBusy = false; this.gen++; this.emit('done', { text: '', error: null, cut: true }); return; }
+    if (this.localBusy) { this.localBusy = false; this.gen++; this.stopLocal.abort(); this.emit('done', { text: '', error: null, cut: true }); return; }
     if (!this.proc || !this.busy) return;
     this.busy = false; this.muted = true; clearTimeout(this.hang);
     this.proc.stdin.write(JSON.stringify({ type: 'control_request', request_id: 'cut' + Date.now(), request: { subtype: 'interrupt' } }) + '\n');
@@ -222,7 +231,7 @@ class Claude extends EventEmitter {
   // Esc and the Stop button used to kill the idle warm process too, so the next message paid a cold start.
   // quit = the app is closing or the conversation is being dropped: always kill, never restart.
   cancel(quit = false) {
-    if (this.localBusy) { this.localBusy = false; this.gen++; this.emit('done', { text: '', error: 'cancelled' }); }
+    if (this.localBusy) { this.localBusy = false; this.gen++; this.stopLocal.abort(); this.emit('done', { text: '', error: 'cancelled' }); }
     if (!this.proc || (!quit && !this.busy && !this.jobs)) return;
     killTree(this.proc); this.proc = null; this.jobs = 0;
     if (this.busy) { this.busy = false; this.emit('done', { text: '', error: 'cancelled' }); }

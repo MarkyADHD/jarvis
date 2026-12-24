@@ -518,7 +518,39 @@ q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.p
 $('stop').onclick = () => { jarvis.cancel(); Voice.stop(); };
 $('core').onclick = () => q.focus();
 // Esc with Settings open only closes that (its own listener); it used to cut Jarvis off mid-sentence as well.
-addEventListener('keydown', e => { if (e.key === 'Escape' && $('setModal').hidden && $('jobModal').hidden) { jarvis.cancel(); Voice.stop(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('setModal').hidden && $('jobModal').hidden && $('brainModal').hidden) { jarvis.cancel(); Voice.stop(); } });
+
+function showBrain() {
+  const b = S.status?.brain; if (!b) return;
+  $('linkDot').className = 'dot ' + (b.ok ? 'on' : 'warn'); $('link').textContent = b.label; $('linkChip').title = b.title;
+}
+// ---------- setting up a brain: the free local one at a press, or Claude. Opens by itself when there is none ----------
+const Brain = (() => {
+  const m = $('brainModal'), say = (t, bad) => { $('bMsg').textContent = t; $('bMsg').style.color = bad ? 'var(--amber)' : ''; };
+  const bar = pct => { $('bBar').hidden = pct == null; $('bBar').firstElementChild.style.width = (pct || 0) + '%'; };
+  let busy = false;
+  const again = async () => { S.status = await jarvis.status(); showBrain(); return S.status.brain; };
+  async function open() {
+    m.hidden = false; $('bGo').focus(); if (busy) return;
+    say(''); bar(null); $('bPlan').textContent = 'Checking what this PC can run...'; $('bGo').disabled = true;
+    const p = await jarvis.brainPlan().catch(e => ({ error: e.message }));
+    if (p.error) return $('bPlan').textContent = p.error;
+    $('bPlan').textContent = p.now === p.model ? `Already set up, with ${p.model}.` : `Downloads ${p.app ? '' : 'Ollama (a free app that runs AI models) and '}the model ${p.model}, ${p.gb} GB. ${p.speed}` + (p.room < p.need ? ` It needs ${p.need} GB free and you have ${p.room} GB.` : '');
+    $('bGo').disabled = p.room < p.need || p.now === p.model; if (p.busy) { busy = true; $('bGo').disabled = true; say('Already on it.'); }
+  }
+  $('bGo').onclick = async () => {
+    busy = true; $('bGo').disabled = true; say('Starting. You can close this and carry on; he will tell you when it is done.'); bar(0);
+    const r = await jarvis.brainSetup(); busy = false; bar(null);
+    if (r.error) { $('bGo').disabled = false; say('That did not work: ' + r.error, true); if (m.hidden) add('err', 'Setting up my local brain did not work: ' + r.error); return; }
+    await again(); say('Done. He is ready.'); $('bPlan').textContent = `Set up with ${r.model}.`; const t = S.status.brain.kind === 'local' ? 'My brain is in, sir. Ask me something.' : 'My local backup brain is ready, sir.'; add('jarvis', t); if (voiceOn) jarvis.say(t);
+  };
+  jarvis.onBrainSetup(p => { say(p.text + (p.pct ? `, ${Math.floor(p.pct)}%` : '')); bar(p.pct); });
+  $('bCheck').onclick = async () => { say('Looking for Claude...'); const b = await again(); say(b.kind === 'claude' ? 'Claude is linked.' : 'No Claude Code on this PC yet. If you have just installed it, quit Jarvis from the tray and start him again.', b.kind !== 'claude'); };
+  $('bClose').onclick = () => { m.hidden = true; }; m.onclick = e => { if (e.target === m) m.hidden = true; };
+  addEventListener('keydown', e => { if (e.key === 'Escape') m.hidden = true; });
+  $('linkChip').onclick = open;
+  return { open, again };
+})();
 
 // ---------- boot sequence (real checks, shown as they resolve) ----------
 (async function boot() {
@@ -526,7 +558,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && $('setModal').hidde
   const line = (txt, ok) => { const d = document.createElement('div'); d.innerHTML = ''; d.textContent = '> ' + txt + ' '; if (ok) { const s = document.createElement('span'); s.className = 'ok'; s.textContent = ok; d.append(s); } logEl.append(d); };
   const steps = [
     ['INITIALISING STARK INTERFACE', async () => 'OK'],
-    ['ESTABLISHING NEURAL LINK', async () => { S.status = await jarvis.status(); showWork(S.status.work); return S.status.claude.connected ? `CLAUDE ${S.status.claude.version}` : 'FAILED'; }],
+    ['ESTABLISHING NEURAL LINK', async () => { S.status = await jarvis.status(); showWork(S.status.work); return S.status.brain.ok ? S.status.brain.title : 'NO BRAIN YET'; }],
     ['MOUNTING MEMORY CORE', async () => { S.memories = await jarvis.memories(); return `${S.memories.length} ENGRAMS`; }],
     ['SCANNING HOST SYSTEMS', async () => { const s = await jarvis.stats(); return `${s.host} · ${s.cores.length} CORES · ${s.memGB} GB`; }],
     ['RESTORING COMMS LOG', async () => { const h = await jarvis.history(); h.forEach(m => add(m.role, m.text, m.at || m.ts)); return `${h.length} MESSAGES`; }],
@@ -538,10 +570,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && $('setModal').hidde
   line('ALL SYSTEMS ONLINE', 'WELCOME BACK, SIR'); await wait(650);
   $('boot').classList.add('gone'); document.body.classList.add('on');
   S.booted = true; S.bootAt = performance.now(); window.__booted = true;
-  const st = S.status;
-  $('linkDot').className = 'dot ' + (st?.claude.connected ? 'on' : 'warn');
-  $('link').textContent = st?.claude.connected ? 'Claude linked' : 'Setup needed';
-  $('linkChip').title = st?.claude.connected ? `CLAUDE ${st.claude.version}` : (st?.claude.error || '-');
+  showBrain(); if (S.status && !S.status.brain.ok) Brain.open();
   renderMemories(S.memories);
   setTimeout(() => q.focus(), 1200);
 })();
@@ -860,7 +889,7 @@ try { if (localStorage.getItem('jarvis.handsfree') === 'on') HandsFree.set(true)
 jarvis.onUi(a => { if (a === 'voice') $('voiceChip').click(); if (a === 'handsfree') $('hfChip').click(); if (a === 'stop') Voice.stop();
   if (!window.PHONE && /^convo/.test(a)) (a === 'convo-on' || (a === 'convo' && !Convo.active()) ? Convo.start : Convo.stop)(); });
 // spoken welcome once the boot sequence has finished
-setTimeout(() => { if (voiceOn && !location.search.includes('demo')) jarvis.say(S.status?.claude.connected ? 'Welcome back, sir. All systems online.' : 'Sir, I can\'t reach Claude. Check the setup.'); }, 3600);
+setTimeout(() => { if (voiceOn && !location.search.includes('demo')) jarvis.say(S.status?.brain.ok ? 'Welcome back, sir. All systems online.' : 'Sir, I need a brain before I can think. Pick one on the screen and I\'ll sort it out.'); }, 3600);
 
 // now playing (Windows media session)
 jarvis.onNowPlaying(n => {
@@ -901,25 +930,25 @@ const Settings = (() => {
   async function scan() {
     $('sBrainState').textContent = 'scanning for local models…';
     const found = await jarvis.localModels($('sLocalUrl').value), sel = $('sModel');
-    sel.replaceChildren(opt('', 'Default (qwen3:8b on Ollama)'), ...found.map(f => opt(JSON.stringify(f), `${f.model}  ·  ${f.url}`)));
+    sel.replaceChildren(opt('', 'Automatic (best one installed)'), ...found.map(f => opt(JSON.stringify(f), `${f.model}  ·  ${f.tools ? (f.vision ? 'does things, sees pictures' : 'does things') : 'chat only, cannot do things'}  ·  ${f.url}`)));
     const cur = found.find(f => f.model === brain.localModel && f.url === brain.localUrl);
     if (brain.localModel && !cur) sel.append(opt(JSON.stringify({ url: brain.localUrl, model: brain.localModel }), `${brain.localModel} (not running)`));
     sel.value = brain.localModel ? JSON.stringify(cur || { url: brain.localUrl, model: brain.localModel }) : '';
-    $('sBrainState').textContent = found.length ? `${found.length} local model(s) found` : 'no local AI app running (Ollama, LM Studio...)';
+    $('sBrainState').textContent = found.length ? `${found.length} local model(s) found` : 'no local AI app running; press Set up';
   }
-  $('sScan').onclick = scan;
+  $('sScan').onclick = scan; $('sSetup').onclick = () => { m.hidden = true; Brain.open(); };
   $('sTheme').onchange = () => {
     try { localStorage.setItem('jarvis.theme', $('sTheme').value); } catch {}
     applyTheme(C, $('sTheme').value); // the floor redraws itself: its cache key includes the colour
   };
   $('sFace').onchange = () => { try { localStorage.setItem('jarvis.face', $('sFace').value); } catch {} setFace($('sFace').value); };
   $('sStt').onchange = async () => { await jarvis.setSettings({ stt: $('sStt').value }); msg('Switching speech recognition, ready in a few seconds.'); refresh(); };
-  $('sBrain').onchange = async () => { await jarvis.setSettings({ brain: $('sBrain').value }); msg($('sBrain').value === 'local' ? 'Using the local model for everything.' : 'Using Claude, local model as backup.'); };
+  $('sBrain').onchange = async () => { await jarvis.setSettings({ brain: $('sBrain').value }); Brain.again(); msg($('sBrain').value === 'local' ? 'Using the local model for everything.' : 'Using Claude, local model as backup.'); };
   $('sModel').onchange = async () => {
     const f = $('sModel').value ? JSON.parse($('sModel').value) : { url: '', model: '' };
     const r = await jarvis.setSettings({ localUrl: f.url, localModel: f.model });
     if (r.error) return msg(r.error, true);
-    brain = { ...brain, localUrl: f.url, localModel: f.model }; $('sLocalUrl').value = f.url; msg('Local model: ' + (f.model || 'default'));
+    brain = { ...brain, localUrl: f.url, localModel: f.model }; $('sLocalUrl').value = f.url; Brain.again(); msg('Local model: ' + (f.model || 'automatic'));
   };
   const msg = (t, bad) => { $('sMsg').textContent = t; $('sMsg').style.color = bad ? 'var(--amber)' : 'var(--cyan)'; };
   $('setChip').onclick = () => { m.hidden = false; msg(''); refresh(); };
@@ -978,7 +1007,7 @@ setTimeout(() => {
   if (/demo|private/.test(location.search)) return;
   const today = new Date().toDateString(), h = new Date().getHours();
   let last = ''; try { last = localStorage.getItem('jarvis.briefed') || ''; } catch {}
-  if (last === today || h < 5 || h >= 12 || !S.status?.claude.connected) return;
+  if (last === today || h < 5 || h >= 12 || !S.status?.brain.ok) return;
   try { localStorage.setItem('jarvis.briefed', today); } catch {}
   add('user', 'Morning briefing'); jarvis.send('Give me my morning briefing: run the briefing command and summarise it in a few punchy sentences.'); setMode('thinking', 'Briefing');
 }, 7000);
