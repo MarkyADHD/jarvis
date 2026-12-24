@@ -50,6 +50,10 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 - **Music and streaming:** Spotify playback (songs, artists, playlists), Twitch (live status, ads,
   title/category), OBS Studio (scenes, recording, replay buffer, mute a source, start/stop the stream after he checks
   with you), Discord (mute/deafen/leave via your keybinds, server jumps), Elgato Key Light.
+- **Speaks up first:** a rundown when you sit down for the day, a warning ten minutes before calendar events, and jobs that are stuck on you. Quiet during full-screen games and streams; turn it down or off in Settings, or just tell him.
+- **Buzzes your phone:** reminders and anything that needs you, when you're away from the PC or in a game. Free, no extra app: open the phone page, then Settings > Buzz this phone.
+- **Remembers your chats:** ask "what did we say about the mugs last week?" and he finds it, exact words not needed. He also saves the lasting bits after a chat without being told. All kept on your PC.
+- **Email:** "anything important in my email?", "what did the printer shop want?", "write them a reply". Gmail, iCloud, Yahoo and most others, with an app password in Settings. He leaves drafts for you to send; he can't send.
 - **Everyday stuff:** weather, world time, dictionary, maps, reminders (repeating, countdowns, cancel by voice),
   your iCloud calendar ("what's on today?", "add ... on Friday at 7"), notes, a daily briefing,
   screen awareness ("what's on my screen?"), Steam game launching, memory of what matters to you.
