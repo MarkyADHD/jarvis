@@ -259,3 +259,11 @@ Marky: "we can't rely on Claude, I want Jarvis available for everyone". The loca
 Tested: npm test; setup screen and chat in the real app on Linux with a stand-in Ollama; on GitHub's Windows machine (4 cores, no graphics card) the real Ollama install and real models with 16 requests (`tests/windows/local.js`; run it by hand from Actions > Local brain). Before the fixes 2b got 4 of 13 right, 4b 8, 9b 7. After: 4b 16 of 16 (final code); 9b 16 and 14 of 16 (code just before the shutdown fix); 2b passed 14 of 16 (final code), but reading its answers about 11 were really right. Conversation mode with no Claude passes on Windows with a stand-in model.
 NOT tested: a real graphics card, the 27b model, a real voice conversation with a real local model, a real email account or sheet, Marky's PC.
 - A slow start is not "no Claude": if `claude --version` takes over 20 s (Windows still starting up) he stays on Claude. Only a missing or broken Claude counts, otherwise he would have gone to the local model for the whole session without a word.
+
+## Builds his own tools (2026-12-24)
+Marky: when Jarvis lacks a tool he should ask "would you like me to build that into me?" and do it on a yes.
+- `owntools.js` + `pc.js tool new|check|key|list|remove`. A tool is one Node file in `%APPDATA%\jarvis\data\tools`, outside the app folder, so updates never overwrite it or get blocked by it. It then works as an ordinary `pc.js` action, on Claude, local models and ongoing jobs.
+- A new or changed tool is a draft until `tool check` has run it; a fix that fails leaves the working one in place, and the last version is kept as `.js.old`. Built-in actions always win over a tool with the same name.
+- Keys: `tool key` opens a box in the app; stored with Windows encryption like the other logins.
+- Kept in code: antivirus changes refused in a tool; ongoing jobs can't build tools; a local model can't build in the same go as reading web pages, and can't say a tool is finished before the check passed.
+- ponytail: a tool runs with Jarvis's full rights, the same as any command he already runs. The check proves it runs and answers, not that the answer is right; he is told to look at it.

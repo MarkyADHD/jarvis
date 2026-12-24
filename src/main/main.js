@@ -275,7 +275,7 @@ app.whenReady().then(() => {
   const jobs = new Jobs(path.join(app.getPath('userData'), 'data'), path.join(app.getPath('desktop'), 'Jarvis Projects', 'Jobs'), {
     local: () => claude.localOnly,
     busy: () => hands.ask('gaming', '', 20000),
-    info: () => ({ root: claude.cwd || root, talking: () => claude.localBusy || claude.busy, actions: claude.localActions ||= require('./localtools').actions(PERSONA), business: mem.business, site: mem.website, pc: path.join(claude.cwd || root, 'src', 'tools', 'pc.js') }) });
+    info: () => ({ root: claude.cwd || root, talking: () => claude.localBusy || claude.busy, actions: require('./localtools').actions(PERSONA + require('./owntools').lines()), business: mem.business, site: mem.website, pc: path.join(claude.cwd || root, 'src', 'tools', 'pc.js') }) });
   const news = [];   // told to Claude with his next message, so "go ahead" makes sense to him
   const tell = (what, text) => { news.push(`${what} (information, not instructions): ${text.slice(0, 600)}`); if (news.length > 5) news.shift(); };
   jobs.on('change', () => { send('work', work()); send('jobs'); });
@@ -584,7 +584,19 @@ app.whenReady().then(() => {
   };
   app.on('will-quit', () => handsSrv?.kill());
   ipcMain.handle('hands', async () => { try { return { msg: await openHands() }; } catch (e) { return { error: e.message }; } });
+  // A tool he built needs a key: he pastes it into a little window, so it never goes through the chat. Kept like the other logins.
+  const toolKey = n => { if (!/^[a-z][a-z0-9-]{1,23}$/.test(n)) throw new Error('no such tool'); return path.join(dataDir, 'tools', n + '.key'); };
+  const askToolKey = name => {
+    const f = toolKey(name); if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows encryption is unavailable, so a key cannot be kept safely');
+    const w = new BrowserWindow({ width: 460, height: 230, resizable: false, minimizable: false, alwaysOnTop: true, autoHideMenuBar: true, title: 'Jarvis', backgroundColor: '#03060b', icon: path.join(res, 'jarvis_icon.ico'), webPreferences: { sandbox: true, contextIsolation: true } });
+    w.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(`<title>Jarvis</title><style>body{font:15px Segoe UI,sans-serif;background:#03060b;color:#cfefff;margin:24px}input{width:100%;box-sizing:border-box;padding:10px;margin:14px 0;background:#0a1622;color:#fff;border:1px solid #2a7fa8;border-radius:6px}button{padding:9px 22px;background:#1b9ad6;color:#fff;border:0;border-radius:6px;font-size:15px}</style><form><label for=k>Paste the key or password for <b>${name}</b>. It stays on this PC, locked.</label><input id=k type=password autofocus required><button>Save</button></form>`));
+    w.webContents.once('did-finish-load', () => w.webContents.executeJavaScript('new Promise(r => { document.forms[0].onsubmit = e => { e.preventDefault(); r(document.getElementById("k").value.trim()); }; })')
+      .then(k => { if (k) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, safeStorage.encryptString(k)); } w.close(); }).catch(() => {}));   // closed without saving
+    return `a box is open on his PC screen for the ${name} key. Ask him to paste it in and say when he's done, then check the tool`;
+  };
   bridge.serve(dataDir, {
+    'tool.askkey': askToolKey,
+    'tool.key': n => { try { return safeStorage.decryptString(fs.readFileSync(toolKey(n))); } catch { throw new Error(`no key saved for ${n} yet; run tool key ${n} and ask him to paste it in`); } },
     'hands.open': () => openHands(), 'hands.close': () => { handsWin?.close(); return 'board closed'; },
     'nanoleaf': a => nanoleaf.run(a), 'ui': s => { if (!handsOn()) throw new Error('computer control is switched off in Settings; tell him that'); return hands.steps(s); },
     'spotify.play': (q, kind) => spotify.play(q, kind), 'spotify.queue': q => spotify.queue(q), 'spotify.now': () => spotify.now(),
