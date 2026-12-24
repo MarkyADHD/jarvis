@@ -27,9 +27,16 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   await check('Close Notepad', async r => acked(r));
   await check('minimise everything', acked);
   await check('Open Notepad', async r => acked(r) && /notepad/i.test(await wins()));
+  await js(`window.told = []; jarvis.onJob(r => told.push(r.text)); 1`);
   await js(`jarvis.jobDo('run', 'j1')`); await wait(6000);
   const job = JSON.parse(await js(`jarvis.jobs().then(v => JSON.stringify(v.jobs[0]))`)), jobOk = job.log[0]?.report === 'Checked the shop.' && job.log[0].needs === 'a price';
   if (!jobOk) bad++; console.log(`${jobOk ? 'ok    ' : 'FAILED'} an ongoing job runs and reports ${JSON.stringify(job)}`);
+  // He speaks up about it by himself once he is free (speakup.js looks once a minute; job news waits between 11pm and 8am).
+  const h = new Date().getHours();
+  if (h >= 8 && h < 22) {
+    let up; for (let i = 0; i < 50 && !up; i++) { await wait(2000); if (i % 15 === 0) await eyes.ask('keys', [0x10]).catch(() => {}); up = await js(`told.find(t => /stuck on you, sir: a price/.test(t))`); }
+    if (!up) bad++; console.log(`${up ? 'ok    ' : 'FAILED'} he speaks up about a job that is stuck on him ${up || ''}`);
+  } else console.log('skipped: speaking up about jobs, it is night here');
   // Ongoing jobs wait for full-screen games: an ordinary desktop must not look like one, a borderless full-screen window must.
   const game = () => eyes.ask('gaming', '', 20000);
   await eyes.ask('focus', 'notepad'); const calm = await game();

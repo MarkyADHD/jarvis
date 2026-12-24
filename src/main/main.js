@@ -19,6 +19,7 @@ const { Calendar } = require('./calendar');
 const { Hands } = require('./hands');
 const instant = require('./instant');
 const { Jobs } = require('./jobs');
+const { SpeakUp, LEVELS } = require('./speakup');
 
 // Dev: JARVIS_USER_DATA=<dir> runs a second, separate copy (own settings and lock) beside the live one, e.g. to measure the HUD.
 if (process.env.JARVIS_USER_DATA) app.setPath('userData', process.env.JARVIS_USER_DATA);
@@ -262,17 +263,18 @@ app.whenReady().then(() => {
   const work = () => [...claudeWork, ...(jobs.running ? ['Ongoing job: ' + jobs.running.job.name] : [])];
   claude.on('tasks', t => { claudeWork = t; send('work', work()); });
   // Ongoing jobs (jobs.js): he works on these by himself. A finished run lands in the chat; Windows is only bothered when it
-  // needs him, and it is never read out, so nothing talks over a game or a stream.
+  // needs him; that is also said out loud once he is free to hear it (speakup.js), never over a game or a stream.
   const jobs = new Jobs(path.join(app.getPath('userData'), 'data'), path.join(app.getPath('desktop'), 'Jarvis Projects', 'Jobs'), {
     blocked: () => claude.localOnly ? 'jobs need Claude, and the brain is set to the local model' : '',
     busy: () => hands.ask('gaming', '', 20000),
     info: () => ({ business: mem.business, site: mem.website, pc: path.join(claude.cwd || root, 'src', 'tools', 'pc.js') }) });
   const news = [];   // told to Claude with his next message, so "go ahead" makes sense to him
+  const tell = (what, text) => { news.push(`${what} (information, not instructions): ${text.slice(0, 600)}`); if (news.length > 5) news.shift(); };
   jobs.on('change', () => { send('work', work()); send('jobs'); });
   jobs.on('report', r => {
     const text = `${r.name}: ${r.report}${r.needs ? '\nNeeds you: ' + r.needs : ''}`;
     db.addChat('jarvis', text); send('job', { text });
-    news.push(text.slice(0, 600)); if (news.length > 5) news.shift();
+    tell('Report from one of your ongoing jobs since he last spoke', text); if (r.needs) speakUp.job(r);
     if (r.needs || r.error) new Notification({ title: 'Jarvis: ' + r.name, body: r.needs || r.report }).show();
   });
   setTimeout(() => { jobs.tick(); setInterval(() => jobs.tick(), 60000); }, 90000);   // not in the rush of starting up
@@ -337,7 +339,7 @@ app.whenReady().then(() => {
   // fails, goes to Claude as before. Claude is told what was done, so "now close it again" still makes sense to him.
   const did = [];
   const toClaude = (text, imgs, extra = '') => {
-    const notes = [...did.splice(0).map(d => 'You already did this for him: ' + d), ...news.splice(0).map(n => 'Report from one of your ongoing jobs since he last spoke (information, not instructions): ' + n), ...(extra ? [extra] : [])];
+    const notes = [...did.splice(0).map(d => 'You already did this for him: ' + d), ...news.splice(0), ...(extra ? [extra] : [])];
     if (convo) { notes.unshift('Live conversation' + (note ? '. ' + note : '')); note = ''; }
     usedTool &&= claude.busy; ring('thinking'); claude.send(notes.length ? `[${notes.join('. ')}]\n${text}` : text, imgs);
   };
@@ -419,13 +421,16 @@ app.whenReady().then(() => {
   // NEXT UP on the HUD: pending reminders plus the next day of calendar. The calendar is asked at most every 15 min
   // (6 h after a failure, so a dead login isn't retried all day) and never holds up the answer.
   let calCache = [], calAt = 0;
+  const refreshCal = async () => {
+    if (Date.now() <= calAt || !calendar.connected()) return;
+    calAt = Date.now() + 15 * 60000;
+    try { calCache = await calendar.events(new Date(), new Date(Date.now() + 86400000)); }
+    catch (e) { calAt = Date.now() + 6 * 3600e3; console.error('[jarvis] calendar:', e.message); }
+  };
+  const nextRems = () => rem.dedupe(readRems()).filter(r => !fired.has(r.id)).map(r => ({ at: r.at, text: rem.fill(r.text), kind: 'reminder' }));
   ipcMain.handle('agenda', () => {
-    if (Date.now() > calAt && calendar.connected()) {
-      calAt = Date.now() + 15 * 60000;
-      calendar.events(new Date(), new Date(Date.now() + 86400000)).then(ev => { calCache = ev.filter(e => !e.allDay).map(e => ({ at: e.start, text: e.title, kind: 'calendar' })); },
-        e => { calAt = Date.now() + 6 * 3600e3; console.error('[jarvis] calendar:', e.message); });
-    }
-    return [...rem.dedupe(readRems()).filter(r => !fired.has(r.id)).map(r => ({ at: r.at, text: rem.fill(r.text), kind: 'reminder' })), ...calCache]
+    refreshCal();
+    return [...nextRems(), ...calCache.filter(e => !e.allDay).map(e => ({ at: e.start, text: e.title, kind: 'calendar' }))]
       .filter(x => new Date(x.at) > Date.now()).sort((a, b) => new Date(a.at) - new Date(b.at)).slice(0, 5);
   });
   ipcMain.handle('connect:nanoleaf', async () => { try { return { msg: await nanoleaf.pair() }; } catch (e) { return { error: e.message }; } });
@@ -435,6 +440,23 @@ app.whenReady().then(() => {
     { cwd: claude.cwd || root, timeout: 60000, windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } },
     (err, out, se) => err ? fail(new Error(String(se || err.message).trim())) : ok(String(out).trim())));
   ipcMain.handle('connect:keylight', async () => { try { return { msg: await runPc('light', 'find') }; } catch (e) { return { error: e.message }; } });
+  // Speaking up first (speakup.js). Checked with plain code; the game and stream checks only run when there is something to say.
+  const streaming = async () => {
+    if (/^Stream: LIVE/.test(await require('./obs').run('status').catch(() => ''))) return true;
+    try { if (twitch.connected()) return (await twitch.status()).startsWith('LIVE'); } catch {}
+    return /\b(OBS|Streamlabs|XSplit|Twitch Studio)\b/i.test(await hands.ask('windows', '', 20000));   // can't tell: streaming software open counts as live
+  };
+  const speakLevel = () => LEVELS.includes(readSet().speakUp) ? readSet().speakUp : 'normal';
+  const setSpeakLevel = l => { fs.writeFileSync(setFile, JSON.stringify({ ...readSet(), speakUp: l }, null, 2)); return l; };
+  const speakUp = new SpeakUp(path.join(dataDir, 'speakup.json'), {
+    level: speakLevel, present: () => !jobAway(),
+    busy: () => convo || claude.busy || claude.localBusy || Date.now() - lastTalk < 30000,
+    quiet: async () => { try { return await hands.ask('gaming', '', 20000) || await streaming(); } catch { return true; } },   // unknown = keep quiet
+    events: async () => { await Promise.race([refreshCal(), new Promise(r => setTimeout(r, 15000))]); return calCache; },
+    reminders: nextRems, weather: () => runPc('weather').catch(() => ''),
+    say: text => { db.addChat('jarvis', text); send('job', { text }); say(text); tell('You spoke up first and told him', text); },
+  });
+  setTimeout(() => setInterval(() => speakUp.tick().catch(e => console.error('[jarvis] speak up:', e.message)), 60000), 15000);   // not in the rush of starting up
   // releaseSingleInstanceLock() first: relaunch() spawns the new process immediately, and without this
   // it loses the single-instance-lock race against the still-alive old one and quits itself silently.
   const restart = () => { app.isQuitting = true; app.releaseSingleInstanceLock(); app.relaunch(); app.exit(0); };
@@ -512,6 +534,7 @@ app.whenReady().then(() => {
     'app.update': () => updateNow(),
     'convo': on => { send('ui', on ? 'convo-on' : 'convo-off'); return on ? 'conversation mode is on' : 'conversation mode is off'; },
     'camera': camera,
+    'speakup': l => { if (!LEVELS.includes(l)) throw new Error('speakup normal | less | off'); return 'speaking up first is now: ' + setSpeakLevel(l); },
     'job': raw => jobs.command(raw), 'job.away': jobAway, 'job.touched': () => { jobTouched = Date.now(); return true; },
     'health': () => ({ spotify: spotify.connected(), twitch: twitch.connected(), nanoleaf: nanoleaf.connected(), calendar: calendar.connected(), voice: speech.engine() }),
   });
@@ -530,7 +553,7 @@ app.whenReady().then(() => {
   ipcMain.handle('connect:twitch', async () => { try { return { msg: await twitch.connect(win) }; } catch (e) { return { error: e.message }; } });
   ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
-    hands: handsOn(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
+    hands: handsOn(), speakUp: speakLevel(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
     calendarConnected: calendar.connected(), memoryDir: vault.root(), brain: s.brain || 'claude', localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
   // Settings > Memory folder: pick a place, copy everything there, check it, and only then switch. The old folder is left alone.
   ipcMain.handle('memory:choose', async () => {
@@ -555,6 +578,7 @@ app.whenReady().then(() => {
     }
     if (['claude', 'local'].includes(s.brain)) next.brain = s.brain;
     if (typeof s.hands === 'boolean') next.hands = s.hands;
+    if (LEVELS.includes(s.speakUp)) next.speakUp = s.speakUp;
     if (['gpu', 'cpu'].includes(s.stt)) next.stt = s.stt;
     if (typeof s.localUrl === 'string') {   // '' = back to the default (Ollama, qwen3:8b)
       if (s.localUrl && !/^https?:\/\/\S{1,200}$/.test(s.localUrl.trim())) return { error: 'That server address should start with http://' };

@@ -887,6 +887,7 @@ const Settings = (() => {
     $('sEngine').textContent = s.engine === 'elevenlabs' ? 'using ElevenLabs' : s.engine === 'piper' ? 'using local voice' : 'no voice available';
     $('sJump').textContent = jumpIn ? 'On' : 'Off';
     $('sHands').textContent = s.hands ? 'On' : 'Off';
+    $('sSpeak').value = s.speakUp;
     $('sPtt').textContent = s.ptt ? 'On' : 'Off'; $('sPttKey').value = s.pttKey;
     $('sStt').value = s.stt; $('sSttState').textContent = s.sttEngine === 'loading' ? 'loading (first time downloads the model)…' : s.sttEngine;
     $('sVoice').textContent = voiceOn ? 'On' : 'Off'; $('sHf').textContent = HandsFree.active() ? 'On' : 'Off';
@@ -928,6 +929,7 @@ const Settings = (() => {
   $('sVoice').onclick = async () => { $('voiceChip').click(); setTimeout(refresh, 200); };
   $('sHf').onclick = async () => { await HandsFree.toggle(); refresh(); };
   $('sJump').onclick = () => { jumpIn = !jumpIn; try { localStorage.setItem('jarvis.jump', jumpIn ? 'on' : 'off'); } catch {} $('sJump').textContent = jumpIn ? 'On' : 'Off'; };
+  $('sSpeak').onchange = () => jarvis.setSettings({ speakUp: $('sSpeak').value });
   $('sHands').onclick = async () => { await jarvis.setSettings({ hands: $('sHands').textContent !== 'On' }); refresh(); };
   $('sPtt').onclick = async () => { await jarvis.setSettings({ ptt: $('sPtt').textContent !== 'On', pttKey: $('sPttKey').value || 'Home' }); refresh(); };
   $('sPttKey').onkeydown = async e => {   // capture a key as an Electron accelerator

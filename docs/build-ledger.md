@@ -178,3 +178,10 @@ Marky's ask: talk back and forth like mates and cut each other off. "Let's have 
 - Works with camera mode: heard words go through `send()` like typed ones, and messages leave in the order they were said, so a picture (which takes a second) is never overtaken by the next sentence.
 - Tuning: how long a pause means "your turn" is `patience` in convo.js.
 Tested: npm test; interrupt against the real Claude Code CLI with a scripted local API (about 15 ms, same process); the whole app with a pretend microphone (`tests/windows/convo.js`). NOT tested: Marky's own voice, his GoXLR, his speakers (echo), real game sound, real Claude and ElevenLabs reply times.
+
+## He speaks up first (2026-12-24)
+`src/main/speakup.js`, looked at once a minute by plain code: no Claude usage, only the ElevenLabs characters of what he says (about 100 to 400 for a rundown, once a day).
+- Rundown once a day, 5am to 3pm, when Marky comes back after 3 hours or more away from the PC: calendar, reminders, weather, stuck jobs. Warning 10 minutes before a timed calendar event. Jobs that need him, between 8am and 11pm.
+- Quiet while a full-screen game or film is in front, while live (OBS, then Twitch; if neither can say, an open OBS or Streamlabs window counts as live), in conversation mode, while Claude is working, and when he is away. If Windows can't say, he stays quiet. An event missed because of a game is still mentioned up to 15 minutes after it started.
+- Settings > Speaks up first: Everything / Only what matters (no rundown) / Off; by voice through `pc.js speakup normal|less|off`. Reminders he set himself are not affected.
+Tested: npm test (8 new); the whole app on Linux (Settings choice and the pc.js command change it); `tests/windows/app.js` waits for him to speak up about a stuck job on GitHub's Windows machine. NOT tested: Marky's real calendar, a real stream, his voice saying it.
