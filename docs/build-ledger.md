@@ -178,3 +178,10 @@ Marky's ask: talk back and forth like mates and cut each other off. "Let's have 
 - Works with camera mode: heard words go through `send()` like typed ones, and messages leave in the order they were said, so a picture (which takes a second) is never overtaken by the next sentence.
 - Tuning: how long a pause means "your turn" is `patience` in convo.js.
 Tested: npm test; interrupt against the real Claude Code CLI with a scripted local API (about 15 ms, same process); the whole app with a pretend microphone (`tests/windows/convo.js`). NOT tested: Marky's own voice, his GoXLR, his speakers (echo), real game sound, real Claude and ElevenLabs reply times.
+
+## Pictures on a local model (2026-12-24)
+Marky's reminder that people run Jarvis without Claude. Before: a text-only local model could be sent a camera picture it never saw and make something up, a picture stayed in the conversation for every later turn, and `camera look` / `screen` told the local brain to use a Read tool it doesn't have.
+- `src/main/local.js` now asks whether the model can see (Ollama `/api/show`, LM Studio `/api/v0/models`, llama.cpp `/props`; any other server gets one yellow-over-purple test picture). If his pick can't and Ollama has `qwen2.5vl:7b`, that one answers. If nothing can, he says so and how to fix it, without asking the model.
+- Pictures from `camera look` and `screen` are handed straight to the model. A picture is only sent on the turn it belongs to.
+- Someone who chose a local model no longer hears "Claude isn't answering" when it's the local app that is down.
+Tested: npm test (tests/eyes.test.js, stand-in servers for each kind). NOT tested: a real local model, so how good its answers are is unknown.

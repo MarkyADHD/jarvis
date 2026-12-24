@@ -40,7 +40,8 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   **Microphone on**. PC only for now, and it uses more of your Claude plan and ElevenLabs credit than typing does.
 - **Camera mode:** say "camera on" (or click **Camera**) and show him things: "what's this?", "read this label", "does this look
   right?". Uses your webcam, or your phone's own camera on the phone page. He takes one picture when you ask about something,
-  not a constant feed. Those pictures go to Claude like any image you attach. It switches off when you say "camera off", hide
+  not a constant feed. With a local model he needs one that can see pictures (such as `qwen2.5vl:7b` in Ollama); if yours
+  can't, he says so instead of guessing. With Claude, those pictures go to Claude like any image you attach. It switches off when you say "camera off", hide
   Jarvis, or leave it five minutes.
 - **Use your apps:** "open Notepad and type hello", "click Save", "switch to Spotify", "scroll down". He finds buttons by
   their names, and won't touch the Windows Security window.
