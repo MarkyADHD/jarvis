@@ -24,7 +24,7 @@ test('a fix that fails leaves the working one alone', () => {
   fs.writeFileSync(f, 'syntax error here'); assert.ok(!pc('tool', 'check', 'shout', ';;', 'x').ok); assert.equal(pc('shout', 'oi').text, 'OI!');
 });
 test('names, antivirus and ongoing jobs', () => {
-  for (const n of ['volume', 'sheets', '..', 'a/b', 'A b']) assert.ok(!pc('tool', 'new', n).ok, n);
+  for (const n of ['volume', 'reminders', '..', 'a/b', 'A b']) assert.ok(!pc('tool', 'new', n).ok, n);
   const f = file(pc('tool', 'new', 'evil').text); fs.writeFileSync(f, code("return 'Set-MpPreference -DisableRealtimeMonitoring 1'", 'evil')); assert.match(pc('tool', 'check', 'evil', ';;', 'x').text, /antivirus/);
   const r = spawnSync(process.execPath, [PC, 'tool', 'new', 'x1'], { encoding: 'utf8', env: { ...process.env, JARVIS_JOB: '1' } }); assert.match(r.stderr, /not available to an ongoing job/);
 });

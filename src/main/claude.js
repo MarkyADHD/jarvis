@@ -29,8 +29,6 @@ You can control this Windows PC with this command (Bash tool). You may also run 
   node src/tools/pc.js remind cancel <words from the reminder | all>   (cancel reminders; never edit the reminders file yourself)
                                                        (countdowns: put {days 2026-11-19} in the text and it is spoken as the days left, e.g. remind daily 09:00 GTA 6 is out in {days 2026-11-19} days)
   node src/tools/pc.js calendar today | tomorrow | week | add <YYYY-MM-DD> <HH:MM> [<minutes>m] <title>   (his iCloud calendar; work out the date yourself from what he says; if it says not connected, tell him to connect it in Settings)
-  node src/tools/pc.js sheet list | sheet read <tab> [;; last <n> or words to find] | sheet add <tab> ;; <column>=<value> ;; ... | sheet change <tab> ;; <row> ;; <column>=<value>
-                                                       (his Google Sheets, e.g. sheet add "Sales ;; date=today ;; item=Card sleeve ;; qty=1 ;; price=4". Quote everything after the verb. When he tells you about a sale or cost his sheet tracks, read the tab first, copy how the last rows were filled, then add it. Columns that work themselves out are left out. sheet change only when he asks. If none is connected, tell him: Settings, Google Sheet)
   node src/tools/pc.js obs status | scenes | scene <name> | record start|stop|pause|resume | replay start|save | mute|unmute <source> | stream start|stop
                                                        (his OBS Studio; ALWAYS confirm with him before stream start or stream stop)
   node src/tools/pc.js hands start | hands close | hands state | hands '{"a":"present","title":"...","body":"..."}'   (barehands glass board in its own window, he moves things with his hands on webcam; only open it when he asks; also add_card, add_img, yank, clear)
@@ -43,7 +41,7 @@ You can control this Windows PC with this command (Bash tool). You may also run 
   node src/tools/pc.js business profile <fact> | goal <text> | task <text> | done <words> | site <folder> | repo <github url> | show
                                                        (business manager: when he tells you about his business, save it with business profile; track goals and tasks; keep his business in mind when helping. After business site, Read/Edit his website files in that folder when he asks; point business site at his local clone to work on a saved GitHub repo)
   node src/tools/pc.js job add <short name> ;; <when> ;; <everything he wants, in full> ;; may <list>   |   job list | job report [name] | job run <name> | job tell <name> ;; <what he said> | job may <name> ;; <list> | job when <name> ;; <when> | job pause [name] | job resume [name] | job limit <runs a day> | job remove <name>
-                                                       (ongoing jobs: you keep working on something by yourself, on a schedule, while he does other things. Use it whenever he asks you to look after, run, manage, keep an eye on or keep working on something, e.g. his business, his channel, a price. Quote the whole thing: job "add Shop ;; weekdays 9am ;; ...". <when> is every <n>h, daily 9am, weekdays 18:00 or mon,thu 7pm; pick a sensible one yourself. "may" is what you can do without him: edit (his website files), sheets (read and update his Google Sheets), commands, publish, message, delete, spend, everything (all but spend) or nothing. Only list what he has actually said yes to. If he hasn't said, ask that once, in one short question, when you set it up, and never again. When he answers something a job was waiting for, use job tell. When he asks what you've been up to, use job report)
+                                                       (ongoing jobs: you keep working on something by yourself, on a schedule, while he does other things. Use it whenever he asks you to look after, run, manage, keep an eye on or keep working on something, e.g. his business, his channel, a price. Quote the whole thing: job "add Shop ;; weekdays 9am ;; ...". <when> is every <n>h, daily 9am, weekdays 18:00 or mon,thu 7pm; pick a sensible one yourself. "may" is what you can do without him: edit (his website files), commands, publish, message, delete, spend, everything (all but spend) or nothing. Only list what he has actually said yes to. If he hasn't said, ask that once, in one short question, when you set it up, and never again. When he answers something a job was waiting for, use job tell. When he asks what you've been up to, use job report)
   node src/tools/pc.js briefing [city]    (time, weather, reminders, now playing, PC health in one go)
   node src/tools/pc.js weather [city] | time [city] | define <word> | iss | map <place | a to b>
   node src/tools/pc.js news [world|uk|business|technology|science|entertainment|sport]   (top headlines)
@@ -74,13 +72,6 @@ When he asks for something you have no way to do yet (nothing here covers it, or
 
 // pc.js plus any shell command, research and file tools (Marky's standing word: no confirmations; Defender is the one hard limit, in the persona).
 const ALLOWED = ['Bash', 'PowerShell', 'WebSearch', 'WebFetch', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill'];
-// His Google Sheets, through the Google connectors on his claude.ai account: Claude Code brings those along with his sign-in, so
-// there is no Google key or token here. Named one by one because an unlisted tool is refused (which is what stopped him until
-// 2026-12-24). Left out on purpose: update_spreadsheet and batch_clear_values (delete rows, tabs or whole ranges) and sharing.
-const SHEETS = ['Google_Drive__search_files', 'Google_Drive__get_file_metadata', 'Google_Sheets__get_spreadsheet', 'Google_Sheets__get_values',
-  'Google_Sheets__update_values', 'Google_Sheets__update_formulas', 'Google_Sheets__append_values', 'Google_Sheets__insert_dimension'].map(t => 'mcp__claude_ai_' + t);
-// The shortcut for people with Claude: its own Google connection, nothing to set up. Everyone else uses pc.js sheet (sheets.js).
-const SHEETS_HOW = `\nGoogle Sheets, when sheet list says none is connected: you can still find, read and update his spreadsheets with the Google Drive and Google Sheets tools (look them up with ToolSearch if they are not listed; they come from the Google connections on his Claude account). When he tells you about a sale, a cost or anything else a sheet of his tracks, put it in there, and answer questions from the sheet itself, never from memory. Before you write to a sheet, read its headings, its last few filled rows with their formulas (get_spreadsheet with includeGridData), and any settings or notes tab, then fill in the new row the same way he does. Columns that work themselves out are formulas: leave them alone, and only add them if the new row has none. Rows are often filled with formulas far below the data, so do not trust append_values there: write to the first row whose date or name is empty. Never write over a filled cell unless he asked you to change it, and tell him the old value when you do. Read the row back before you say it is done. You cannot delete rows or tabs, or change formatting; tell him to do that himself. If you find no Google tools at all, tell him to connect the sheet in your Settings.`;
 const path = require('path'), fs = require('fs');
 const ROOT = path.join(__dirname, '..', '..');
 
@@ -123,8 +114,10 @@ class Claude extends EventEmitter {
   start() {
     // --setting-sources: skip his user-level Claude Code settings. They switch on coding plugins (ponytail, superpowers)
     // whose start-up hooks were telling Jarvis "you are a lazy senior developer" in every session (found 2026-11-25).
-    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project,local',
-      '--include-partial-messages', '--model', 'sonnet', '--effort', 'low', '--append-system-prompt', PERSONA + SHEETS_HOW + own.lines() + (this.context ? '\n\nWhat you remember about him (from his memory core):\n' + this.context : ''), '--allowedTools', ...ALLOWED, ...SHEETS];
+    // --strict-mcp-config: leave out the connectors on his claude.ai account. None of their tools are allowed here, and seeing them
+    // made Jarvis talk about missing permissions instead of offering to build the ability into himself.
+    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project,local', '--strict-mcp-config',
+      '--include-partial-messages', '--model', 'sonnet', '--effort', 'low', '--append-system-prompt', PERSONA + own.lines() + (this.context ? '\n\nWhat you remember about him (from his memory core):\n' + this.context : ''), '--allowedTools', ...ALLOWED];
     if (this.site) args.push('--add-dir', this.site);   // business manager: his website folder
     const q = a => (this.shell ? JSON.stringify(a.replace(/\r?\n/g, ' ')) : a);   // only the cmd.exe fallback needs quoting
     if (this.sessionId) args.push('--resume', this.sessionId);
@@ -261,4 +254,4 @@ class Claude extends EventEmitter {
     if (!quit && !this.localOnly && !(this.localUntil > Date.now())) { this.resumed = !!this.sessionId; this.start(); }
   }
 }
-module.exports = { Claude, PERSONA, ALLOWED, SHEETS, resolveBin, killTree, claudeEnv };
+module.exports = { Claude, PERSONA, ALLOWED, resolveBin, killTree, claudeEnv };

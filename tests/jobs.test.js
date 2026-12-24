@@ -76,12 +76,10 @@ test('three failures pause a job; pause and the time limit stop one that is runn
   const t = make('', { sleep: true, maxMs: 200 }), e = t.done(); t.jobs.command('add C ;; daily 9am ;; x'); assert.match((await e).report, /Ran out of time/);
 });
 
-test('only a job allowed sheets gets his Google Sheets, and never the tools that delete', { skip }, async () => {
-  const { jobs, done, read } = make(out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: '1', name: 'mcp__claude_ai_Google_Sheets__update_values', input: { range: 'Sales!A52:F52' } }] } }, { type: 'result', result: 'Added it, sir.' }));
-  let d = done(); jobs.command('add Prints ;; daily 9am ;; keep my sheet right'); await d;
-  assert.match(read('args'), /strict-mcp-config/); assert.doesNotMatch(read('args'), /Google/);
-  d = done(); jobs.command('may prints ;; sheets'); jobs.command('run prints'); const r = await d;
-  assert.deepEqual(r.did, ['changed a Google Sheet at Sales!A52:F52']);
-  assert.doesNotMatch(read('args'), /strict-mcp-config|update_spreadsheet|clear|Bash/); assert.match(read('args'), /ToolSearch[\s\S]*mcp__claude_ai_Google_Sheets__update_values/);
-  assert.match(read('prompt'), /HIS GOOGLE SHEETS/); assert.ok(parseMay('everything').includes('sheets'));
+test('a job saved with a permission that is gone still runs, with the rest of what it may do', { skip }, async () => {
+  const { dir } = make(''), data = path.join(dir, 'data');
+  fs.writeFileSync(path.join(data, 'jobs.json'), JSON.stringify({ jobs: [{ id: 'a', name: 'Prints', when: 'daily 9am', brief: 'x', may: ['sheets', 'edit'], nextAt: '2099-01-01T00:00:00Z' }] }));
+  fs.writeFileSync(path.join(dir, 'out'), out({ type: 'result', result: 'Done, sir.' }));
+  const jobs = new Jobs(data, path.join(dir, 'work'), { bin: path.join(dir, 'claude'), busy: async () => false }), d = new Promise(r => jobs.once('report', r));
+  jobs.command('run prints'); assert.equal((await d).report, 'Done, sir.'); assert.match(jobs.command('list'), /may edit;/);
 });
