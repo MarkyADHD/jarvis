@@ -4,8 +4,9 @@ const { spawn, execFileSync } = require('child_process'), fs = require('fs'), os
 const root = path.join(__dirname, '..', '..'), dir = process.env.JCONVO, wait = ms => new Promise(r => setTimeout(r, ms));
 const LONG = 'Birmingham has more canals than Venice, sir, and rather more shopping trolleys in them, which tells you nearly everything about the place.';
 
-if (process.argv.includes('--version')) { console.log('stand-in'); process.exit(0); }
-if (process.versions.electron) {   // inside the app: only his voice is swapped for a recording
+if (process.versions.electron) {   // inside the app: only his voice is swapped for a recording, and Claude for the stand-in
+  const cp = require('child_process'), real = cp.spawn;   // started directly: through a .cmd, Windows refuses a command line as long as his persona
+  cp.spawn = (bin, args, o) => args?.includes('--append-system-prompt') ? real(process.env.JNODE, [__filename, 'stream-json'], { ...o, shell: false }) : real(bin, args, o);
   const { Speech } = require('../../src/main/voice'), clip = fs.readFileSync(path.join(dir, 'long.wav')), brief = fs.readFileSync(path.join(dir, 'brief.wav'));
   Speech.prototype.speak = async function (t) { const gen = this.gen; await wait(150); return gen === this.gen ? { buf: t.length > 80 ? clip : brief, engine: 'piper' } : null; };
   require('../../src/main/main.js');
@@ -33,10 +34,8 @@ if (process.versions.electron) {   // inside the app: only his voice is swapped 
   put(12, pcmOf(tts('No, that is completely wrong.', 'b.wav'))); put(21, pcmOf(tts('Mum, what are we having for dinner?', 'c.wav'))); put(28, pcmOf(tts('Camera on.', 'd.wav')));
   put(33, pcmOf(tts('What is this in my hand?', 'e.wav'))); put(40, pcmOf(tts('No, you are wrong again.', 'f.wav'))); put(47, pcmOf(tts('Alright, that is all.', 'g.wav')));
   wavFile(path.join(tmp, 'mic.wav'), mic);
-  let bin = path.join(tmp, 'claude.cmd'); fs.writeFileSync(bin, `@"${process.execPath}" "${__filename}" %*\r\n`);
-  if (process.platform !== 'win32') { bin = path.join(tmp, 'claude'); fs.writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${__filename}" "$@"\n`, { mode: 0o755 }); }
   const app = spawn(require('electron'), [__filename, '--no-sandbox', '--remote-debugging-port=9334', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${path.join(tmp, 'mic.wav')}%noloop`],
-    { cwd: root, env: { ...process.env, JCONVO: tmp, JARVIS_USER_DATA: path.join(tmp, 'data'), JARVIS_NO_ELEVENLABS: '1', JARVIS_CLAUDE_BIN: bin } });
+    { cwd: root, env: { ...process.env, JCONVO: tmp, JNODE: process.execPath, JARVIS_USER_DATA: path.join(tmp, 'data'), JARVIS_NO_ELEVENLABS: '1', JARVIS_CLAUDE_BIN: process.execPath } });
   app.stdout.on('data', d => process.stdout.write(d)); app.stderr.on('data', d => /\[renderer\]|\[jarvis\]|Error/.test(d) && process.stderr.write(d));
   let page; for (let i = 0; i < 60 && !page; i++) { await wait(1000); page = await fetch('http://127.0.0.1:9334/json').then(r => r.json()).then(l => l.find(p => /hud\.html/.test(p.url))).catch(() => null); }
   assert.ok(page, 'the HUD never opened');
