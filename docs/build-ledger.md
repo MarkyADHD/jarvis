@@ -296,3 +296,16 @@ Marky: "Different personalities? For example jarvis that swears and is funny and
 - Claude reads his instructions only at start, so an idle one is restarted in the same conversation; one that is answering or has background work is left until it finishes. A note with the next message tells him to change now.
 - Built-in lines keep their wording in every personality; only the sir/boss part changes.
 Tested: npm test (6 new); the whole app on Linux with a stand-in Claude (Settings, `pc.js` in the middle of an answer, name in replies and spoken lines); Settings at desktop and phone size. NOT tested: how a real Claude or local model sounds in each one, the installed app on Windows.
+
+## Routines he is taught (3.17.0, 2026-12-24)
+
+Marky: "routines and stuff jarvis needs to learn himself as we gotta remember people use him for all sorts of stuff", and he thought Jarvis did that already. Tested first (`tests/windows/routine.js`: real brain, pretend PC actions, scratch memory). Claude did learn "when I say bedtime, ..." and ran it in a fresh chat, but once 60 other memories were saved he skipped a step, and after "forget the bedtime routine" he still did it. Local models saved nothing and said "lights off, sir" without doing a thing.
+- Routines have their own note (Routine.md), always first in what he knows, one per set of words. `pc.js remember [routine] When he says <words>: <steps>`; saving the same words again replaces it. New `pc.js forget <words>` for any memory (refuses when more than 3 fit).
+- Claude writes `remember preference 10 ...` without the brackets, and the kind and importance ended up inside the memory: now understood for fact, preference and identity.
+- Something saved in a chat reaches the next new chat straight away; before, only after a restart, a HUD reload or the quiet-time tidy-up.
+- Local brain (`routines.js`): plain code hears teaching, using, listing, forgetting and leaving out a step; the model only does the steps, and is sent back if it did none. Other changes (add, swap) are left to the model with the current routine in front of it.
+- Kept in code: ongoing jobs can't teach a routine or forget anything, nor can a local model in the same go as reading web pages.
+- No presets, and he does not watch for habits by himself.
+Results out of 11: Claude on Marky's PC 7 before, 11 and 11 after. qwen3.5 on GitHub's Windows machine, before: 9b 4, 4b 4, 2b 2 (with a more lenient check). After: 9b 10 then 8, 4b 8 then 10, 2b 7 then 9. In the second run 9b did the first step and only talked about the rest, so a model that stops short of the routine's number of steps is now asked for the next one. With that: 9b 11, 4b 10 (the miss opened Notepad another way, so every step was done), 2b 9. 2b then garbled a routine when asked to list them, so listing is in code too (unit tests only).
+Tested: npm test (4 new). NOT tested: a real voice saying it, real lights, the new-chat refresh in the running app.
+- ponytail: the words must match (small words like "right mate" ignored); a routine called "bedtime" is not started by "time for bed" on a local model. Claude does take close wordings.

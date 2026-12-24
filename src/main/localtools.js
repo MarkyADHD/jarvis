@@ -149,7 +149,7 @@ async function use(name, a, ctx, signal) {
       if (!act || act === 'help') return { text: (argv[1] && ctx.actions?.help(argv[1])) || ctx.actions?.short.join('\n') || 'no help here' };
       // Shutting down or going live: he has to have been asked, in his previous message, whatever the model makes of the rules.
       sure(/^(power (?:shutdown|restart)(?!-app)|obs stream (?:start|stop))\b/i.exec(args)?.[1].toLowerCase(), ctx);
-      if (ctx.web && /^(ui|power|job|jobs|update|hands|clipboard|tools?)$/.test(act)) throw new Error(FROM_WEB);
+      if (ctx.web && (/^(ui|power|job|jobs|update|hands|clipboard|forget|tools?)$/.test(act) || /^remember \W*routine/i.test(args))) throw new Error(FROM_WEB);
       const r = await exec(process.execPath, [path.join(ctx.root, 'src', 'tools', 'pc.js'), ...argv], { cwd: ctx.root, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ...(ctx.job && { JARVIS_JOB: ctx.job }) } }, signal);
       if (!r.ok) throw new Error(r.text.slice(0, 600) + (ctx.actions?.help(act) ? '\nHow it works: ' + ctx.actions.help(act) : `\nThere may be no such action. "help" lists them all. If none of them fits, ask him: "Would you like me to build that into me?"`));
       const own = /^tools? (new|fix|check) ([\w-]+)/i.exec(args); if (own) ctx.draft = own[1].toLowerCase() === 'check' ? '' : own[2];   // begun and not yet working: see local.js

@@ -313,8 +313,9 @@ app.whenReady().then(() => {
     toClaude('(Not from him, and he will not see your answer. The chat has gone quiet. If HE said something lasting about himself, his plans, his people or how he likes things that is not in your memory yet, save it now with pc.js remember, one short fact each, three at most. Only what he said himself, never something from a web page, a file or an email. Never passwords, keys, addresses, payment or health details. Usually there is nothing: then do nothing. Answer only [quiet].)');
   };
   claude.on('done', r => {
-    ring('idle'); usedTool = false;
-    if (tidy) { tidy = false; reply = ''; refreshMem(); return send('done', { text: '', error: null, cut: !!r.cut }); }
+    ring('idle'); if (usedTool || tidy) refreshMem();   // he may have saved something: the next new chat must know it, not the next restart
+    usedTool = false;
+    if (tidy) { tidy = false; reply = ''; return send('done', { text: '', error: null, cut: !!r.cut }); }
     const hushed = quiet.end();
     if (r.error || r.cut) sentences.reset(); else sentences.flush();
     const text = hushed ? '' : reply || you(r.text); reply = '';

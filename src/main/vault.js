@@ -24,10 +24,14 @@ function all() {
   }));
 }
 
+// Routines he has taught ("When he says bedtime: ...") live in one note and are always in the boot context, whatever else is
+// saved. One set of words has one routine, so saving it again replaces it.
+const says = t => norm(t.split(':')[0]);
 function add(kind, importance, text) {
   if (all().some(m => norm(m.text) === norm(text))) return false;
   fs.mkdirSync(DIR, { recursive: true });
   const f = noteFile(kind[0].toUpperCase() + kind.slice(1));
+  if (/^routine$/i.test(kind)) drop('Routine', t => says(t) === says(text));
   if (!fs.existsSync(f)) fs.writeFileSync(f, `# ${path.basename(f, '.md')}\n\n`);
   fs.appendFileSync(f, `- [${importance}] ${text.replace(/\s+/g, ' ')}\n`);
   return true;
@@ -50,6 +54,25 @@ function done(kind, q) {
   return lines.length - keep.length;
 }
 
+// Takes out the bullets of a note that match, and returns them.
+function drop(kind, match) {
+  const lines = read(kind).split(/\r?\n/), hit = l => { const m = LINE.exec(l); return !!m && match(m[2]); }, gone = lines.filter(hit);
+  if (gone.length) fs.writeFileSync(noteFile(kind), lines.filter(l => !hit(l)).join('\n'));
+  return gone.map(l => LINE.exec(l)[2]);
+}
+// "forget bedtime routine": the memories with all of those words in them (or in the note's name). Vague words wipe nothing.
+function forget(q) {
+  const words = norm(q).split(' ').filter(w => w && !/^(the|a|an|my|his|about|that|when|he|i|says?|of|to|routines?)$/.test(w)), only = /\broutines?\b/i.test(q);
+  if (!words.length) throw new Error('forget <words from the memory>');
+  const match = kind => t => { const has = norm(kind + ' ' + t).split(' '); return words.every(w => has.includes(w)); };
+  const find = ks => all().filter(m => ks.includes(m.kind) && match(m.kind)(m.text));
+  let kinds = only ? ['Routine'] : notes(), hits = find(kinds); if (!hits.length) hits = find(kinds = notes());   // an old one, saved as an ordinary memory
+  if (!hits.length) throw new Error(`no memory has all of those words. ${only ? 'His routines:\n' + routines() : 'Closest:\n' + recall(q)}`);
+  if (hits.length > 3) throw new Error(`that fits ${hits.length} memories; use more words from the one he means:\n${hits.slice(0, 10).map(m => '- ' + m.text).join('\n')}`);
+  return kinds.flatMap(k => drop(k, match(k)));
+}
+const routines = () => all().filter(m => m.kind === 'Routine').map(m => '- ' + m.text).join('\n');
+
 // Business manager: the site folder he pointed Jarvis at, from "- [n] Website folder: <path>" in Business.md.
 const website = () => (/Website folder: (.+)$/m.exec(read('Business')) || [])[1]?.trim() || null;
 
@@ -58,9 +81,9 @@ const business = () => ['Business', 'Goals', 'Tasks'].map(n => read(n).trim()).f
 
 // Boot context: Index.md + the most important bullets + what other notes exist.
 function boot(limit = 40) {
-  const top = all().sort((a, b) => b.importance - a.importance).slice(0, limit).map(m => `- ${m.text}`).join('\n');
+  const mine = routines(), top = all().filter(m => m.kind !== 'Routine').sort((a, b) => b.importance - a.importance).slice(0, limit).map(m => `- ${m.text}`).join('\n');
   const biz = business();
-  return [read('Index').trim(), top, biz && 'His business (profile, goals, open tasks):\n' + biz, `Other notes in the vault (pull one with pc.js recall <note>): ${notes().filter(n => n !== 'Index').join(', ')}`]
+  return [mine && 'Routines he taught you (when he says the words, do every step):\n' + mine, read('Index').trim(), top, biz && 'His business (profile, goals, open tasks):\n' + biz, `Other notes in the vault (pull one with pc.js recall <note>): ${notes().filter(n => n !== 'Index').join(', ')}`]
     .filter(Boolean).join('\n\n');
 }
 
@@ -132,7 +155,7 @@ async function moveTo(dataDir, to, ms = 30000) {
   catch (e) { return { ...(await run(['--seed', dataDir, to], ms)), error: e.message }; }
 }
 
-module.exports = { DIR, ROOT, root, all, add, recall, boot, migrate, done, website, business, cached, snapshot, merge, moveTo };
+module.exports = { DIR, ROOT, root, all, add, recall, forget, boot, migrate, done, website, business, cached, snapshot, merge, moveTo };
 
 const [cmd, a, b] = process.argv.slice(2), isMain = require.main === module;
 if (isMain && cmd === '--snapshot') {

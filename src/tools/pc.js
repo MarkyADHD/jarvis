@@ -374,12 +374,15 @@ function run(action, arg = '') {
       if (!/^(on|off|look)$/.test(raw)) throw new Error('camera: look | on | off');
       return require('../main/bridge').call(DATA, 'camera', [raw]);
     case 'remember': {                    // adds to the app's memory core (shown in the HUD, fed to Claude on next start)
-      const m = /^(?:\[(\w+)\]\s*)?(?:(\d{1,2})\s+)?(.+)$/s.exec(raw);
+      const v = require('../main/vault'), bare = /^\[?([a-z]+)\]?[\s:]+(\d{1,2}\s+)?(?=\S)/i.exec(raw), known = k => /^(fact|preference|identity)$/i.test(k);
+      // Claude leaves the brackets off ("preference 10 likes tea"), and the kind and importance then ended up inside the memory.
+      const m = /^(?:\[(\w+)\]\s*)?(?:(\d{1,2})\s+)?(.+)$/s.exec(bare && (known(bare[1]) && bare[2] || /^routine$/i.test(bare[1]) && /^when\b/i.test(raw.slice(bare[0].length))) ? raw.replace(bare[0], `[${bare[1]}] ${bare[2] || ''}`) : raw);
       if (!m || m[3].trim().length < 3) throw new Error('remember [kind] [importance 1-10] <fact>');
       const kind = (m[1] || 'fact').toLowerCase(), imp = Math.min(10, +m[2] || 6);
-      if (!require('../main/vault').add(kind, imp, m[3].trim())) return 'already remembered';
+      if (!v.add(kind, imp, m[3].trim())) return 'already remembered';
       return `remembered in the vault (${kind}, importance ${imp})`;
     }
+    case 'forget': return 'forgotten:\n' + require('../main/vault').forget(raw).join('\n');
     case 'business': {                    // business manager: profile/goal/task/done/site/show, all kept in the memory vault
       const v = require('../main/vault'), [, sub = 'show', rest = ''] = /^(\S+)?\s*([\s\S]*)$/.exec(raw.trim());
       const into = { profile: ['business', 9], goal: ['goals', 8], task: ['tasks', 7] }[sub];
@@ -534,7 +537,7 @@ function run(action, arg = '') {
     case 'tool': case 'tools': return require('../main/owntools').command(raw);   // tools he builds into himself
     default:
       if (require('../main/owntools').has(action)) return require('../main/owntools').run(action, raw, (a, b = '') => (process.env.JARVIS_JOB ? asJob : run)(a, b));
-      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, speakup, personality, phone, mail, clipboard, power, update, tool, twitch, discord, hands, business, job, context, health, doctor, lock, info');
+      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, forget, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, speakup, personality, phone, mail, clipboard, power, update, tool, twitch, discord, hands, business, job, context, health, doctor, lock, info');
   }
 }
 
@@ -543,10 +546,12 @@ const BUILTIN = new Set([...run.toString().matchAll(/case '([\w-]+)':/g)].map(m 
 module.exports = { run, BUILTIN, openApp, comboCodes, VK, APPS, whenMs, whenAt, parseDays, DATA, findApp };
 // Run by one of his ongoing jobs, not by him: it can't change jobs or restart things, and it keeps off the screen, sound
 // and keyboard while he is using the PC.
-const NOT_JOB = ['tool', 'tools', 'job', 'jobs', 'power', 'update', 'lock', 'doctor', 'speakup', 'personality', 'phone', 'mail'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
+const ROUTINE = /^remember \W*routine/i;
+const NOT_JOB = ['forget', 'tool', 'tools', 'job', 'jobs', 'power', 'update', 'lock', 'doctor', 'speakup', 'personality', 'phone', 'mail'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
 async function asJob(action, arg) {
   if (NOT_JOB.includes(action)) throw new Error(`${action} is not available to an ongoing job; ask him in your report`);
   if (action === 'camera') throw new Error('jobs never use the camera');
+  if (ROUTINE.test(`${action} ${arg}`)) throw new Error('only he can teach you a routine');
   if (!SCREEN.includes(action)) return run(action, arg);
   const br = require('../main/bridge');
   if (!(await br.call(DATA, 'job.away'))) throw new Error('he is using the PC, so nothing on screen right now; find another way or leave it for next time');
