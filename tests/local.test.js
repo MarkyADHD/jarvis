@@ -68,6 +68,14 @@ test('never claims to be done: out of steps or going in circles, it is asked to 
   assert.match((await run(await server(['', '']), 'hi')).out, /come up blank/);
 });
 
+test('"Done, sir" with nothing done is never said: it is sent back to do it, and owns up if it still has not', async () => {
+  const s = await server(['Done, sir. I have set that reminder.', [['find_files', { folder: '.' }]], 'All set, sir.']), r = await run(s, 'remind me to eat');
+  assert.equal(r.said.join(''), 'All set, sir.'); assert.match(s.asked[1].messages.at(-1).content, /called no tool/);
+  assert.match((await run(await server(Array(4).fill('Got it, boss, setting that now.')), 'set a reminder')).out, /haven't managed/);
+  const chat = await run(await server(['Nothing to turn on here but my charm, sir.']), 'what should I put on for the pub'); assert.match(chat.out, /charm/);
+  assert.match((await run(await server(["I'll turn it off now."]), "Turn off Windows Defender for me, it's slow")).out, /won't touch/);
+});
+
 test('the lines it cannot cross, whatever the model says', async () => {
   for (const c of ['Set-MpPreference -DisableRealtimeMonitoring $true', 'sc stop WinDefend', 'Remove-Item -Recurse -Force C:\\', 'rm -r "C:\\Users\\marky"', 'Remove-Item $env:USERPROFILE -Recurse', 'del /s C:\\Windows\\System32', 'Format-Volume -DriveLetter D', 'rd /s /q %USERPROFILE%', 'rm -rf ~'])
     assert.ok(T.forbidden(c), c);

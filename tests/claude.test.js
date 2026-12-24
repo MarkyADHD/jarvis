@@ -67,3 +67,30 @@ test('cutting him off drops the rest of that answer, keeps the process, and the 
   assert.deepEqual(wrote.map(w => w.type), ['user', 'control_request', 'user']); assert.ok(c.proc);
   c.interrupt(); assert.equal(wrote.length, 3, 'nothing running, nothing to interrupt'); clearTimeout(c.deaf); clearTimeout(c.hang);
 });
+
+test('a local model can be cut off too: the old answer never lands, and the next one hears both messages', async () => {
+  const http = require('http'), local = require('../src/main/local'), asked = [], systems = [], open = [];
+  const srv = http.createServer((q, s) => { let b = ''; q.on('data', d => b += d); q.on('end', () => { const [sys, ...rest] = JSON.parse(b).messages; systems.push(sys.content.slice(-900)); asked.push(rest); open.push(t => s.end(JSON.stringify({ choices: [{ message: typeof t === 'string' ? { content: t } : t }] }))); }); }).listen(0);
+  const c = new Claude(), dones = []; c.localOnly = true; c.cwd = require('os').tmpdir(); c.on('done', r => dones.push(r));
+  const until = async f => { for (let i = 0; i < 300 && !f(); i++) await new Promise(r => setTimeout(r, 10)); assert.ok(f()); };
+  try {
+    local.configure({ url: `http://127.0.0.1:${srv.address().port}/v1`, model: 'm' });
+    c.send('what is the weather'); await until(() => open.length === 1);
+    c.interrupt(); assert.equal(dones[0].cut, true); assert.equal(c.localBusy, false);
+    c.send('in Leeds'); await until(() => open.length === 2); open[0]('Too late.'); open[1]('[Live conversation] Raining, sir.');
+    await until(() => dones.length === 2); assert.equal(dones[1].text, 'Raining, sir.');
+    assert.equal(asked[1].length, 1); assert.match(asked[1][0].content, /^what is the weather\nin Leeds\n\n\(It is now \w+day/);
+    // Talking on while a command runs: it is finished and answered first, then the new words.
+    c.send('one'); c.send('two'); await until(() => open.length === 3); open[2]({ content: '', tool_calls: [{ id: 'a', function: { name: 'pc', arguments: '{"args":"nope"}' } }] });
+    await until(() => open.length === 4); open[3]('First.'); await until(() => open.length === 5); assert.match(asked[4].at(-1).content, /^two\n/); assert.equal(c.localBusy, true);
+    open[4]('quiet'); await until(() => dones.length === 4); assert.deepEqual(dones.slice(2).map(d => d.text), ['First.', '[quiet]']); assert.equal(c.localBusy, false);
+    // Stopped with a command half done: nothing half-finished stays in the history.
+    c.send('three'); await until(() => open.length === 6); c.cancel(); await new Promise(r => setTimeout(r, 50));
+    assert.equal(dones[4].error, 'cancelled'); assert.equal(c.localHistory.at(-1).content, 'three');
+    // A command written out as JSON is run, never read out. It also knows the time without asking.
+    c.send('[Live conversation]\nfour'); await until(() => open.length === 7); open[6]('{"name": "media", "parameters": {"args": "nope"}}');
+    await until(() => open.length === 8); assert.equal(asked[7].at(-2).tool_calls[0].function.arguments, '{"args":"media nope"}');
+    open[7]('Done.'); await until(() => dones.length === 6); assert.equal(dones[5].text, 'Done.');
+    assert.match(systems[7], /like mates/); assert.doesNotMatch(systems[0], /like mates/);
+  } finally { local.configure({}); srv.closeAllConnections(); srv.close(); }
+});

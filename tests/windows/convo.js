@@ -1,12 +1,15 @@
 // A real back-and-forth on Windows: the whole app, a pretend microphone playing recorded speech, the real voice detector and
 // speech recognition, and a stand-in Claude (this file again) that can be cut off like the real one. node tests/windows/convo.js
+// With "local" behind it: the same talk with no Claude at all, against a stand-in local model server.
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 const root = path.join(__dirname, '..', '..'), dir = process.env.JCONVO, wait = ms => new Promise(r => setTimeout(r, ms));
 const LONG = 'Birmingham has more canals than Venice, sir, and rather more shopping trolleys in them, which tells you nearly everything about the place.';
 
+const answer = said => /dinner/i.test(said) ? '[quiet]' : /wrong/i.test(said) ? 'Oh, piss off.' : LONG;
+
 if (process.versions.electron) {   // inside the app: only his voice is swapped for a recording, and Claude for the stand-in
   const cp = require('child_process'), real = cp.spawn;   // started directly: through a .cmd, Windows refuses a command line as long as his persona
-  cp.spawn = (bin, args, o) => args?.some(a => /^"?--append-system-prompt/.test(a)) ? real(process.env.JNODE, [__filename, 'stream-json'], { ...o, shell: false }) : real(bin, args, o);
+  cp.spawn = (bin, args, o) => !/no-claude-here/.test(bin) && args?.some(a => /^"?--append-system-prompt/.test(a)) ? real(process.env.JNODE, [__filename, 'stream-json'], { ...o, shell: false }) : real(bin, args, o);
   const { Speech } = require('../../src/main/voice'), clip = fs.readFileSync(path.join(dir, 'long.wav')), brief = fs.readFileSync(path.join(dir, 'brief.wav'));
   Speech.prototype.speak = async function (t) { const gen = this.gen; await wait(150); return gen === this.gen ? { buf: t.length > 80 ? clip : brief, engine: 'piper' } : null; };
   require('../../src/main/main.js');
@@ -17,7 +20,7 @@ if (process.versions.electron) {   // inside the app: only his voice is swapped 
     const m = JSON.parse(l);
     if (m.type === 'control_request') { log({ interrupt: !!going }); if (going) { clearTimeout(going); going = null; out({ type: 'result', subtype: 'error_during_execution', is_error: true }); } return; }
     const c = m.message.content, said = typeof c === 'string' ? c : c.at(-1).text; log({ said, pictures: typeof c === 'string' ? 0 : c.length - 1 });
-    const reply = /dinner/i.test(said) ? '[quiet]' : /wrong/i.test(said) ? 'Oh, piss off.' : LONG;
+    const reply = answer(said);
     going = setTimeout(() => { text(reply.slice(0, 4)); text(reply.slice(4) + (reply === LONG ? ' ' + LONG : '')); going = setTimeout(() => { going = null; out({ type: 'result', result: reply }); }, reply === LONG ? 20000 : 100); }, 400);
   });
 } else (async () => {
@@ -34,8 +37,18 @@ if (process.versions.electron) {   // inside the app: only his voice is swapped 
   put(12, pcmOf(tts('No, that is completely wrong.', 'b.wav'))); put(21, pcmOf(tts('Mum, what are we having for dinner?', 'c.wav'))); put(28, pcmOf(tts('Camera on.', 'd.wav')));
   put(33, pcmOf(tts('What is this in my hand?', 'e.wav'))); put(40, pcmOf(tts('No, you are wrong again.', 'f.wav'))); put(47, pcmOf(tts('Alright, that is all.', 'g.wav')));
   wavFile(path.join(tmp, 'mic.wav'), mic);
+  const local = process.argv.includes('local'), data = path.join(tmp, 'data', 'data'); fs.mkdirSync(data, { recursive: true });
+  if (local) {
+    const srv = require('http').createServer((q, r) => { let b = ''; q.on('data', d => b += d); q.on('end', () => {
+      if (!/chat/.test(q.url)) return r.end(JSON.stringify({ data: [{ id: 'stand-in' }], modalities: { vision: true } }));
+      const c = JSON.parse(b).messages.at(-1).content, said = typeof c === 'string' ? c : c[0].text;
+      fs.appendFileSync(path.join(tmp, 'claude.log'), JSON.stringify({ said, pictures: typeof c === 'string' ? 0 : c.length - 1 }) + '\n');
+      setTimeout(() => r.end(JSON.stringify({ choices: [{ message: { content: '[Live conversation] ' + answer(said) } }] })), 600);
+    }); }).listen(0); await new Promise(r => srv.on('listening', r));
+    fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ brain: 'local', localUrl: `http://127.0.0.1:${srv.address().port}/v1`, localModel: 'stand-in' }));
+  }
   const app = spawn(require('electron'), [__filename, '--no-sandbox', '--remote-debugging-port=9334', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${path.join(tmp, 'mic.wav')}%noloop`],
-    { cwd: root, env: { ...process.env, JCONVO: tmp, JNODE: process.execPath, JARVIS_USER_DATA: path.join(tmp, 'data'), JARVIS_NO_ELEVENLABS: '1', JARVIS_CLAUDE_BIN: process.execPath } });
+    { cwd: root, env: { ...process.env, JCONVO: tmp, JNODE: process.execPath, JARVIS_USER_DATA: path.join(tmp, 'data'), JARVIS_NO_ELEVENLABS: '1', JARVIS_CLAUDE_BIN: local ? path.join(tmp, 'no-claude-here') : process.execPath } });
   app.stdout.on('data', d => process.stdout.write(d)); app.stderr.on('data', d => /\[renderer\]|\[jarvis\]|Error/.test(d) && process.stderr.write(d));
   let page; for (let i = 0; i < 60 && !page; i++) { await wait(1000); page = await fetch('http://127.0.0.1:9334/json').then(r => r.json()).then(l => l.find(p => /hud\.html/.test(p.url))).catch(() => null); }
   assert.ok(page, 'the HUD never opened');
@@ -58,8 +71,8 @@ if (process.versions.electron) {   // inside the app: only his voice is swapped 
   check('everything heard once, nothing else', said.length === 7 && /Birmingham/i.test(said[0]) && /wrong/i.test(said[1]) && /dinner/i.test(said[2]));
   check('bangs from a game do not stop him', at(11.9)[2] === true && at(11.9)[1] === 'speaking');
   const stopped = seen.find(s => s[0] > 12 && s[2] === false); check(`talking over him stops him (${stopped ? (stopped[0] - 12).toFixed(1) : '?'} s after the first word)`, stopped && stopped[0] < 14.5);
-  check('Claude is told he was cut off, without a restart', /cut you off while you were saying "Birmingham/.test(said[1]) && got.some(g => g.interrupt));
-  check('words meant for someone else get no answer', !chat.some(c => /quiet\]/.test(c)) && /Camera on/i.test(chat[chat.findIndex(c => /having for dinner/.test(c)) + 1]));
+  check('he is told he was cut off, without a restart', /cut you off while you were saying "Birmingham/.test(said[1]) && (local || got.some(g => g.interrupt)));
+  check('words meant for someone else get no answer', !chat.some(c => /quiet\]|Live conv/.test(c)) && /Camera on/i.test(chat[chat.findIndex(c => /having for dinner/.test(c)) + 1]));
   check('"that is all" ends it and the microphone goes off', at(53)[3] === false && at(53)[4] === 'Conversation' && await js('jarvis.vad(new Float32Array(512))') === null);
   const talk = got.filter(g => g.said);
   check('"camera on" and "what is this" work mid-conversation, one picture', talk[3]?.pictures === 1 && /in my hand/i.test(talk[3].said) && talk.slice(0, 3).every(t => !t.pictures));

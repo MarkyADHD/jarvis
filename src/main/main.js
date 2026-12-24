@@ -254,7 +254,7 @@ app.whenReady().then(() => {
   let convo = false, note = '', usedTool = false;
   // He talked over him. A job already under way (a tool has run) is not thrown away, only the talking stops.
   const cutOff = heard => {
-    speech.cancel(); sentences.reset(); const waiting = claude.busy && !reply;
+    speech.cancel(); sentences.reset(); const waiting = (claude.busy || claude.localBusy) && !reply;
     if (!usedTool) claude.interrupt();
     note = heard ? `He cut you off while you were saying "${heard.slice(0, 200)}"` : waiting ? 'He carried on before you had answered, so take this together with what he said just before' : '';
   };
@@ -381,7 +381,7 @@ app.whenReady().then(() => {
   const toClaude = (text, imgs, extra = '') => {
     const notes = [...did.splice(0).map(d => 'You already did this for him: ' + d), ...news.splice(0), ...(extra ? [extra] : [])];
     if (convo) { notes.unshift('Live conversation' + (note ? '. ' + note : '')); note = ''; }
-    usedTool &&= claude.busy; ring('thinking'); claude.send(notes.length ? `[${notes.join('. ')}]\n${text}` : text, imgs);
+    usedTool &&= claude.busy || claude.localBusy; ring('thinking'); claude.send(notes.length ? `[${notes.join('. ')}]\n${text}` : text, imgs);
   };
   const instantly = async (text, steps) => {
     const t0 = Date.now();
@@ -424,7 +424,7 @@ app.whenReady().then(() => {
     onPhone = !e.sender;
     if (tidy) claude.interrupt();   // he comes first
     db.addChat('user', imgs.length ? `${text}  [${cam === 'look' ? 'camera picture' : imgs.length + ' image(s) attached'}]` : text);
-    if (convo && claude.busy && !usedTool) cutOff('');   // e.g. he spoke up just as Jarvis was about to
+    if (convo && (claude.busy || claude.localBusy) && !usedTool) cutOff('');   // e.g. he spoke up just as Jarvis was about to
     const steps = (!imgs.length || cam === 'look') && !claude.busy && !claude.localBusy && plan(text);
     if (steps) return void instantly(text, steps);
     heard = [...heard.slice(-30), text.slice(0, 500)];

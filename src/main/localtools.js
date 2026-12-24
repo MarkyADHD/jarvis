@@ -163,7 +163,8 @@ async function use(name, a, ctx, signal) {
       return { text: t.length > 9000 ? t.slice(0, 9000) + `\n(cut: the file has ${t.length} characters)` : t || '(empty file)' };
     }
     case 'write_file': {
-      const f = target(a.path), c = String(a.content ?? ''); let old = ''; try { old = fs.readFileSync(f, 'utf8'); } catch {}
+      const f = target(a.path), c = String(a.content ?? ''); if (!path.extname(f) && !fs.existsSync(f)) throw new Error('that is a folder name; give the file a name too, such as ' + path.join(f, 'index.html'));
+      let old = ''; try { old = fs.readFileSync(f, 'utf8'); } catch {}
       // Rewriting a long file from memory and losing half of it is the classic small-model accident.
       if (old.length > 600 && c.length < old.length / 2) throw new Error('that would throw away most of the existing file; use edit_file to change part of it, or a new file name');
       fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, c); return { text: 'saved ' + f };

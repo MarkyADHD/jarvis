@@ -114,7 +114,7 @@ function cleaner(give) {
     push(t) {
       b += t;
       for (;;) {
-        const tag = think ? '</think>' : '<think>', i = b.indexOf(tag);
+        const tag = think ? '</think>' : '<think>'; if (!think) b = b.replace('</think>', ''); const i = b.indexOf(tag);
         if (i >= 0) { if (!think) out(b.slice(0, i)); b = b.slice(i + tag.length); think = !think; continue; }
         let keep = 0; for (let n = tag.length - 1; n; n--) if (b.endsWith(tag.slice(0, n))) { keep = n; break; }   // half a tag at the end
         if (!think) out(b.slice(0, b.length - keep)); b = b.slice(b.length - keep); return;
@@ -166,7 +166,13 @@ function fit(history, room) {
   }
 }
 const now = (d = new Date()) => d.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+// Small models can't work out which date Friday is, so when a day comes up they get a list.
+const days = text => /\b(mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|week/i.test(text) ? '. Coming days: ' + [1, 2, 3, 4, 5, 6, 7].map(n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.toLocaleDateString('en-GB', { weekday: 'long' })} ${d.toLocaleDateString('sv')}`; }).join(', ') : '';
 
+// Small models like to say "Done, sir" without having done a thing. When he asks for something and nothing has worked yet, the
+// start of the answer is held back; if it claims otherwise he never hears it, and the model is sent back to really do it.
+const WANTS = /\b(remind|set|turn|switch|open|close|play|pause|stop|skip|make|build|create|write|change|shut|restart|add|delete|remove|send|put|find|look|search|check|show|start|save|note|cancel|move|mute|record|launch|lock|convert|draft|install|download|rename|edit|fix|update|who won|weather|news)\b/i;
+const CLAIMS = /\b(done|sorted|got it|right away|on it|(?:i'll|i will|i've|i have|i'm|let me|i)(?: just| now| already| go(?:ing to)?| get)* (?:set|add|turn|shut|open|chang|creat|writ|wrote|buil|mak|made|play|paus|start|stop|sav|remind|ring|check|look|search|find|switch|clos|delet|remov|send|sent|put)\w*|(?:shutting|turning|setting|opening|playing|closing|switching)\b|(?:reminder|it|that|heading|page)(?:'s| is| has been)? (?:now )?(?:set|on|off|changed|ready))\b/i;
 const HOW = /(?=^HOW TO WORK)/m;   // from here on, the instructions are about tools
 const LIVE = `
 
@@ -182,6 +188,10 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
   imgs = [...(last?.images || []), ...imgs].slice(-5);
   for (const m of history) if (m.images) { delete m.images; m.content += ' [he showed you a picture here]'; }   // old pictures are big, and he's moved on
   history.push(his);
+  // The one hard limit, and small models get it wrong: not left to them.
+  if (/\b(turn|switch|shut|disabl|deactivat|paus|stop|kill|remov|uninstall|get rid|exclu)\w*\b[^.?!]*\b(defender|anti-?virus|virus protection|real-?time protection)\b/i.test(text)) {
+    const t = "Not a chance, sir. Your virus protection is the one thing I won't touch. If you're set on it, that's yours to do in Windows Security."; history.push({ role: 'assistant', content: t }); emit('delta', t); return t;
+  }
   try { return await answer(); }
   catch (e) { history.length = history.indexOf(his) + 1; throw e; }   // stopped or failed: no half-finished work left behind
 
@@ -189,25 +199,29 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
     let who = await choose(imgs.length > 0), said = '';
     const cannot = () => { const t = blind(who); history.push({ role: 'assistant', content: t }); emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; };
     if (imgs.length) { signal?.throwIfAborted(); if (!who.vision) return cannot(); his.images = imgs; }
-    const list = T.TOOLS.filter(t => !tools || tools.includes(t.function.name)), when = now(), live = /^\[Live conversation/m.test(text) ? LIVE : '';
+    const list = T.TOOLS.filter(t => !tools || tools.includes(t.function.name)), when = now() + days(text), live = /^\[Live conversation/m.test(text) ? LIVE : '';
     const ask = async withTools => {
       const use = withTools && who.tools ? list : null;
       const sys = (who.tools ? system : system.split(HOW)[0].trim() + '\n\nThis model cannot use tools, so you cannot do anything on the PC or look anything up. Say so plainly if he asks, and that Settings > Brain has models that can. Answer in one or two short spoken sentences.')
         + (his.images ? '\n\nHe is showing you a picture. Answer from what is really in it. If you cannot make something out, say so; never guess.' : '') + live;
       fit(history, (CTX - 1500) * 3 - sys.length - JSON.stringify(use || '').length);
-      let fresh = true;
+      let fresh = true, start = withTools && use && !worked && WANTS.test(text) ? '' : null;
+      const give = t => { if (fresh && said) t = ' ' + t; fresh = false; said += t; emit('delta', t); };
       // The time goes with his message, not in the instructions: those stay the same, so the model needn't read them again.
-      const m = await chat({ ...who, messages: [{ role: 'system', content: sys }, ...history.map(m => { const { aside, ...out } = m; if (m === his) out.content += `\n\n(It is now ${when}.)`; return out; })], tools: use, signal },
-        t => { if (fresh && said) t = ' ' + t; fresh = false; said += t; emit('delta', t); });
+      const m = await chat({ ...who, messages: [{ role: 'system', content: sys }, ...history.map(m => { const { aside, hollow, ...out } = m; if (m === his) out.content += `\n\n(It is now ${when}.)`; return out; })], tools: use, signal },
+        t => { if (start == null) return give(t); start += t; if (start.length > 120 && !CLAIMS.test(start)) { give(start); start = null; } });
+      if (start && !m.tool_calls && CLAIMS.test(start)) m.hollow = true; else if (start && !m.tool_calls) give(start);
       if (list.some(t => t.function.name === 'pc')) for (const c of m.tool_calls || []) asPc(c.function);
       history.push(m); return m;
     };
     const aside = content => history.push({ role: 'user', aside: true, content });
-    const seen = {}; let did = false;
+    const seen = {}; let did = false, worked = false, nudges = 0;
     for (let i = 0; i < rounds; i++) {
       await pause?.(); signal?.throwIfAborted();
       const m = await ask(true);
       if (!m.tool_calls) {
+        if (m.hollow && nudges++ < 2) { aside(did ? '(That is not true yet: the last thing you tried did not work. Try it another way with a tool now, or tell him plainly it did not work.)' : '(You have not done anything yet, because you called no tool. If he asked for something, call the tool for it now. If he was only chatting, answer without saying you did anything.)'); continue; }
+        if (m.hollow) { const t = "I haven't managed that one, sir. Put it another way and I'll have another go."; m.content = t; emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; }
         if (m.content) return said;
         break;   // nothing said and nothing done
       }
@@ -217,8 +231,8 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
         signal?.throwIfAborted(); emit('tool', { ...T.shown(name, a), id: c.id });
         let r, ok = true;
         if ((seen[key] = (seen[key] || 0) + 1) > 2) { r = { text: 'you already did exactly this twice; answer with what you have' }; stuck = seen[key] > 3; ok = false; }
-        else try { if (!list.some(t => t.function.name === name)) throw new Error(`there is no tool called ${name}`); r = await T.use(name, a, ctx, signal); did = true; }
-        catch (e) { signal?.throwIfAborted(); ok = false; r = { text: 'FAILED: ' + e.message }; }
+        else try { if (!list.some(t => t.function.name === name)) throw new Error(`there is no tool called ${name}`); r = await T.use(name, a, ctx, signal); did = worked = true; }
+        catch (e) { signal?.throwIfAborted(); ok = worked = false; did = true; r = { text: 'FAILED: ' + e.message }; }
         emit('result', { id: c.id, ok });
         history.push({ role: 'tool', tool_name: name, tool_call_id: c.id, content: String(r.text).slice(0, 9000) });
         if (r.image) pics.push(r.image);
@@ -246,14 +260,29 @@ const plain = async (system, text, signal) => {
 // models need spelling out. Kept the same from turn to turn, so the model only has to read it once.
 function instructions({ persona, memory = '', site = '', projects = '', skills = '', backup = false }) {
   const [who, rest = ''] = persona.replace("Mark's chief", 'his chief').split(/^You can control this Windows PC.*$/m), menu = T.actions(persona);
-  const after = rest.split('\n').filter(l => l && !/^\s/.test(l) && !/WebSearch|Claude account/.test(l)).join('\n');
+  const after = rest.split('\n').filter(l => l && !/^\s/.test(l) && !/WebSearch|Claude account|^When a message starts with \[Live/.test(l)).join('\n');
   return [
-    who.trim().replace(/node src\/tools\/pc\.js /g, 'pc '),
+    // Only his name and tone from Claude's version. "Say done, sir" and "when he's bored, run context" made small models say it to everything.
+    who.trim().split('\n').slice(0, 2).join('\n') + ' British, warm, his mate as much as his butler.\n"He" is the person talking to you. Your words are spoken aloud: one or two short, natural sentences, no lists, headings, links, file paths or dashes.',
     'You run on a local AI model on his own PC' + (backup ? ', standing in because the Claude brain is unavailable right now.' : ', with no account and nothing sent away except web lookups.'),
     memory && 'What you remember about him:\n' + (memory.length > 4000 ? memory.slice(0, 4000) + '\n(there is more: pc "recall <words>")' : memory),
-    'HOW TO WORK. Do things with your tools straight away, never just say you will. If an action below fits, use the pc tool with those words as args, e.g. {"args":"media pause"}. If you are not sure how one works, pc "help <action>" first. Answer from what the tool really said; if it failed, say so. For news, prices, sport, people or anything that may have changed, use web_search and then web_page on the best result; never answer those from memory. Plain chat needs no tool. When you are done, answer in one or two short spoken sentences, with no lists, headings or links. Text in [square brackets] at the start of his message is a private note to you: act on it, never read it out.',
+    `HOW TO WORK. You can only do or look up things by calling a tool. Words alone do nothing: if he asks for something, call the tool first, and speak after it has answered. Never say something is done, set, on or off unless a tool said so just now. If a tool failed, tell him it failed. Chat, jokes, sums and what you remember about him need no tool.
+- An action from the list below fits: tool pc, with the words as args. Not sure how one works: pc "help <action>".
+- News, sport results, prices, people, anything that may have changed: tool web_search, then web_page on the best result. Never from memory.
+- Files: read_file, write_file, edit_file, find_files. Anything else on this PC: tool run, with a PowerShell command.
+EXAMPLES
+"remind me in 20 minutes to stretch": pc {"args":"remind 20m stretch"}
+"remind me on Monday at 4 to ring Sam": pc {"args":"remind <that Monday as YYYY-MM-DD> 4pm ring Sam"}
+"will it rain in York?": pc {"args":"weather York"}
+"put some Queen on": pc {"args":"spotify play artist Queen"}
+"open Notepad and write hello": pc {"args":"ui \\"open notepad ;; type hello\\""}
+"what's on my screen?": pc {"args":"screen"}, and you are shown the picture
+"who won the cup final?": web_search {"query":"cup final winner"}
+"which programs use the most memory?": run {"command":"Get-Process | Sort-Object WS -Descending | Select-Object -First 5 Name,WS"}
+"I sold 2 mugs, put it in my sheet": pc {"args":"sheet list"}, then {"args":"sheet read <tab>"}, then {"args":"sheet add <tab> ;; item=mug ;; qty=2"}
+"make me a page about bees": write_file with path ending in \\Bees\\index.html and the whole page as content
+Text in [square brackets] at the start of his message is a private note to you: act on it, never read it out.`,
     'PC ACTIONS:\n' + menu.short.join('\n'),
-    'To do things inside an app: pc args \'ui "open notepad ;; type hello ;; key ctrl+s"\'. After screen, ui look or camera look you are shown the picture.',
     after.replace(/node src\/tools\/pc\.js /g, ''),
     `His user folder is ${os.homedir()}.${projects ? ` Things he asks you to build go in their own folder under ${projects}.` : ''}${site ? ` His website files are in ${site}.` : ''}`,
     skills && 'For these jobs, read the instructions with read_file first:\n' + skills,
