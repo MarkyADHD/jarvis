@@ -1,6 +1,6 @@
 {
   "name": "jarvis",
-  "version": "3.10.0",
+  "version": "3.10.1",
   "private": true,
   "description": "Jarvis desktop assistant (Electron rebuild, no Python)",
   "main": "src/main/main.js",
@@ -56,15 +56,11 @@
       {
         "from": "jarvis_icon.ico",
         "to": "jarvis_icon.ico"
-      },
-      {
-        "from": "build/icon.png",
-        "to": "build/icon.png"
       }
     ],
     "win": {
       "target": "nsis",
-      "icon": "build/icon.png"
+      "icon": "jarvis_icon.ico"
     },
     "nsis": {
       "oneClick": false,
