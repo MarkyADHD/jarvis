@@ -46,6 +46,11 @@ async function download(from, files) {
   return dir;
 }
 
+// One word gives the model little to go on, so anything this short is also checked against the orders he often gives on their
+// own: how likely is it that he said exactly this? Below SURE it isn't one of them. Measured: 54 orders by 6 British voices
+// scored -9 to 0 (52 above SURE), 90 recordings of real people saying other words -5.9 or lower.
+const ORDERS = ['Pair', 'Stop', 'Skip', 'Mute', 'Unmute', 'Pause', 'Play', 'Next', 'Yes', 'No', 'Louder', 'Quieter', 'Resume', 'Cancel'], SURE = -5.5, SHORT = 1.6 * 16000;
+
 // Parakeet: preprocessor -> encoder (GPU or CPU) -> greedy decode, one sound frame at a time (always CPU: tiny per-step calls).
 async function parakeet(gpu) {
   const ort = require('onnxruntime-node');
@@ -62,13 +67,43 @@ async function parakeet(gpu) {
   const vocab = fs.readFileSync(path.join(dir, 'tokens.txt'), 'utf8').trim().split('\n').map(l => l.slice(0, l.lastIndexOf(' ')));
   const blank = vocab.length - 1;
 
-  async function run(pcm) {
+  // Every way the model may spell an order, with what its decoder makes of it, ready to compare.
+  const zero = () => T('float32', new Float32Array(1280), [2, 1, 640]);
+  // What the last word piece was, and what came before it.
+  const after = (tok, a, b) => dec.run({ targets: T('int32', Int32Array.of(tok), [1, 1]), target_length: T('int32', Int32Array.of(1), [1]), 'states.1': a, 'onnx::Slice_3': b });
+  const pieces = w => { const out = []; for (let s = '▁' + w; s;) { let k = s.length; while (k && !vocab.includes(s.slice(0, k))) k--; if (!k) return null; out.push(vocab.indexOf(s.slice(0, k))); s = s.slice(k); } return out; };
+  const orders = [];
+  for (const word of ORDERS) for (const w of [word, word + '.', word.toLowerCase()]) {
+    const toks = pieces(w); if (!toks) continue;
+    const U = toks.length + 1, all = new Float32Array(640 * U); let d = { states: zero(), 162: zero() };
+    for (let u = 0; u < U; u++) { d = await after(u ? toks[u - 1] : blank, d.states, d['162']); for (let i = 0; i < 640; i++) all[i * U + u] = d.outputs.data[i]; }
+    orders.push({ word, toks, net: T('float32', all, [1, 640, U]) });
+  }
+  // The order he most likely gave, or '' if none fits. Adds up every way of lining the word up with the sound.
+  async function order(outputs, len) {
+    let best = SURE, word = '';
+    for (const c of orders) {
+      const U = c.toks.length + 1, V = blank + 1, o = (await joint.run({ encoder_outputs: outputs, decoder_outputs: c.net })).outputs.data;
+      const plus = (a, b) => { const m = Math.max(a, b); return m === -Infinity ? m : m + Math.log(Math.exp(a - m) + Math.exp(b - m)); };
+      const at = new Array(U).fill(-Infinity); at[0] = 0;
+      for (let t = 0; t < len; t++) for (let u = 0; u < U; u++) {
+        if (at[u] < -60) { at[u] = -Infinity; continue; }
+        const s = (t * U + u) * V; let top = -Infinity, sum = 0;
+        for (let i = 0; i < V; i++) if (o[s + i] > top) top = o[s + i]; for (let i = 0; i < V; i++) sum += Math.exp(o[s + i] - top);
+        const norm = top + Math.log(sum);
+        if (u < U - 1) at[u + 1] = plus(at[u + 1], at[u] + o[s + c.toks[u]] - norm);
+        at[u] += o[s + blank] - norm;
+      }
+      if (at[U - 1] > best) { best = at[U - 1]; word = c.word; }
+    }
+    return word;
+  }
+
+  async function run(pcm, short) {
     const { features, features_lens } = await pre.run({ waveforms: T('float32', pcm, [1, pcm.length]), waveforms_lens: T('int64', BigInt64Array.of(BigInt(pcm.length)), [1]) });
     const { outputs, encoded_lengths } = await enc.run({ audio_signal: features, length: features_lens });
     const [, D, N] = outputs.dims, e = outputs.data, len = Number(encoded_lengths.data[0]), frame = new Float32Array(D), toks = [];
-    const zero = () => T('float32', new Float32Array(1280), [2, 1, 640]);
-    // What the last word piece was, and what came before it.
-    const after = (tok, a, b) => dec.run({ targets: T('int32', Int32Array.of(tok), [1, 1]), target_length: T('int32', Int32Array.of(1), [1]), 'states.1': a, 'onnx::Slice_3': b });
+    if (short) { const w = await order(outputs, len); if (w) return w; }
     const start = await after(blank, zero(), zero());
     // A short word can come out as nothing, a hair behind "no word here". So if nothing was heard, listen for the next best thing.
     for (const lean of [0, 2, 4, 6]) {
@@ -117,11 +152,11 @@ function setMode(m) {
 // silence, the model often hears nothing at all. No voice in there = null, because it makes words up from pure noise.
 const ROOM = 9 * vad.FRAME;   // 0.3 s left either side, so soft first and last sounds survive
 async function speech(pcm) {
-  const p = await vad.scan(pcm).catch(() => null); if (!p) return pcm;
+  const p = await vad.scan(pcm).catch(() => null); if (!p) return { pcm };
   const loud = x => x > 0.3, from = p.findIndex(loud); if (from < 0) return null;
   const part = pcm.subarray(Math.max(0, from * vad.FRAME - ROOM), (p.findLastIndex(loud) + 1) * vad.FRAME + ROOM);
-  if (part.length >= 32000) return part.slice();
-  const out = new Float32Array(32000); out.set(part); return out;
+  if (part.length >= 32000) return { pcm: part.slice() };
+  const out = new Float32Array(32000); out.set(part); return { pcm: out, short: part.length <= SHORT };
 }
 
 // pcm: Float32Array, mono, 16 kHz.
@@ -129,12 +164,12 @@ async function transcribe(pcm) {
   if (!(pcm instanceof Float32Array) || pcm.length < 16000 * 0.3) return '';
   voice().catch(() => {});
   const v = live || await whisper();   // still loading (first run downloads up to 2.4 GB): Whisper covers meanwhile
-  pcm = await speech(pcm); if (!pcm) return '';
-  try { return cleanTranscript(await v.run(pcm)); }
+  const said = await speech(pcm); if (!said) return '';
+  try { return cleanTranscript(await v.run(said.pcm, said.short)); }
   catch (e) {
     if (!v.name.includes('GPU')) throw e;
     console.error('[jarvis] hearing: GPU run failed, switching to CPU:', e.message);   // e.g. driver reset mid-game
-    return cleanTranscript(await (await swap(false)).run(pcm));
+    return cleanTranscript(await (await swap(false)).run(said.pcm, said.short));
   }
 }
 
