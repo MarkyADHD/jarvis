@@ -143,6 +143,11 @@ test('near misses are understood: an action typed into PowerShell, or written ou
   await assert.rejects(T.use('edit_file', { path: 'a.html', old: '<h1>Handle with care</h1>', new: '' }, { cwd: (() => { const d = tmp(); fs.writeFileSync(path.join(d, 'a.html'), 'x\n<h1 class="t">Handle With Care</h1>'); return d; })() }), /closest lines are:\n<h1 class/);
 });
 
+test('an edit with the wrong indentation still lands, once', async () => {
+  const cwd = tmp(), f = path.join(cwd, 'a.html'); fs.writeFileSync(f, '<body>\n    <h1>Old (1)</h1>\n    <p>x</p>\n</body>');
+  await T.use('edit_file', { path: 'a.html', old: '<h1>Old (1)</h1>\n<p>x</p>', new: '<h1>New $& </h1>\n<p>x</p>' }, { cwd }); assert.equal(fs.readFileSync(f, 'utf8'), '<body>\n    <h1>New $& </h1>\n<p>x</p>\n</body>');
+});
+
 test('a job allowed only his sheets gets the sheet actions and no others', async () => {
   await assert.rejects(T.use('pc', { args: 'power sleep' }, { root, cwd: '.', only: ['sheet'] }), /may only use: sheet/);
   const dir = tmp(), s = await server(['Nothing to add, sir.']), jobs = new Jobs(path.join(dir, 'data'), path.join(dir, 'work'), { local: () => true });

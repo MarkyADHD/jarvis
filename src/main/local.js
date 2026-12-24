@@ -251,7 +251,7 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
         let r, ok = true;
         if ((seen[key] = (seen[key] || 0) + 1) > 2) { r = { text: 'you already did exactly this twice; answer with what you have' }; stuck = seen[key] > 3; ok = false; }
         else try { if (!list.some(t => t.function.name === name)) throw new Error(`there is no tool called ${name}`); r = await T.use(name, a, ctx, signal); did = worked = true; }
-        catch (e) { signal?.throwIfAborted(); ok = worked = false; did = true; r = { text: 'FAILED: ' + e.message }; }
+        catch (e) { signal?.throwIfAborted(); ok = false; worked = !!e.ask; did = true; r = { text: 'FAILED: ' + e.message }; }
         emit('result', { id: c.id, ok });
         history.push({ role: 'tool', tool_name: name, tool_call_id: c.id, content: String(r.text).slice(0, 9000) });
         if (r.image) pics.push(r.image);

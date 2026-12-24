@@ -48,9 +48,11 @@ const exec = (bin, args, o, signal) => new Promise(res => execFile(bin, args, { 
   (err, out, se) => res({ ok: !err, text: (String(out || '').trim() || String(se || '').trim() || (err ? (err.killed ? 'gave up after 2 minutes' : err.message) : 'done')) })));
 // Started from PowerShell 7, its module folders come along and break Windows' own PowerShell (no Get-AuthenticodeSignature, for one).
 const psEnv = () => { const e = { ...process.env }; for (const k of Object.keys(e)) if (/^psmodulepath$/i.test(k)) delete e[k]; return e; };
+// PowerShell started like this reports its errors as XML.
+const plainErr = r => r.text.startsWith('#< CLIXML') ? { ...r, text: decode([...r.text.matchAll(/<S S="Error">([\s\S]*?)<\/S>/g)].map(m => m[1]).join('')).replace(/_x000D__x000A_/g, '\n').trim() || 'it failed' } : r;
 const shell = (cmd, o, signal) => process.platform === 'win32'
   ? exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-OutputFormat', 'Text', '-ExecutionPolicy', 'Bypass', '-EncodedCommand',   // encoded: quotes survive as written
-    Buffer.from("$ProgressPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + cmd, 'utf16le').toString('base64')], o, signal)
+    Buffer.from("$ProgressPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + cmd, 'utf16le').toString('base64')], o, signal).then(plainErr)
   : exec('sh', ['-c', cmd], o, signal);
 
 // ---- the web, with no account or key ----
@@ -147,7 +149,7 @@ async function use(name, a, ctx, signal) {
       if (ctx.only && !ctx.only.includes(act.replace(/s$/, ''))) throw new Error('this job may only use: ' + ctx.only.join(', '));
       // Shutting down or going live: he has to have been asked, in his previous message, whatever the model makes of the rules.
       const big = /^(power (?:shutdown|restart)(?!-app)|obs stream (?:start|stop))\b/i.exec(args)?.[1].toLowerCase();
-      if (big && ctx.asked && ctx.asked[big] !== ctx.turn - 1) { ctx.asked[big] = ctx.turn; throw new Error(`not done yet: ask him if he is sure about "${big}", and do it when he says yes`); }
+      if (big && ctx.asked && ctx.asked[big] !== ctx.turn - 1) { ctx.asked[big] = ctx.turn; throw Object.assign(new Error(`not done yet: ask him if he is sure about "${big}", and do it when he says yes`), { ask: true }); }
       if (ctx.web && /^(ui|power|job|jobs|update|hands|clipboard)$/.test(act)) throw new Error(FROM_WEB);
       const r = await exec(process.execPath, [path.join(ctx.root, 'src', 'tools', 'pc.js'), ...argv], { cwd: ctx.root, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ...(ctx.job && { JARVIS_JOB: ctx.job }) } }, signal);
       if (!r.ok) throw new Error(r.text.slice(0, 600) + (ctx.actions?.help(act) ? '\nHow it works: ' + ctx.actions.help(act) : `\nThere may be no such action. "help" lists them all.`));
@@ -176,9 +178,12 @@ async function use(name, a, ctx, signal) {
       fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, c); return { text: 'saved ' + f };
     }
     case 'edit_file': {
-      const f = target(a.path), t = fs.readFileSync(f, 'utf8'), crlf = t.includes('\r\n'), lf = s => String(s ?? '').replace(/\r\n/g, '\n'), body = lf(t), n = a.old ? body.split(lf(a.old)).length - 1 : 0;
+      const f = target(a.path), t = fs.readFileSync(f, 'utf8'), crlf = t.includes('\r\n'), lf = s => String(s ?? '').replace(/\r\n/g, '\n'), body = lf(t); let old = lf(a.old), n = old ? body.split(old).length - 1 : 0;
+      if (!n && old.trim()) {   // right words, wrong spaces or indentation: the usual way small models miss
+        const hits = body.match(new RegExp(old.trim().split(/\s+/).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'g')) || []; n = hits.length; if (n === 1) old = hits[0];
+      }
       if (n !== 1) throw new Error(n ? `that text is in the file ${n} times; include more of what is around it` : 'that exact text is not in the file; copy it exactly.' + (near(body, a.old) ? ' The closest lines are:\n' + near(body, a.old) : ''));
-      const done = body.split(lf(a.old)).join(lf(a.new)); fs.writeFileSync(f, crlf ? done.replace(/\n/g, '\r\n') : done); return { text: 'changed ' + f };
+      const done = body.split(old).join(old === lf(a.old) ? lf(a.new) : lf(a.new).trim()); fs.writeFileSync(f, crlf ? done.replace(/\n/g, '\r\n') : done); return { text: 'changed ' + f };
     }
     case 'find_files': return { text: find(file(a.folder), a.name, a.text) };
     case 'web_search': { ctx.web = true; return { text: await search(a.query, signal) }; }
