@@ -137,8 +137,8 @@ const post = (url, body, signal) => new Promise((ok, fail) => {
   const req = require(url.startsWith('https:') ? 'https' : 'http').request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, signal }, ok);
   req.on('error', fail); req.end(JSON.stringify(body));
 });
-async function chat({ url, model, messages, tools, signal }, give = () => {}) {
-  const oai = isOAI(url), body = { model, messages: oai ? messages.map(toOAI) : messages, stream: true, ...(tools && { tools }), ...(!oai && { think: false, keep_alive: '10m', options: { num_ctx: CTX, temperature: 0.4 } }) };
+async function chat({ url, model, messages, tools, format, signal }, give = () => {}) {
+  const oai = isOAI(url), body = { model, messages: oai ? messages.map(toOAI) : messages, stream: true, ...(tools && { tools }), ...(!oai && format && { format }), ...(!oai && { think: false, keep_alive: '10m', options: { num_ctx: CTX, temperature: 0.4 } }) };
   let r;
   try { r = await post(url + (oai ? '/chat/completions' : '/api/chat'), body, signal); }
   catch (e) { throw signal?.aborted ? e : new Error(`no local AI app is answering at ${url}`); }
@@ -188,7 +188,9 @@ const days = text => /\b(mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|week/i
 const WANTS = /\b(remind|set|turn|switch|open|close|play|pause|stop|skip|make|build|create|write|change|shut|restart|add|delete|remove|send|put|find|look|search|check|show|start|save|note|cancel|move|mute|record|launch|lock|convert|draft|install|download|rename|edit|fix|update|who won|weather|news)\b/i;
 const CLAIMS = /\b(done|sorted|got it|right away|on it|(?:i'll|i will|i've|i have|i'm|let me|i)(?: just| now| already| go(?:ing to)?| get)* (?:set|add|turn|shut|open|chang|creat|writ|wrote|buil|mak|made|play|paus|start|stop|sav|remind|ring|check|look|search|find|switch|clos|delet|remov|send|sent|put)\w*|(?:shutting|turning|setting|opening|playing|closing|switching)\b|(?:reminder|it|that|heading|page)(?:'s| is| has been)? (?:now )?(?:set|on|off|changed|ready))\b/i;
 // "Let me have a look" and then nothing: never the end of an answer, whatever he asked.
-const PROMISES = /\b(?:let me|let's|i'll|i will|i'm going to)(?: just| now| go and| quickly)* (?:take a|have a|check|find|look|search|see what|pull|open|run|grab|fetch)\b/i;
+const PROMISES = /\b(?:let me|let's|i'll|i will|i'm going to)(?: just| now| go and| quickly)* (?:take a|have a|have (?:that|it|your)|check|find|look|search|see what|pull|open|run|grab|fetch|list|get (?:that|it|your))\b|\b(?:give me|just) a (?:moment|minute|sec)|\b(?:one moment|hold on|hang on|bear with me|in no time|in a jiffy)\b/i;
+// The shape of one tool call, for making Ollama give a call and nothing else. "none" is the way out if he was only chatting.
+const CALL = list => ({ anyOf: [...list.map(t => t.function), { name: 'none', parameters: { type: 'object', properties: {} } }].map(f => ({ type: 'object', properties: { name: { const: f.name }, arguments: f.parameters }, required: ['name', 'arguments'] })) });
 // Asked about these, an answer with no tool behind it is made up, however it is worded.
 const LOOKUP = /\b(weather|forecast|headlines|latest news|(?:on )?my screen|(?:disk|free) space|my (?:calendar|reminders|notes|emails?|inbox|spreadsheet|sheet))\b/i, ASKS = /\?\s*$|^\W*(what|how|is|are|will|any|do|does|check|show|read|tell|who|when)\b/i;
 const HOW = /(?=^HOW TO WORK)/m;   // from here on, the instructions are about tools
@@ -218,18 +220,19 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
     const cannot = () => { const t = blind(who); history.push({ role: 'assistant', content: t }); emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; };
     if (imgs.length) { signal?.throwIfAborted(); if (!who.vision) return cannot(); his.images = imgs; }
     const list = T.TOOLS.filter(t => !tools || tools.includes(t.function.name)), when = now() + days(text), live = /^\[Live conversation/m.test(text) ? LIVE : '';
-    const must = !imgs.length && LOOKUP.test(text) && ASKS.test(text); const wants = must || WANTS.test(text), hollow = t => (wants && CLAIMS.test(t)) || PROMISES.test(t); let did = false, worked = false, nudges = 0;
+    const must = !imgs.length && LOOKUP.test(text) && ASKS.test(text); const wants = must || WANTS.test(text), hollow = t => worked ? t.length < 250 && PROMISES.test(t.trim().split(/(?<=[.!?])\s+/).at(-1)) : (wants && CLAIMS.test(t)) || PROMISES.test(t); let did = false, worked = false, nudges = 0, force = false;
     const ask = async withTools => {
       const use = withTools && who.tools ? list : null;
       const sys = (who.tools ? system : system.split(HOW)[0].trim() + '\n\nThis model cannot use tools, so you cannot do anything on the PC or look anything up. Say so plainly if he asks, and that Settings > Brain has models that can. Answer in one or two short spoken sentences.')
         + (his.images ? '\n\nHe is showing you a picture. Answer from what is really in it. If you cannot make something out, say so; never guess.' : '') + live;
       fit(history, (CTX - 1500) * 3 - sys.length - JSON.stringify(use || '').length);
-      let fresh = true, start = withTools && use && !worked ? '' : null;
+      let fresh = true, start = withTools && use ? '' : null;
       const give = t => { if (fresh && said) t = ' ' + t; fresh = false; said += t; emit('delta', t); };
       // The time goes with his message, not in the instructions: those stay the same, so the model needn't read them again.
-      const m = await chat({ ...who, messages: [{ role: 'system', content: sys }, ...history.map(m => { const { aside, hollow, ...out } = m; if (m === his) out.content += `\n\n(It is now ${when}.)`; return out; })], tools: use, signal },
-        t => { if (start == null) return give(t); start += t; if (start.length > (wants ? 120 : 60) && !must && !hollow(start)) { give(start); start = null; } });
-      if (start && !m.tool_calls && ((must && !did) || hollow(start))) m.hollow = true; else if (start && !m.tool_calls) give(start);
+      const m = await chat({ ...who, messages: [{ role: 'system', content: sys }, ...history.map(m => { const { aside, hollow, ...out } = m; if (m === his) out.content += `\n\n(It is now ${when}.)`; return out; })], tools: use, format: force && CALL(list), signal },
+        t => { if (start == null) return give(t); start += t; if (!force && start.length > (wants && !worked ? 120 : 60) && !(must && !did) && !hollow(start)) { give(start); start = null; } });
+      if (force) { if (m.tool_calls?.[0].function.name === 'none') delete m.tool_calls; }
+      else if (start && !m.tool_calls && ((must && !did) || hollow(start))) m.hollow = true; else if (start && !m.tool_calls) give(start);
       if (list.some(t => t.function.name === 'pc')) for (const c of m.tool_calls || []) asPc(c.function);
       history.push(m); return m;
     };
@@ -239,12 +242,22 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
       await pause?.(); signal?.throwIfAborted();
       const m = await ask(true);
       if (!m.tool_calls) {
-        if (m.hollow && nudges++ < 2) { aside(did ? '(That is not true yet: the last thing you tried did not work. Try it another way with a tool now, or tell him plainly it did not work.)' : '(You have not done anything yet, because you called no tool. If he asked for something, call the tool for it now. If he was only chatting, answer without saying you did anything.)'); continue; }
-        if (m.hollow) { const t = wants ? "I haven't managed that one, sir. Put it another way and I'll have another go." : m.content; m.content = t; emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; }
+        const say = t => { emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; }, flop = "I haven't managed that one, sir. Put it another way and I'll have another go.";
+        if (force) {   // still no call: take back the push, and either own up or say what was held back
+          history.splice(-2); const held = history.at(-1);
+          if ((must && !did) || (wants && !worked && CLAIMS.test(held.content))) held.content = flop;
+          return say(held.content);
+        }
+        if (m.hollow) {
+          if (nudges++ >= 4) { m.content = wants ? flop : m.content; return say(m.content); }
+          force = !isOAI(who.url);
+          aside(`(You called no tool, so ${did && !worked ? 'it still has not worked' : 'that has not happened'}. ` + (force ? 'Answer with only the tool call that does it, as JSON: {"name":"...","arguments":{...}}. If he was only chatting, {"name":"none","arguments":{}}.)' : 'If he asked for something, call the tool for it now, or tell him plainly it did not work. If he was only chatting, answer without saying you did anything.)'));
+          continue;
+        }
         if (m.content) return said;
         break;   // nothing said and nothing done
       }
-      let stuck = false; const pics = [];
+      force = false; let stuck = false; const pics = [];
       for (const c of m.tool_calls) {
         const { name, arguments: a } = c.function, key = name + JSON.stringify(a);
         signal?.throwIfAborted(); emit('tool', { ...T.shown(name, a), id: c.id });

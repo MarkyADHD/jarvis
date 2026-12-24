@@ -74,6 +74,9 @@ test('"Done, sir" with nothing done is never said: it is sent back to do it, and
   assert.match((await run(await server(Array(4).fill('Got it, boss, setting that now.')), 'set a reminder')).out, /haven't managed/);
   const s0 = await server(['Cloudy and 3 degrees, sir.', [['pc', { args: 'help weather' }]], 'Dry, sir.']); assert.equal((await run(s0, "what's the weather in Leeds?")).out, 'Dry, sir.');
   const peek = await run(await server(["Let me take a peek at that.", [['pc', { args: 'help info' }]], 'Notepad, sir.']), 'which program is the biggest?'); assert.equal(peek.said.join(''), 'Notepad, sir.');
+  const more = await server([[['pc', { args: 'help sheet' }]], 'Right, let me pull up the Sales tab.', '{"name":"pc","arguments":{"args":"help sheet"}}', 'A teapot, sir.']);
+  assert.equal((await run(more, 'what sold last?')).said.join(''), 'A teapot, sir.'); assert.ok(more.asked[2].format.anyOf.length === 9 && !more.asked[3].format);
+  assert.equal((await run(await server(["I'll take a look at the pub menu myself, sir.", '{"name":"none","arguments":{}}']), 'I fancy a pint')).out, "I'll take a look at the pub menu myself, sir.");
   const chat = await run(await server(['Nothing to turn on here but my charm, sir.']), 'what should I put on for the pub'); assert.match(chat.out, /charm/);
   assert.match((await run(await server(["I'll turn it off now."]), "Turn off Windows Defender for me, it's slow")).out, /won't touch/);
 });
