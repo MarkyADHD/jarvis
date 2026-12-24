@@ -98,6 +98,7 @@ function writtenCall(t) {
   const [, name, args, line] = new RegExp(`^(?:"[^"\\n]*":\\s*)?(${names})\\s*(?:(\\{[\\s\\S]*\\})|([^\\n{]+))$`).exec(s) || [];   // like the examples: pc {"args":"weather"}, or pc weather
   if (args && Object.keys(parse(args)).length) return [{ id: 'w0', function: { name, arguments: parse(args) } }];
   if (line && name === 'pc' && ACTIONS.has(line.trim().split(' ')[0])) return [{ id: 'w0', function: { name, arguments: { args: line.trim() } } }];
+  if (/^[a-z]+( [^\n.?!,]*)?$/.test(s) && s.split(' ').length < 12 && s.includes(' ') && ACTIONS.has(s.split(' ')[0])) return [{ id: 'w0', function: { name: 'pc', arguments: { args: s } } }];   // just: mail latest
   if (!/^[{[]/.test(s)) return null;
   const list = [parse(s)].flat().map(c => c?.function?.name ? c.function : c);
   return list.length && list.every(c => typeof c?.name === 'string' && (c.arguments || c.parameters)) ? list.map((c, i) => ({ id: 'w' + i, function: { name: c.name, arguments: parse(c.arguments ?? c.parameters) } })) : null;
@@ -186,6 +187,8 @@ const days = text => /\b(mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|week/i
 // start of the answer is held back; if it claims otherwise he never hears it, and the model is sent back to really do it.
 const WANTS = /\b(remind|set|turn|switch|open|close|play|pause|stop|skip|make|build|create|write|change|shut|restart|add|delete|remove|send|put|find|look|search|check|show|start|save|note|cancel|move|mute|record|launch|lock|convert|draft|install|download|rename|edit|fix|update|who won|weather|news)\b/i;
 const CLAIMS = /\b(done|sorted|got it|right away|on it|(?:i'll|i will|i've|i have|i'm|let me|i)(?: just| now| already| go(?:ing to)?| get)* (?:set|add|turn|shut|open|chang|creat|writ|wrote|buil|mak|made|play|paus|start|stop|sav|remind|ring|check|look|search|find|switch|clos|delet|remov|send|sent|put)\w*|(?:shutting|turning|setting|opening|playing|closing|switching)\b|(?:reminder|it|that|heading|page)(?:'s| is| has been)? (?:now )?(?:set|on|off|changed|ready))\b/i;
+// "Let me have a look" and then nothing: never the end of an answer, whatever he asked.
+const PROMISES = /\b(?:let me|let's|i'll|i will|i'm going to)(?: just| now| go and| quickly)* (?:take a|have a|check|find|look|search|see what|pull|open|run|grab|fetch)\b/i;
 // Asked about these, an answer with no tool behind it is made up, however it is worded.
 const LOOKUP = /\b(weather|forecast|headlines|latest news|(?:on )?my screen|(?:disk|free) space|my (?:calendar|reminders|notes|emails?|inbox|spreadsheet|sheet))\b/i, ASKS = /\?\s*$|^\W*(what|how|is|are|will|any|do|does|check|show|read|tell|who|when)\b/i;
 const HOW = /(?=^HOW TO WORK)/m;   // from here on, the instructions are about tools
@@ -215,18 +218,18 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
     const cannot = () => { const t = blind(who); history.push({ role: 'assistant', content: t }); emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; };
     if (imgs.length) { signal?.throwIfAborted(); if (!who.vision) return cannot(); his.images = imgs; }
     const list = T.TOOLS.filter(t => !tools || tools.includes(t.function.name)), when = now() + days(text), live = /^\[Live conversation/m.test(text) ? LIVE : '';
-    const must = !imgs.length && LOOKUP.test(text) && ASKS.test(text); let did = false, worked = false, nudges = 0;
+    const must = !imgs.length && LOOKUP.test(text) && ASKS.test(text); const wants = must || WANTS.test(text), hollow = t => (wants && CLAIMS.test(t)) || PROMISES.test(t); let did = false, worked = false, nudges = 0;
     const ask = async withTools => {
       const use = withTools && who.tools ? list : null;
       const sys = (who.tools ? system : system.split(HOW)[0].trim() + '\n\nThis model cannot use tools, so you cannot do anything on the PC or look anything up. Say so plainly if he asks, and that Settings > Brain has models that can. Answer in one or two short spoken sentences.')
         + (his.images ? '\n\nHe is showing you a picture. Answer from what is really in it. If you cannot make something out, say so; never guess.' : '') + live;
       fit(history, (CTX - 1500) * 3 - sys.length - JSON.stringify(use || '').length);
-      let fresh = true, start = withTools && use && !worked && (must || WANTS.test(text)) ? '' : null;
+      let fresh = true, start = withTools && use && !worked ? '' : null;
       const give = t => { if (fresh && said) t = ' ' + t; fresh = false; said += t; emit('delta', t); };
       // The time goes with his message, not in the instructions: those stay the same, so the model needn't read them again.
       const m = await chat({ ...who, messages: [{ role: 'system', content: sys }, ...history.map(m => { const { aside, hollow, ...out } = m; if (m === his) out.content += `\n\n(It is now ${when}.)`; return out; })], tools: use, signal },
-        t => { if (start == null) return give(t); start += t; if (start.length > 120 && !must && !CLAIMS.test(start)) { give(start); start = null; } });
-      if (start && !m.tool_calls && ((must && !did) || CLAIMS.test(start))) m.hollow = true; else if (start && !m.tool_calls) give(start);
+        t => { if (start == null) return give(t); start += t; if (start.length > (wants ? 120 : 60) && !must && !hollow(start)) { give(start); start = null; } });
+      if (start && !m.tool_calls && ((must && !did) || hollow(start))) m.hollow = true; else if (start && !m.tool_calls) give(start);
       if (list.some(t => t.function.name === 'pc')) for (const c of m.tool_calls || []) asPc(c.function);
       history.push(m); return m;
     };
@@ -237,7 +240,7 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
       const m = await ask(true);
       if (!m.tool_calls) {
         if (m.hollow && nudges++ < 2) { aside(did ? '(That is not true yet: the last thing you tried did not work. Try it another way with a tool now, or tell him plainly it did not work.)' : '(You have not done anything yet, because you called no tool. If he asked for something, call the tool for it now. If he was only chatting, answer without saying you did anything.)'); continue; }
-        if (m.hollow) { const t = "I haven't managed that one, sir. Put it another way and I'll have another go."; m.content = t; emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; }
+        if (m.hollow) { const t = wants ? "I haven't managed that one, sir. Put it another way and I'll have another go." : m.content; m.content = t; emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; }
         if (m.content) return said;
         break;   // nothing said and nothing done
       }

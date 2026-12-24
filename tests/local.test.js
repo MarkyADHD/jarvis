@@ -41,8 +41,8 @@ test('the short instructions keep every action, and help gives the full advice b
 });
 
 test('speaks as the answer arrives, hides thinking, and says it straight through', async () => {
-  const r = await run(await server(['<think>hmm, a < b</think>Evening, sir. 3 < 4.']), 'hi');
-  assert.equal(r.out, 'Evening, sir. 3 < 4.'); assert.equal(r.said.join(''), r.out); assert.ok(r.said.length > 2);
+  const r = await run(await server(['<think>hmm, a < b</think>Evening, sir. 3 < 4, and that is about as far as my sums go at this time of night, boss.']), 'hi');
+  assert.equal(r.out, 'Evening, sir. 3 < 4, and that is about as far as my sums go at this time of night, boss.'); assert.equal(r.said.join(''), r.out); assert.ok(r.said.length > 2);
 });
 
 test('an OpenAI-style server: finds its models, streams tool calls, sends results back in its format', async () => {
@@ -73,6 +73,7 @@ test('"Done, sir" with nothing done is never said: it is sent back to do it, and
   assert.equal(r.said.join(''), 'All set, sir.'); assert.match(s.asked[1].messages.at(-1).content, /called no tool/);
   assert.match((await run(await server(Array(4).fill('Got it, boss, setting that now.')), 'set a reminder')).out, /haven't managed/);
   const s0 = await server(['Cloudy and 3 degrees, sir.', [['pc', { args: 'help weather' }]], 'Dry, sir.']); assert.equal((await run(s0, "what's the weather in Leeds?")).out, 'Dry, sir.');
+  const peek = await run(await server(["Let me take a peek at that.", [['pc', { args: 'help info' }]], 'Notepad, sir.']), 'which program is the biggest?'); assert.equal(peek.said.join(''), 'Notepad, sir.');
   const chat = await run(await server(['Nothing to turn on here but my charm, sir.']), 'what should I put on for the pub'); assert.match(chat.out, /charm/);
   assert.match((await run(await server(["I'll turn it off now."]), "Turn off Windows Defender for me, it's slow")).out, /won't touch/);
 });
@@ -135,8 +136,8 @@ test('an ongoing job runs on the local model, kept to its own folder when nothin
 
 test('near misses are understood: an action typed into PowerShell, or written out like the examples', async () => {
   local.instructions({ persona: PERSONA });
-  const s = await server([[['run', { command: 'help weather' }]], [['run', { command: 'note bogus' }]], 'pc note bogus', '"make a note": pc {"args":"note bogus"}', 'No luck, sir.']), r = await run(s, 'hi');
-  assert.deepEqual(r.tools.map(t => t.name), ['PowerShell', 'Bash', 'Bash', 'Bash']); assert.match(r.out, /No luck/);
+  const s = await server([[['run', { command: 'help weather' }]], [['run', { command: 'note bogus' }]], 'pc note bogus', 'note bogus', '"make a note": pc {"args":"note bogus"}', 'No luck, sir.']), r = await run(s, 'hi');
+  assert.deepEqual(r.tools.map(t => t.name), ['PowerShell', 'Bash', 'Bash', 'Bash', 'Bash']); assert.match(r.out, /No luck/);
   const m = /^remind (\S+) 3pm tea$/.exec(T.oneDay('remind Fri 3pm tea', 'remind me on Friday'))[1]; assert.equal(new Date(m + 'T12:00').getDay(), 5); assert.ok(new Date(m + 'T23:59') > new Date());
   assert.equal(T.oneDay('remind friday 3pm tea', 'every Friday'), 'remind friday 3pm tea'); assert.equal(T.oneDay('remind mon,wed 15:00 tea', 'x'), 'remind mon,wed 15:00 tea');
   await assert.rejects(T.use('edit_file', { path: 'a.html', old: '<h1>Handle with care</h1>', new: '' }, { cwd: (() => { const d = tmp(); fs.writeFileSync(path.join(d, 'a.html'), 'x\n<h1 class="t">Handle With Care</h1>'); return d; })() }), /closest lines are:\n<h1 class/);

@@ -24,6 +24,7 @@ const tree = d => { try { return fs.readdirSync(d, { recursive: true }).map(Stri
     const done = new Promise(r => c.once('done', r)); c.send(text, imgs); const r = await done;
     let pass; try { pass = !!(await ok(r.text)); } catch (e) { pass = false; r.text += ' [' + e.message + ']'; } if (!pass) bad++;
     console.log(`${pass ? 'ok    ' : 'FAILED'} "${text}" (first word ${Math.round((first - at) / 1000)} s, all ${Math.round((Date.now() - at) / 1000)} s)\n         ${tools.join('\n         ') || 'no tools'}\n         > ${r.text.replace(/\s+/g, ' ').slice(0, 500)}`);
+    if (!pass) console.log('         ' + c.localHistory.map(m => `${m.role}: ${m.content}${m.tool_calls ? ' ' + JSON.stringify(m.tool_calls.map(t => t.function)) : ''}`.replace(/\s+/g, ' ').slice(0, 300)).join('\n         '));
   };
   const used = re => tools.some(t => re.test(t)), soon = (r, h) => Math.abs(new Date(r.at) - h) < 5 * 60000;
   await ask('Evening mate, how are you doing?', t => t && !tools.length);
