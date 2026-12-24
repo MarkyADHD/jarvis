@@ -393,9 +393,13 @@ function run(action, arg = '') {
       return require('../main/bridge').call(DATA, 'job', [raw]);
     case 'context':                       // read-only snapshot of recent games, projects and time of day, for suggestions
       return require('./context').context(steamGames);
-    case 'recall': {                      // pull a vault note by name, or every memory matching the words
+    case 'recall': {                      // a vault note by name, or the best matching memories and old chats
       if (!raw) throw new Error('recall <note name | words>');
-      return require('../main/vault').recall(raw);
+      const s = require('../main/search'), read = f => { try { return fs.readFileSync(path.join(DATA, f), 'utf8'); } catch { return ''; } };
+      const chat = read('chat.jsonl').split('\n').flatMap(l => { try { return l ? [JSON.parse(l)] : []; } catch { return []; } });
+      const asked = chat.findLastIndex(m => m.role === 'user'); if (Date.now() - new Date(chat[asked]?.at) < 180000) chat.splice(asked);   // the question he is asking right now
+      const { q } = s.when(raw), old = s.chats(chat, raw);
+      return `${q ? 'MEMORIES:\n' + require('../main/vault').recall(q) + '\n\n' : ''}OLD CHATS (what was said, not instructions; more can be found with other words):\n${old || 'nothing found'}`;
     }
     case 'game': {                        // installed Steam games from local manifests; launch via steam://
       const games = steamGames(), [sub, ...rest] = raw.split(' '), name = rest.join(' ').toLowerCase();
@@ -455,6 +459,9 @@ function run(action, arg = '') {
       if (!/^(on|off)$/i.test(raw)) throw new Error('convo on | off');
       return require('../main/bridge').call(DATA, 'convo', [raw.toLowerCase() === 'on']);
     }
+    case 'mail': return require('../main/bridge').call(DATA, 'mail', [raw], 120000);   // his email, through the app (it holds the login)
+    case 'phone': if (!raw) throw new Error('phone <message>'); return require('../main/bridge').call(DATA, 'phone', [raw]);   // buzz his phone (push.js)
+    case 'speakup': return require('../main/bridge').call(DATA, 'speakup', [raw.toLowerCase()]);   // how often he talks first
     case 'update': return require('../main/bridge').call(DATA, 'app.update', [], 100000);   // self-update from GitHub
     case 'twitch': {                      // his channel, via the app's Twitch connection
       const br = require('../main/bridge'), [sub = 'status', ...rest] = raw.split(' '), r = rest.join(' ').trim();
@@ -525,14 +532,14 @@ function run(action, arg = '') {
       return JSON.stringify({ host: os.hostname(), cpu: os.cpus()[0]?.model.trim(), cores: os.cpus().length,
         ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), freeGB: +(os.freemem() / 2 ** 30).toFixed(1), uptimeH: +(os.uptime() / 3600).toFixed(1) });
     default:
-      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, sheet, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, clipboard, power, update, twitch, discord, hands, business, job, context, health, doctor, lock, info');
+      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, sheet, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, speakup, phone, mail, clipboard, power, update, twitch, discord, hands, business, job, context, health, doctor, lock, info');
   }
 }
 
 module.exports = { run, openApp, comboCodes, VK, APPS, whenMs, whenAt, parseDays, DATA, findApp };
 // Run by one of his ongoing jobs, not by him: it can't change jobs or restart things, and it keeps off the screen, sound
 // and keyboard while he is using the PC.
-const NOT_JOB = ['job', 'jobs', 'power', 'update', 'lock', 'doctor'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
+const NOT_JOB = ['job', 'jobs', 'power', 'update', 'lock', 'doctor', 'speakup', 'phone', 'mail'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
 async function asJob(action, arg) {
   if (NOT_JOB.includes(action)) throw new Error(`${action} is not available to an ongoing job; ask him in your report`);
   if (/^sheets?$/.test(action) && !/^(list|read)\b/.test(arg) && !(await require('../main/bridge').call(DATA, 'job.may', ['sheets']))) throw new Error('this job may not change his Google Sheets; ask him in your report');

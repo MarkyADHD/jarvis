@@ -164,7 +164,11 @@ public static class Hands {
 
   static readonly ControlType[] Kinds = { ControlType.Button, ControlType.SplitButton, ControlType.MenuItem, ControlType.TabItem, ControlType.Hyperlink, ControlType.CheckBox,
     ControlType.RadioButton, ControlType.ListItem, ControlType.TreeItem, ControlType.ComboBox, ControlType.Edit, ControlType.Document, ControlType.DataItem };
+  // An app busy drawing itself can answer with a passing error ("Unrecognized error", 1 in 135 folder windows): only looking, so ask again.
   static List<AutomationElement> Controls(Win w) {
+    for (int go = 0; ; go++) try { return Look(w); } catch (Exception x) { if (go == 3 || !(x is COMException || x is ElementNotAvailableException)) throw; Thread.Sleep(100); }
+  }
+  static List<AutomationElement> Look(Win w) {
     var c = new CacheRequest(); foreach (var p in new[] { AutomationElement.NameProperty, AutomationElement.ControlTypeProperty, AutomationElement.BoundingRectangleProperty, AutomationElement.IsPasswordProperty }) c.Add(p);
     using (c.Activate()) {
       var cond = new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty, false), new PropertyCondition(AutomationElement.IsEnabledProperty, true),

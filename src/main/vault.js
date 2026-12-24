@@ -33,12 +33,11 @@ function add(kind, importance, text) {
   return true;
 }
 
-// A note name returns the whole note; anything else returns bullets containing every word.
+// A note name returns the whole note; anything else the best matching bullets, exact words not needed (search.js).
 function recall(q) {
   const hit = notes().find(n => norm(n) === norm(q));
   if (hit) return read(hit);
-  const words = norm(q).split(' ').filter(Boolean);
-  const found = all().filter(m => words.every(w => norm(m.text).includes(w)));
+  const mem = all(), found = require('./search').rank(mem.map(m => `${m.kind} ${m.text}`), q).slice(0, 15).map(x => mem[x.i]);
   return found.length ? found.map(m => `- (${m.kind}) ${m.text}`).join('\n') : `nothing on "${q}". Notes: ${notes().join(', ')}`;
 }
 

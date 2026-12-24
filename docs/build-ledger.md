@@ -179,6 +179,32 @@ Marky's ask: talk back and forth like mates and cut each other off. "Let's have 
 - Tuning: how long a pause means "your turn" is `patience` in convo.js.
 Tested: npm test; interrupt against the real Claude Code CLI with a scripted local API (about 15 ms, same process); the whole app with a pretend microphone (`tests/windows/convo.js`). NOT tested: Marky's own voice, his GoXLR, his speakers (echo), real game sound, real Claude and ElevenLabs reply times.
 
+## He speaks up first (3.10.0, 2026-12-24)
+`src/main/speakup.js`, looked at once a minute by plain code: no Claude usage, only the ElevenLabs characters of what he says (about 100 to 400 for a rundown, once a day).
+- Rundown once a day, 5am to 3pm, when Marky comes back after 3 hours or more away from the PC: calendar, reminders, weather, stuck jobs. Warning 10 minutes before a timed calendar event. Jobs that need him, between 8am and 11pm.
+- Quiet while a full-screen game or film is in front, while live (OBS, then Twitch; if neither can say, an open OBS or Streamlabs window counts as live), in conversation mode, while Claude is working, and when he is away. If Windows can't say, he stays quiet. An event missed because of a game is still mentioned up to 15 minutes after it started.
+- Settings > Speaks up first: Everything / Only what matters (no rundown) / Off; by voice through `pc.js speakup normal|less|off`. Reminders he set himself are not affected.
+Tested: npm test (8 new); the whole app on Linux (Settings choice and the pc.js command change it); `tests/windows/app.js` waits for him to speak up about a stuck job on GitHub's Windows machine. NOT tested: Marky's real calendar, a real stream, his voice saying it.
+
+## Messages to the phone (3.10.0, 2026-12-24)
+`src/main/push.js` sends Web Push straight from the PC (Node's own crypto, no new package), `src/renderer/sw.js` shows it on the phone with the page closed. Free, no account; Apple, Google or Mozilla carry it encrypted. Works with any brain.
+- Switched on per phone: phone page > Settings > Buzz this phone. A test buzz follows at once. iPhone: iOS 16.4 or later, and the page must first be added to the Home Screen. Needs the https (ts.net) address.
+- Sent when he is away from the PC, in a full-screen game or live: reminders, calendar warnings and stuck jobs (jobs not between 11pm and 8am). "Send that to my phone" = `pc.js phone <message>`. Tapping opens the HUD with the message in the chat; that part needs Tailscale on.
+- Keys and phones are kept encrypted in data/push.secret. Messages only ever go to the known push services.
+Tested: npm test; the encryption against the separate http_ece library; the phone page in a phone-sized browser with a stand-in push service (switch on, test buzz, worker shows it, switch off). NOT tested: a real phone, real Apple or Google delivery.
+
+## Memory that searches old chats (3.10.0, 2026-12-24)
+- `pc.js recall <words> [yesterday | last week | friday | since <date>...]` now searches the memory vault and every old chat (chat.jsonl) together. `src/main/search.js`: best match first, word endings and one-letter typos forgiven, question and answer returned together. Plain code on the PC, so it is free and works with any brain. It does not know that two different words mean the same thing; the brain is told to try again with other words.
+- After 15 quiet minutes he is asked once, silently, to save anything lasting Marky said (`tidyUp` in main.js). One short turn on the brain in use, only after a real chat, at most four a day, never in a game or with the Claude allowance low; talking to him stops it. Only what Marky said himself is saved, never secrets.
+Tested: npm test (4 new, including 40,000 old messages); the whole app on Linux with a stand-in Claude: the silent turn is not shown, spoken or logged, and gives way when he speaks. NOT tested: what a real Claude or local model chooses to save, Marky's own chat history.
+
+## Email (3.10.0, 2026-12-24)
+`src/main/mail.js` over IMAP (new package: imapflow, MIT) with an app password, so it needs no Claude account and works with any brain. Settings > Email; the login is encrypted like the others. `pc.js mail unread | latest | search | read | draft | reply`.
+- He can't send, delete or mark as read: mailboxes are opened read-only and drafts go in the Drafts folder. Not available to ongoing jobs. Outlook and Hotmail refuse passwords from apps, and he says so.
+- An email's text never reaches the brain that can run commands. `src/main/ask.js` has it read by a one-off call with no tools (Claude Haiku, or the local model) and passes on the answer, marked as information. Sender names and subjects in lists do reach him, cut short and marked the same way.
+- What is read goes to the brain in use: with Claude that means Anthropic, with a local model it stays on the PC.
+Tested: npm test (5 new); every command against a real mail server (Dovecot) on Linux, including odd characters, attachments, HTML-only mail and a wrong password. NOT tested: a real Gmail or iCloud account, real Claude or a real local model reading an email.
+
 ## Google Sheets (3.8.0, 2026-12-24)
 Marky asked Jarvis to keep his 3D printing sales sheet up to date and was refused: Claude Code already brought along the Google connectors from his claude.ai account, but Jarvis allowed none of their tools, and ongoing jobs switched connectors off entirely.
 - Jarvis may now find, read and fill in Google Sheets (`SHEETS` in claude.js). No Google key or token is stored by Jarvis. Tools that delete rows, tabs or whole ranges, or share files, are left out, so they are refused.
@@ -208,3 +234,6 @@ Marky: "we can't rely on Claude, I want Jarvis available for everyone". `pc.js s
 - Ongoing jobs may read; writing needs `sheets`. Under Claude, a job allowed only `sheets` (no commands) still uses the claude.ai connection, not this.
 - ponytail: one table per tab, starting in column A.
 Tested: npm test (4 new, running the real script against a pretend spreadsheet); the whole app on Linux with a pretend Google that redirects like the real one: copy script, connect, read, add, change, job refused. NOT tested: a real Google Sheet, a real local model choosing the commands.
+
+## Computer control: ask again (3.10.0, pull request 16)
+- 2026-12-24: computer control asks again (up to 3 times, 100 ms apart) when Windows gives a passing error while listing the buttons of an app that is still drawing itself; seen once in 135 folder windows ("Unrecognized error"). The folder test now does 40 goes per run instead of 15.

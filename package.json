@@ -1,6 +1,6 @@
 {
   "name": "jarvis",
-  "version": "3.9.0",
+  "version": "3.10.0",
   "private": true,
   "description": "Jarvis desktop assistant (Electron rebuild, no Python)",
   "main": "src/main/main.js",
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",
+    "imapflow": "^2.15.2",
     "onnxruntime-node": "1.21.0",
     "tsdav": "^2.3.4"
   },
