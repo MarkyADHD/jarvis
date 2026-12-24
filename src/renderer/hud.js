@@ -544,7 +544,7 @@ const Brain = (() => {
     busy = false; bar(null);
     if (p.error) { $('bGo').disabled = false; say('That did not work: ' + p.error, true); if (m.hidden) add('err', 'Setting up my local brain did not work: ' + p.error); return; }
     await again(); say('Done. He is ready.'); $('bPlan').textContent = `Set up with ${p.model}.`;
-    const t = S.status.brain.kind === 'local' ? 'My brain is in, sir. Ask me something.' : 'My local backup brain is ready, sir.'; add('jarvis', t); if (voiceOn) jarvis.say(t);
+    const t = S.status.brain.kind === 'local' ? 'My brain is in, sir. Ask me something.' : 'My local backup brain is ready, sir.'; jarvis.say(t).then(x => add('jarvis', x || t));
   });
   $('bCheck').onclick = async () => { say('Looking for Claude...'); const b = await again(); say(b.kind === 'claude' ? 'Claude is linked.' : 'No Claude Code on this PC yet. If you have just installed it, quit Jarvis from the tray and start him again.', b.kind !== 'claude'); };
   $('bClose').onclick = () => { m.hidden = true; }; m.onclick = e => { if (e.target === m) m.hidden = true; };
@@ -909,7 +909,7 @@ jarvis.onNowPlaying(n => {
 // ---------- settings ----------
 const Settings = (() => {
   const m = $('setModal');
-  const typed = new Set(), SAVED = ['sCity', 'sVoiceId', 'sKey', 'sNlIp', 'sSpId', 'sTwId', 'sTwSecret', 'sDcMute', 'sDcDeaf', 'sDcLeave'];   // fields that wait for Save
+  const typed = new Set(), SAVED = ['sCity', 'sOwn', 'sCallMe', 'sVoiceId', 'sKey', 'sNlIp', 'sSpId', 'sTwId', 'sTwSecret', 'sDcMute', 'sDcDeaf', 'sDcLeave'];   // fields that wait for Save
   const put = (id, v) => { if (!typed.has(id)) $(id).value = v || ''; };   // flipping a switch must not wipe what he's halfway through typing
   const sw = (id, on) => $(id).setAttribute('aria-checked', !!on), isOn = id => $(id).getAttribute('aria-checked') === 'true';
   const linked = (id, on) => { $(id).classList.toggle('linked', !!on); $(id).querySelector('em').textContent = on ? 'Connected' : 'Not connected'; };
@@ -924,6 +924,7 @@ const Settings = (() => {
   $('sClose').onclick = () => { m.hidden = true; };
   async function refresh() {
     const s = await jarvis.getSettings();
+    $('sStyle').replaceChildren(...s.personalities.map(p => opt(p.id, p.name))); $('sStyle').value = s.personality; styles = s.personalities; showStyle(); put('sOwn', s.ownStyle); put('sCallMe', s.callMe);
     put('sCity', s.city); put('sVoiceId', s.voiceId); put('sKey', '');
     $('sKeyState').textContent = s.hasKey ? 'Saved, encrypted' : 'No key saved'; $('sClearKey').hidden = !s.hasKey;
     put('sSpId', s.spotifyClientId); put('sTwId', s.twitchClientId); put('sTwSecret', '');
@@ -946,7 +947,8 @@ const Settings = (() => {
     $('sBrain').value = s.brain; $('sLocalUrl').value = s.localUrl; brain = s; scan();
   }
   // Local brain: list every model the local AI apps on this PC report; picking one saves it straight away.
-  let brain = {};
+  let brain = {}, styles = [];
+  const showStyle = () => { const id = $('sStyle').value; $('sStyleWhat').textContent = styles.find(p => p.id === id)?.blurb || ''; $('ownRow').hidden = id !== 'own'; };
   const opt = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
   async function scan() {
     $('sBrainState').textContent = 'Looking for local models…';
@@ -978,6 +980,10 @@ const Settings = (() => {
   $('sVoice').onclick = async () => { $('voiceChip').click(); setTimeout(refresh, 200); };
   $('sHf').onclick = async () => { await HandsFree.toggle(); refresh(); };
   $('sJump').onclick = () => { jumpIn = !jumpIn; try { localStorage.setItem('jarvis.jump', jumpIn ? 'on' : 'off'); } catch {} sw('sJump', jumpIn); };
+  $('sStyle').onchange = async () => {
+    showStyle(); await jarvis.setSettings({ personality: $('sStyle').value });
+    if ($('sStyle').value === 'own' && !$('sOwn').value.trim()) { $('sOwn').focus(); msg('Describe him, then press Save.'); } else msg('He talks like that from his next reply.');
+  };
   $('sSpeak').onchange = () => jarvis.setSettings({ speakUp: $('sSpeak').value });
   $('sBuzz').onclick = async () => {
     $('sBuzzMsg').textContent = 'One second...'; const r = await jarvis.buzz(!isOn('sBuzz')).catch(e => ({ on: false, msg: 'That didn\'t work: ' + e.message }));
@@ -991,7 +997,7 @@ const Settings = (() => {
     $('sPttKey').value = [...mods, k].join('+'); await jarvis.setSettings({ pttKey: $('sPttKey').value }); msg('Push-to-talk key: ' + $('sPttKey').value);
   };
   $('sSave').onclick = async () => {
-    const r = await jarvis.setSettings({ city: $('sCity').value, voiceId: $('sVoiceId').value, key: $('sKey').value,
+    const r = await jarvis.setSettings({ city: $('sCity').value, ownStyle: $('sOwn').value, callMe: $('sCallMe').value, voiceId: $('sVoiceId').value, key: $('sKey').value,
       nanoleafIp: $('sNlIp').value, spotifyClientId: $('sSpId').value, twitchClientId: $('sTwId').value, twitchSecret: $('sTwSecret').value,
       discord: { mute: $('sDcMute').value, deafen: $('sDcDeaf').value, leave: $('sDcLeave').value } });
     if (r.error) return msg(r.error, true);

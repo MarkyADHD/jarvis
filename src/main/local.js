@@ -222,7 +222,7 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
     let who = await choose(imgs.length > 0), said = '';
     const cannot = () => { const t = blind(who); history.push({ role: 'assistant', content: t }); emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; };
     if (imgs.length) { signal?.throwIfAborted(); if (!who.vision) return cannot(); his.images = imgs; }
-    const list = T.TOOLS.filter(t => !tools || tools.includes(t.function.name)), when = now() + days(text), live = /^\[Live conversation/m.test(text) ? LIVE : '';
+    const list = T.TOOLS.filter(t => !tools || tools.includes(t.function.name)), when = now() + days(text), live = /^\[Live conversation/m.test(text) ? (/^Tone: professional/m.test(system) ? LIVE.replace(', like mates', '') : LIVE) : '';
     const must = !imgs.length && LOOKUP.test(text) && ASKS.test(text); const wants = must || build || WANTS.test(text), hollow = t => !must && OFFER.test(t) ? false : ctx?.draft ? !/\?|\b(can't|cannot|couldn't|didn't|doesn't|isn't|failed|not work\w*)\b/i.test(t) : worked ? t.length < 250 && PROMISES.test(t.trim().split(/(?<=[.!?])\s+/).at(-1)) : (wants && (CLAIMS.test(t) || /\b(i'll|i will|let me|i'm going to|hold your horses)\b/i.test(t))) || PROMISES.test(t); let did = false, worked = false, nudges = 0, force = false;
     const ask = async withTools => {
       const use = withTools && who.tools ? list : null;
@@ -300,7 +300,7 @@ function instructions({ persona, memory = '', site = '', projects = '', skills =
   const after = rest.split('\n').filter(l => l && !/^\s/.test(l) && !/WebSearch|Claude account|^When a message starts with \[Live/.test(l)).join('\n');
   return [
     // Only his name and tone from Claude's version. "Say done, sir" and "when he's bored, run context" made small models say it to everything.
-    who.trim().split('\n').slice(0, 2).join('\n') + ' British, warm, his mate as much as his butler.\n"He" is the person talking to you. Your words are spoken aloud: one or two short, natural sentences, no lists, headings, links, file paths or dashes. His words reach you through speech recognition: if one makes no sense, take it as the word that sounds like it and fits.',
+    who.trim().split('\n').slice(0, 2).join('\n') + (/^You are also his mate/m.test(who) ? ' British, warm, his mate as much as his butler.' : '') + '\n"He" is the person talking to you. Your words are spoken aloud: one or two short, natural sentences, no lists, headings, links, file paths or dashes. His words reach you through speech recognition: if one makes no sense, take it as the word that sounds like it and fits.',
     'You run on a local AI model on his own PC' + (backup ? ', standing in because the Claude brain is unavailable right now.' : ', with no account and nothing sent away except web lookups.'),
     memory && 'What you remember about him:\n' + (memory.length > 4000 ? memory.slice(0, 4000) + '\n(there is more: pc "recall <words>")' : memory),
     `HOW TO WORK. You can only do or look up things by calling a tool. Words alone do nothing: if he asks for something, call the tool first, and speak after it has answered. Never say something is done, set, on or off unless a tool said so just now. If a tool failed, tell him it failed. Chat, jokes and what you remember about him need no tool.

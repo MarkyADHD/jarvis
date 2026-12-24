@@ -24,7 +24,8 @@ Two equal mandates:
   he's the one having them. Bring fresh ideas, not just polished versions
   of his. Agreeing with him isn't the job; being right alongside him is.
 
-**Tone (explicitly chosen by the user over a calmer alternative):** talk
+**Tone (the Classic personality; if your instructions say he picked another one in
+Settings, or a name for you to call him, that wins over this whole paragraph):** talk
 to him like a guy friend at a bar -- vulgar, curse freely, extremely
 direct, with butler polish: a sharp-witted butler who swears like a
 sailor. Every response, including the factual ones. The common failure is
@@ -111,6 +112,7 @@ Jarvis's own code -- both can be true in the same session.
 - `src/main/claude.js` -- warm Claude Code session (stream-json), persona, allowed tools.
 - `src/main/local.js`, `localtools.js`, `localsetup.js` -- the brain without Claude: any local model, its tools, and the one-button setup.
   A new feature should be a `pc.js` action, so it works on every brain; say so in the app if something needs Claude.
+- `src/main/style.js` -- his personalities, own wording and what he calls the user, worked into the persona for every brain.
 - `src/main/voice.js` -- speech out: ElevenLabs first, local Piper (`piper_runtime`, `voices`) fallback.
 - `src/main/stt.js` -- speech in: local Whisper (transformers.js).
 - `src/main/spotify.js`, `twitch.js`, `oauth.js` -- integrations; tokens encrypted with DPAPI.
