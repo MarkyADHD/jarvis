@@ -725,7 +725,7 @@ const JobsUI = (() => {
     b.append(act('Run now', 'run', j.id), act(j.paused ? 'Resume' : 'Pause', j.paused ? 'resume' : 'pause', j.id), ...(window.PHONE ? [] : [act('Open folder', 'open', j.id)]), rm);
     d.append(b); return d;
   }
-  const open = new Set(), MAY = { edit: 'edit your website files', commands: 'use this PC', publish: 'publish things', message: 'message people', delete: 'delete files', spend: 'spend money' };
+  const open = new Set(), MAY = { edit: 'edit your website files', sheets: 'update your Google Sheets', commands: 'use this PC', publish: 'publish things', message: 'message people', delete: 'delete files', spend: 'spend money' };
   async function refresh() {
     const v = await jarvis.jobs?.().catch(() => null); if (!v?.jobs) return;   // phone talking to an older app
     const needs = v.jobs.some(j => j.log[0]?.needs), busy = v.jobs.some(j => /^working/.test(j.state));

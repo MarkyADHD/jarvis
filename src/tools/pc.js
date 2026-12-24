@@ -502,7 +502,7 @@ function run(action, arg = '') {
     case 'hands': return hands(raw);      // barehands board (Jared Rhodenizer, AGPL-3.0, vendored in barehands/)
     case 'ui': {                          // his hands: "<step> ;; <step>", done by the app's always-open helper (src/main/hands.js)
       if (!raw) throw new Error('ui "<step> ;; <step> ..."');
-      return require('../main/bridge').call(DATA, 'ui', [raw], 60000);
+      return require('../main/bridge').call(DATA, 'ui', [raw], 60000 + 20 * raw.length);
     }
     case 'lock':
       spawn('rundll32.exe', ['user32.dll,LockWorkStation'], { detached: true, stdio: 'ignore' }).unref(); return 'locking the PC';

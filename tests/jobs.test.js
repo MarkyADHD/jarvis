@@ -75,3 +75,13 @@ test('three failures pause a job; pause and the time limit stop one that is runn
   assert.match(s.jobs.command('report'), /Stopped before it finished/);
   const t = make('', { sleep: true, maxMs: 200 }), e = t.done(); t.jobs.command('add C ;; daily 9am ;; x'); assert.match((await e).report, /Ran out of time/);
 });
+
+test('only a job allowed sheets gets his Google Sheets, and never the tools that delete', { skip }, async () => {
+  const { jobs, done, read } = make(out({ type: 'assistant', message: { content: [{ type: 'tool_use', id: '1', name: 'mcp__claude_ai_Google_Sheets__update_values', input: { range: 'Sales!A52:F52' } }] } }, { type: 'result', result: 'Added it, sir.' }));
+  let d = done(); jobs.command('add Prints ;; daily 9am ;; keep my sheet right'); await d;
+  assert.match(read('args'), /strict-mcp-config/); assert.doesNotMatch(read('args'), /Google/);
+  d = done(); jobs.command('may prints ;; sheets'); jobs.command('run prints'); const r = await d;
+  assert.deepEqual(r.did, ['changed a Google Sheet at Sales!A52:F52']);
+  assert.doesNotMatch(read('args'), /strict-mcp-config|update_spreadsheet|clear|Bash/); assert.match(read('args'), /ToolSearch[\s\S]*mcp__claude_ai_Google_Sheets__update_values/);
+  assert.match(read('prompt'), /HIS GOOGLE SHEETS/); assert.ok(parseMay('everything').includes('sheets'));
+});
