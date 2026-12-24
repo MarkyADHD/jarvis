@@ -69,5 +69,7 @@ jobs:
     strategy: { fail-fast: false, matrix: { m: ["qwen3:8b", "llama3.2:3b"] } }
     steps:
       - uses: actions/checkout@v4
-      - run: curl -fsSL https://ollama.com/install.sh | sh && sleep 3 && ollama pull ${{ matrix.m }}
-      - run: node tests/trial.js ${{ matrix.m }}
+      - run: curl -fsSL https://ollama.com/install.sh | sh > /dev/null 2>&1
+      - run: |
+          (ollama serve > /dev/null 2>&1 &) ; sleep 5; ollama pull ${{ matrix.m }} > /dev/null 2>&1
+          node tests/trial.js ${{ matrix.m }}
