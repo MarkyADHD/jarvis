@@ -87,7 +87,7 @@ const BACKUP_LINE = "Heads up, boss, the Claude brain isn't answering, so I'm on
 const SIGNED_OUT = "Heads up, boss, my Claude sign-in has expired. Open a terminal, type claude, and sign in again, so I'm on the local backup until you do.";
 const NOT_FOUND ='Claude Code not found. Install it and run `claude` once to sign in.';
 class Claude extends EventEmitter {
-  constructor(bin = process.env.JARVIS_CLAUDE_BIN || 'claude') { super(); Object.assign(this, resolveBin(bin)); this.sessionId = null; this.proc = null; this.gen = 0; }
+  constructor(bin = process.env.JARVIS_CLAUDE_BIN || 'claude') { super(); Object.assign(this, resolveBin(bin)); this.sessionId = null; this.proc = null; this.localStops = new Set(); }
 
   // Setup state for the UI: is the CLI installed and runnable?
   status() {
@@ -185,28 +185,34 @@ class Claude extends EventEmitter {
     return true;
   }
 
+  // Turns queue: he may talk on while a command from the last one is still running, and that answer still comes.
   async local(text, imgs, announce = '') {
-    const gen = ++this.gen; this.busy = false; this.localBusy = true;
+    const stop = new AbortController(), before = this.localLine; let next; this.localLine = new Promise(r => { next = r; });
+    this.localStops.add(stop); this.busy = false; this.localBusy = true;
     this.localHistory ||= [];
     const system = PERSONA + (this.context ? '\n\nWhat you remember about him (from his memory core):\n' + this.context : '');
     let out;
     try {
-      out = await require('./local').turn({ text, imgs, system, history: this.localHistory, cwd: this.cwd || ROOT, primary: this.localOnly }, (ev, p) => gen === this.gen && this.emit(ev, p));
-      if (announce) out = announce + ' ' + out;
+      await before; stop.signal.throwIfAborted();
+      out = await require('./local').turn({ text, imgs, system, history: this.localHistory, cwd: this.cwd || ROOT, primary: this.localOnly, signal: stop.signal }, (ev, p) => !stop.signal.aborted && this.emit(ev, p));
+      // Small models like to read our own [notes] back to him, or forget the brackets round [quiet].
+      out = out.replace(/^\s*\[(?!quiet\b)[^\]]*\]\s*/i, ''); if (/^\W*quiet\W*$/i.test(out)) out = '[quiet]';
+      if (announce) out = announce + (out === '[quiet]' ? '' : ' ' + out);
     } catch (e) {
       out = announce === SIGNED_OUT ? SIGNED_OUT.replace(/, so .*$/, '.') : "Sorry boss, my brain's offline. Claude isn't answering and the local backup won't start, but the HUD buttons still work.";
-      console.log('[jarvis] local brain failed:', e.message);
-    }
-    if (gen !== this.gen) return;   // cancelled meanwhile
-    this.localBusy = false;
+      if (!stop.signal.aborted) console.log('[jarvis] local brain failed:', e.message);
+    } finally { next(); }
+    if (stop.signal.aborted) return;   // cancelled meanwhile
+    this.localStops.delete(stop); this.localBusy = this.localStops.size > 0;
     this.emit('delta', out);
     this.emit('done', { text: out, error: null });
   }
+  stopLocal() { for (const s of this.localStops) s.abort(); this.localStops.clear(); this.localBusy = false; }
 
   // Conversation mode: he talked over the answer. Drops this turn but keeps the process, so the next answer comes as fast as
   // ever (cancel() below kills it, which costs a cold start). What was already said stays in Claude's memory of the chat.
   interrupt() {
-    if (this.localBusy) { this.localBusy = false; this.gen++; this.emit('done', { text: '', error: null, cut: true }); return; }
+    if (this.localBusy) { this.stopLocal(); this.emit('done', { text: '', error: null, cut: true }); return; }
     if (!this.proc || !this.busy) return;
     this.busy = false; this.muted = true; clearTimeout(this.hang);
     this.proc.stdin.write(JSON.stringify({ type: 'control_request', request_id: 'cut' + Date.now(), request: { subtype: 'interrupt' } }) + '\n');
@@ -222,7 +228,7 @@ class Claude extends EventEmitter {
   // Esc and the Stop button used to kill the idle warm process too, so the next message paid a cold start.
   // quit = the app is closing or the conversation is being dropped: always kill, never restart.
   cancel(quit = false) {
-    if (this.localBusy) { this.localBusy = false; this.gen++; this.emit('done', { text: '', error: 'cancelled' }); }
+    if (this.localBusy) { this.stopLocal(); this.emit('done', { text: '', error: 'cancelled' }); }
     if (!this.proc || (!quit && !this.busy && !this.jobs)) return;
     killTree(this.proc); this.proc = null; this.jobs = 0;
     if (this.busy) { this.busy = false; this.emit('done', { text: '', error: 'cancelled' }); }

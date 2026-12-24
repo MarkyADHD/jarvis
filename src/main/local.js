@@ -13,17 +13,18 @@ const BACKUP = '\n\nRIGHT NOW you are running on your local backup brain because
 const NOTE = `
 If a command above fits (time, weather, music, lights, news, reminders...), call the tool straight away and answer from its result; never say "one moment" or "I'll check" without calling it. To use one, call the pc tool with everything after "node src/tools/pc.js", e.g. {"args":"media pause"} or {"args":"weather"} (leave the city out unless he names one, it auto-locates).
 You have NO web search, file editing, PowerShell or Bash this way. If he asks for those, say plainly the local brain can't do that and the Claude brain can.
-Keep replies to one or two short spoken sentences.`;
+Keep replies to one or two short spoken sentences.
+Text in [square brackets] at the start of his message is a private note to you: act on it, never read it out.`;
 const TOOLS = [{ type: 'function', function: { name: 'pc', description: 'Run one Jarvis PC command (the words after node src/tools/pc.js)',
   parameters: { type: 'object', properties: { args: { type: 'string' } }, required: ['args'] } } }];
 
 // "thumbnail \"My title\" latest" -> ['thumbnail', 'My title', 'latest'] (no shell involved)
 const split = s => (String(s).match(/'[^']*'|"[^"]*"|\S+/g) || []).map(a => /^(['"]).*\1$/.test(a) ? a.slice(1, -1) : a);
 
-function pc(args, cwd) {
+function pc(args, cwd, signal) {
   const argv = split(String(args).replace(/^node\s+src[\\/]tools[\\/]pc\.js\s*/, ''));
   return new Promise(res => execFile(process.execPath, [path.join(cwd, 'src', 'tools', 'pc.js'), ...argv],
-    { cwd, timeout: 120000, windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } },
+    { cwd, signal, timeout: 120000, windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } },
     (err, out, se) => res(String(out || '').trim() || String(se || '').trim() || (err ? err.message : 'done'))));
 }
 
@@ -33,12 +34,13 @@ const toOAI = m => m.images ? { role: m.role, content: [{ type: 'text', text: m.
   : m.role === 'tool' ? { role: 'tool', tool_call_id: m.tool_call_id || 'call_0', content: m.content } : { role: m.role, content: m.content };
 const parse = a => { try { return typeof a === 'string' ? JSON.parse(a) : a || {}; } catch { return {}; } };
 
-async function chat({ model, messages, tools }) {
+async function chat({ model, messages, tools, signal }) {
   const oai = isOAI(cfg.url);
   const body = oai ? { model, messages: messages.map(toOAI), tools, stream: false }
     : { model, messages, tools, stream: false, think: false, keep_alive: '30m', options: { num_ctx: 8192 } };
-  const post = () => fetch(cfg.url + (oai ? '/chat/completions' : '/api/chat'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const post = () => fetch(cfg.url + (oai ? '/chat/completions' : '/api/chat'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
   let r; try { r = await post(); } catch (e) {
+    if (signal?.aborted) throw e;
     if (oai) throw new Error(`no local AI server answering at ${cfg.url}`);
     spawn('ollama', ['serve'], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref();   // Ollama not running: start it once and retry
     await new Promise(ok => setTimeout(ok, 4000)); r = await post();
@@ -64,21 +66,28 @@ async function models(extra) {
 
 // One turn. history is kept by the caller (array of {role, content}); emit(event, payload) mirrors Claude's events.
 // primary = the local model is his chosen brain, not a stand-in for Claude.
-async function turn({ text, imgs = [], system, history, cwd, primary }, emit) {
-  history.push(imgs.length ? { role: 'user', content: text, images: imgs } : { role: 'user', content: text });
-  while (history.length > 16) history.shift();
+async function turn({ text, imgs = [], system, history, cwd, primary, signal }, emit) {
+  // He was cut off, or carried on, before the last one was answered: one message, since many models refuse two in a row.
+  const last = history.at(-1)?.role === 'user' ? history.pop() : null, said = { role: 'user', content: (last ? last.content.slice(-4000) + '\n' : '') + text };
+  imgs = [...(last?.images || []), ...imgs].slice(-5); if (imgs.length) said.images = imgs;
+  if (!cfg.model) for (const h of history) delete h.images;   // the default text model can't take the pictures the default vision model answered
+  history.push(said);
+  while (history.length > 16 || history[0].role !== 'user') history.shift();   // never starts halfway through a command
   const sys = { role: 'system', content: system + (primary ? '\n' : BACKUP) + NOTE };
-  for (let i = 0; i < 5; i++) {   // ponytail: 5 tool rounds max per turn, plenty for voice commands
-    // ponytail: a chosen model also gets the images; a text-only pick just can't see them
-    const m = await chat(imgs.length ? { model: cfg.model || VISION, messages: [sys, ...history] }
-      : { model: cfg.model || MODEL, messages: [sys, ...history], tools: TOOLS });
-    history.push(m);
-    if (!m.tool_calls?.length) return (m.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
-    for (const c of m.tool_calls) {
-      emit('tool', { name: 'Bash', input: { command: 'node src/tools/pc.js ' + c.function.arguments?.args } });
-      history.push({ role: 'tool', tool_name: 'pc', tool_call_id: c.id, content: (await pc(c.function.arguments?.args || '', cwd)).slice(0, 4000) });
+  try {
+    for (let i = 0; i < 5; i++) {   // ponytail: 5 tool rounds max per turn, plenty for voice commands
+      // ponytail: a chosen model also gets the images; a text-only pick just can't see them
+      const m = await chat(imgs.length ? { model: cfg.model || VISION, messages: [sys, ...history], signal }
+        : { model: cfg.model || MODEL, messages: [sys, ...history], tools: TOOLS, signal });
+      history.push(m);
+      if (!m.tool_calls?.length) return (m.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+      for (const c of m.tool_calls) {
+        emit('tool', { name: 'Bash', input: { command: 'node src/tools/pc.js ' + c.function.arguments?.args } });
+        history.push({ role: 'tool', tool_name: 'pc', tool_call_id: c.id, content: (await pc(c.function.arguments?.args || '', cwd, signal)).slice(0, 4000) });
+        signal?.throwIfAborted();
+      }
     }
-  }
+  } catch (e) { history.length = history.indexOf(said) + 1; throw e; }   // stopped or failed: no half-finished commands left behind
   return 'Done, sir.';
 }
 module.exports = { turn, split, models, configure, toOAI, MODEL };
