@@ -194,7 +194,7 @@ you can do it here:
 
 **[❤️ streamelements.com/markyadhd/tip](https://streamelements.com/markyadhd/tip)**
 
-There's also [buymeacoffee.com/markyadhd](https://buymeacoffee.com/markyadhd). Entirely optional, always appreciated, never required.
+Entirely optional, always appreciated, never required.
 
 ## Credits & Help
 
