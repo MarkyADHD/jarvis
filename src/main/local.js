@@ -97,7 +97,7 @@ function writtenCall(t) {
   const s = t.replace(/<\/?tool_call>|^```\w*|```$/gm, '').trim(), names = T.TOOLS.map(x => x.function.name).join('|');
   const [, name, args, line] = new RegExp(`^(?:"[^"\\n]*":\\s*)?(${names})\\s*(?:(\\{[\\s\\S]*\\})|([^\\n{]+))$`).exec(s) || [];   // like the examples: pc {"args":"weather"}, or pc weather
   if (args && Object.keys(parse(args)).length) return [{ id: 'w0', function: { name, arguments: parse(args) } }];
-  if (line && name === 'pc' && ACTIONS.has(line.trim().split(' ')[0])) return [{ id: 'w0', function: { name, arguments: { args: line.trim() } } }];
+  const words = (line || '').trim().replace(/^"(.*)"$/, '$1'); if (name === 'pc' && ACTIONS.has(words.split(' ')[0])) return [{ id: 'w0', function: { name, arguments: { args: words } } }];
   if (/^[a-z]+( [^\n.?!,]*)?$/.test(s) && s.split(' ').length < 12 && s.includes(' ') && ACTIONS.has(s.split(' ')[0])) return [{ id: 'w0', function: { name: 'pc', arguments: { args: s } } }];   // just: mail latest
   if (!/^[{[]/.test(s)) return null;
   const list = [parse(s)].flat().map(c => c?.function?.name ? c.function : c);
@@ -220,7 +220,7 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
     const cannot = () => { const t = blind(who); history.push({ role: 'assistant', content: t }); emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; };
     if (imgs.length) { signal?.throwIfAborted(); if (!who.vision) return cannot(); his.images = imgs; }
     const list = T.TOOLS.filter(t => !tools || tools.includes(t.function.name)), when = now() + days(text), live = /^\[Live conversation/m.test(text) ? LIVE : '';
-    const must = !imgs.length && LOOKUP.test(text) && ASKS.test(text); const wants = must || WANTS.test(text), hollow = t => worked ? t.length < 250 && PROMISES.test(t.trim().split(/(?<=[.!?])\s+/).at(-1)) : (wants && CLAIMS.test(t)) || PROMISES.test(t); let did = false, worked = false, nudges = 0, force = false;
+    const must = !imgs.length && LOOKUP.test(text) && ASKS.test(text); const wants = must || WANTS.test(text), hollow = t => worked ? t.length < 250 && PROMISES.test(t.trim().split(/(?<=[.!?])\s+/).at(-1)) : (wants && (CLAIMS.test(t) || /\b(i'll|i will|let me|i'm going to|hold your horses)\b/i.test(t))) || PROMISES.test(t); let did = false, worked = false, nudges = 0, force = false;
     const ask = async withTools => {
       const use = withTools && who.tools ? list : null;
       const sys = (who.tools ? system : system.split(HOW)[0].trim() + '\n\nThis model cannot use tools, so you cannot do anything on the PC or look anything up. Say so plainly if he asks, and that Settings > Brain has models that can. Answer in one or two short spoken sentences.')

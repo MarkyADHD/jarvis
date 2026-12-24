@@ -139,7 +139,7 @@ test('an ongoing job runs on the local model, kept to its own folder when nothin
 
 test('near misses are understood: an action typed into PowerShell, or written out like the examples', async () => {
   local.instructions({ persona: PERSONA });
-  const s = await server([[['run', { command: 'help weather' }]], [['run', { command: 'note bogus' }]], 'pc note bogus', 'note bogus', '"make a note": pc {"args":"note bogus"}', 'No luck, sir.']), r = await run(s, 'hi');
+  const s = await server([[['run', { command: 'help weather' }]], [['run', { command: 'note bogus' }]], 'pc "note bogus"', 'note bogus', '"make a note": pc {"args":"note bogus"}', 'No luck, sir.']), r = await run(s, 'hi');
   assert.deepEqual(r.tools.map(t => t.name), ['PowerShell', 'Bash', 'Bash', 'Bash', 'Bash']); assert.match(r.out, /No luck/);
   const m = /^remind (\S+) 3pm tea$/.exec(T.oneDay('remind Fri 3pm tea', 'remind me on Friday'))[1]; assert.equal(new Date(m + 'T12:00').getDay(), 5); assert.ok(new Date(m + 'T23:59') > new Date());
   assert.equal(T.oneDay('remind friday 3pm tea', 'every Friday'), 'remind friday 3pm tea'); assert.equal(T.oneDay('remind mon,wed 15:00 tea', 'x'), 'remind mon,wed 15:00 tea');
