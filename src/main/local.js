@@ -222,10 +222,11 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
     change: o => `He is talking about a routine he taught you. As it is now: When he says ${o.says}: ${o.steps}. To change it, save all of the new version with pc "remember [routine] When he says ${o.says}: <every step that is left, and any new one>". Do none of the steps now`,
     about: o => o.all.length ? 'The routines he taught you, and there are no others: ' + o.all.map(r => `${r.says}: ${r.steps}`).join('. ') : 'He has taught you no routines yet' };
   if (own && NOTE[own.do]) his.content += `\n\n(${NOTE[own.do](own)}.)`;
-  try { return own?.do === 'teach' || own?.do === 'forget' ? await keep() : await answer(); }
+  try { return ['teach', 'forget', 'list'].includes(own?.do) ? await keep() : await answer(); }
   catch (e) { history.length = history.indexOf(his) + 1; throw e; }   // stopped or failed: no half-finished work left behind
 
-  async function keep() {   // saved or dropped by plain code, no model needed
+  async function keep() {   // saved, dropped or read out by plain code, no model needed
+    if (own.do === 'list') { const l = own.all.length ? own.all.map(r => `"${r.says}": ${r.steps}.`).join(' ') : "You haven't taught me any yet, sir. Say something like: when I say bedtime, turn the lights off."; history.push({ role: 'assistant', content: l }); emit('delta', l); return l; }
     const args = own.do === 'teach' ? `remember [routine] When he says ${own.says}: ${own.steps}` : `forget routine ${own.says}`; let t;
     emit('tool', { ...T.shown('pc', { args }), id: 'routine' });
     try { await T.use('pc', { args }, ctx, signal); t = own.changed ? `Done, sir. "${own.says}" is now just: ${own.steps}.` : own.do === 'teach' ? `Got it, sir. Say "${own.says}" and I'll do that.` : `Done, sir, I've forgotten "${own.says}".`; }
@@ -237,7 +238,7 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
     const cannot = () => { const t = blind(who); history.push({ role: 'assistant', content: t }); emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; };
     if (imgs.length) { signal?.throwIfAborted(); if (!who.vision) return cannot(); his.images = imgs; }
     const list = T.TOOLS.filter(t => !tools || tools.includes(t.function.name)), when = now() + days(text), live = /^\[Live conversation/m.test(text) ? (/^Tone: professional/m.test(system) ? LIVE.replace(', like mates', '') : LIVE) : '';
-    const must = does || (!imgs.length && LOOKUP.test(text) && ASKS.test(text)); const wants = must || build || WANTS.test(text), hollow = t => !must && OFFER.test(t) ? false : ctx?.draft ? !/\?|\b(can't|cannot|couldn't|didn't|doesn't|isn't|failed|not work\w*)\b/i.test(t) : worked ? t.length < 250 && PROMISES.test(t.trim().split(/(?<=[.!?])\s+/).at(-1)) : (wants && (CLAIMS.test(t) || /\b(i'll|i will|let me|i'm going to|hold your horses)\b/i.test(t))) || PROMISES.test(t); let did = false, worked = false, nudges = 0, force = false;
+    const must = does || (!imgs.length && LOOKUP.test(text) && ASKS.test(text)); const wants = must || build || WANTS.test(text), done = new Set(), lacking = () => does && own.do === 'run' && !short && done.size < routines.count(own.steps), hollow = t => lacking() ? true : !must && OFFER.test(t) ? false : ctx?.draft ? !/\?|\b(can't|cannot|couldn't|didn't|doesn't|isn't|failed|not work\w*)\b/i.test(t) : worked ? t.length < 250 && PROMISES.test(t.trim().split(/(?<=[.!?])\s+/).at(-1)) : (wants && (CLAIMS.test(t) || /\b(i'll|i will|let me|i'm going to|hold your horses)\b/i.test(t))) || PROMISES.test(t); let short = false, did = false, worked = false, nudges = 0, force = false;
     const ask = async withTools => {
       const use = withTools && who.tools ? list : null;
       const sys = (who.tools ? system : system.split(HOW)[0].trim() + '\n\nThis model cannot use tools, so you cannot do anything on the PC or look anything up. Say so plainly if he asks, and that Settings > Brain has models that can. Answer in one or two short spoken sentences.')
@@ -268,6 +269,11 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
         if (m.hollow) {
           if (nudges++ >= 4) { m.content = wants || ctx?.draft ? flop : m.content; return say(m.content); }
           force = !isOAI(who.url);
+          if (did && lacking()) {   // did the first step and talked about the rest: real models do this. Asked once after each step
+            short = true; nudges--;
+            aside(`(Done so far: ${[...done].join('; ') || 'nothing'}. The whole routine: ${own.steps}. Saying a step is done does not do it. ` + (force ? 'Answer with only the tool call for the next step that is not done, as JSON: {"name":"...","arguments":{...}}. If every step is done, {"name":"none","arguments":{}}.)' : 'Call the tool for the next step that is not done. If every step is done, tell him so in one sentence.)'));
+            continue;
+          }
           aside(`(${ctx?.draft ? `The new tool ${ctx.draft} is not finished: write its file, then pc "tool check ${ctx.draft} ;; <example words>" must pass. ` : ''}You called no tool, so ${did && !worked ? 'it still has not worked' : 'that has not happened'}. ` + (force ? 'Answer with only the tool call that does it, as JSON: {"name":"...","arguments":{...}}. If he was only chatting, {"name":"none","arguments":{}}.)' : 'If he asked for something, call the tool for it now, or tell him plainly it did not work. If he was only chatting, answer without saying you did anything.)'));
           continue;
         }
@@ -280,7 +286,7 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
         signal?.throwIfAborted(); emit('tool', { ...T.shown(name, a), id: c.id });
         let r, ok = true;
         if ((seen[key] = (seen[key] || 0) + 1) > 2) { r = { text: 'you already did exactly this twice; answer with what you have' }; stuck = seen[key] > 3; ok = false; }
-        else try { if (!list.some(t => t.function.name === name)) throw new Error(`there is no tool called ${name}`); r = await T.use(name, a, ctx, signal); did = worked = true; if (/^(write|edit)_file$/.test(name)) for (const k of Object.keys(seen)) if (/^(pc|run)/.test(k)) delete seen[k]; }   // something changed: trying again is not going in circles
+        else try { if (!list.some(t => t.function.name === name)) throw new Error(`there is no tool called ${name}`); r = await T.use(name, a, ctx, signal); did = worked = true; short = false; done.add(a.args || a.command || name); if (/^(write|edit)_file$/.test(name)) for (const k of Object.keys(seen)) if (/^(pc|run)/.test(k)) delete seen[k]; }   // something changed: trying again is not going in circles
        
         catch (e) { signal?.throwIfAborted(); ok = false; worked = !!e.ask; did = true; r = { text: 'FAILED: ' + e.message }; }
         emit('result', { id: c.id, ok });

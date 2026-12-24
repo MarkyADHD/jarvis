@@ -18,11 +18,12 @@ function teach(text) {
 }
 
 // "Leave the volume alone at bedtime" -> the steps without that one, or null when it isn't as plain as that (then the model does it).
+const split = steps => steps.split(/(\s*,\s*(?:and then |and |then )?|\s+(?:and then|and|then)\s+)/), count = steps => (split(steps).length + 1) / 2;
 function without(text, r) {
   if (!/\b(?:leave|skip|don't|do not|without|remove|no more|no longer|never)\b/i.test(text) || /\b(?:instead|but|also|add|change|until|unless|only|to \w+$|it to)\b|\d/i.test(text)) return null;
   const small = 'leave skip without remove more longer never not alone from now on at in when i say turn set put off do it that this one step part bit routine any touch with my me his him'.split(' ');
   const main = t => core(t).split(' ').filter(w => !small.includes(w) && w !== "don't"), his = main(text).filter(w => !words(r.says).includes(w));
-  const bits = r.steps.split(/(\s*,\s*(?:and then |and |then )?|\s+(?:and then|and|then)\s+)/), hit = bits.flatMap((b, i) => i % 2 === 0 && main(b).some(w => his.includes(w)) ? [i] : []);
+  const bits = split(r.steps), hit = bits.flatMap((b, i) => i % 2 === 0 && main(b).some(w => his.includes(w)) ? [i] : []);
   if (hit.length !== 1 || bits.length < 3) return null;
   bits.splice(hit[0] ? hit[0] - 1 : 0, 2); return bits.join('').trim();
 }
@@ -34,6 +35,7 @@ function hear(text, system) {
   const its = all.filter(x => (' ' + words(text).join(' ') + ' ').includes(' ' + core(x.says) + ' ')).sort((a, b) => b.says.length - a.says.length)[0], q = /\?\s*$|^\W*(?:what|which|how|do|does|did|can|when|why)\b/i.test(text);
   if (its && !q && /\b(?:forget|delete|remove|scrap|bin|drop|cancel|get rid of|lose)\b/i.test(text) && (/\broutine\b/i.test(text) || words(text).length <= words(its.says).length + 4) && !/\b(?:from|part|step|bit|instead|except|but)\b/i.test(text)) return { do: 'forget', ...its };
   if (its && !q && /\b(?:from now on|instead|no longer|any ?more|don't|do not|leave|also|as well|too|add|change|update|without|remove|stop|skip|always|never)\b/i.test(text)) { const left = without(text, its); return left ? { do: 'teach', says: its.says, steps: left, changed: true } : { do: 'change', ...its }; }
+  if (/\b(?:what|which|list|tell me|show me|read out|remind me of)\b[^.]*\b(?:my routines|routines (?:have i|do you|did i|are|i(?:'ve)?)\b)/i.test(text)) return { do: 'list', all };
   return /\broutines?\b/i.test(text) ? { do: 'about', all } : null;
 }
-module.exports = { list, teach, hear, core };
+module.exports = { list, teach, hear, core, count };
