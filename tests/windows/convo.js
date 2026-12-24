@@ -6,7 +6,7 @@ const LONG = 'Birmingham has more canals than Venice, sir, and rather more shopp
 
 if (process.versions.electron) {   // inside the app: only his voice is swapped for a recording, and Claude for the stand-in
   const cp = require('child_process'), real = cp.spawn;   // started directly: through a .cmd, Windows refuses a command line as long as his persona
-  cp.spawn = (bin, args, o) => args?.includes('--append-system-prompt') ? real(process.env.JNODE, [__filename, 'stream-json'], { ...o, shell: false }) : real(bin, args, o);
+  cp.spawn = (bin, args, o) => args?.some(a => /^"?--append-system-prompt/.test(a)) ? real(process.env.JNODE, [__filename, 'stream-json'], { ...o, shell: false }) : real(bin, args, o);
   const { Speech } = require('../../src/main/voice'), clip = fs.readFileSync(path.join(dir, 'long.wav')), brief = fs.readFileSync(path.join(dir, 'brief.wav'));
   Speech.prototype.speak = async function (t) { const gen = this.gen; await wait(150); return gen === this.gen ? { buf: t.length > 80 ? clip : brief, engine: 'piper' } : null; };
   require('../../src/main/main.js');
