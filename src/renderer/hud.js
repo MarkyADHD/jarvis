@@ -883,6 +883,7 @@ const Settings = (() => {
     $('sTwState').textContent = s.twitchConnected ? 'Twitch connected' : s.twitchHasSecret ? 'secret saved; hit Connect to log in' : 'not connected';
     $('sNlIp').value = s.nanoleafIp; $('sNlState').textContent = s.nanoleafPaired ? 'Nanoleaf paired' : 'hold the Nanoleaf power button 5-7s until it flashes, then Pair within 30s';
     $('sCalState').textContent = s.calendarConnected ? 'iCloud calendar connected' : 'not connected. The password is an app-specific one from account.apple.com, not your normal Apple password.'; $('sCalPw').value = '';
+    $('sShState').textContent = s.sheets?.length ? 'connected: ' + s.sheets.join(', ') : 'not connected. Press Copy script and follow the steps, about 3 minutes, free, works with any brain.'; $('sShUrl').value = '';
     $('sDcMute').value = s.discord.mute || ''; $('sDcDeaf').value = s.discord.deafen || ''; $('sDcLeave').value = s.discord.leave || '';
     $('sEngine').textContent = s.engine === 'elevenlabs' ? 'using ElevenLabs' : s.engine === 'piper' ? 'using local voice' : 'no voice available';
     $('sJump').textContent = jumpIn ? 'On' : 'Off';
@@ -956,6 +957,17 @@ const Settings = (() => {
     if (!jarvis.calendarConnect) return msg('Connect the calendar from the PC, not the phone.', true);
     msg('Signing in to iCloud…'); const r = await jarvis.calendarConnect($('sCalMail').value, $('sCalPw').value);
     r.error ? msg(r.error, true) : msg(r.msg); refresh(); agenda();
+  };
+  const shSay = t => { $('sShState').textContent = t; };   // said next to the button: the general message line is off screen down here
+  $('sShCopy').onclick = async () => {
+    if (!jarvis.sheetScript) return shSay('Connect a sheet from the PC, not the phone.');
+    const r = await jarvis.sheetScript(); shSay(r.error || r.msg); $('sShHow').hidden = !!r.error;
+  };
+  $('sShConn').onclick = async () => {
+    if (!jarvis.sheetConnect) return shSay('Connect a sheet from the PC, not the phone.');
+    shSay('Asking Google…'); const r = await jarvis.sheetConnect($('sShUrl').value);
+    if (!r.error) { $('sShHow').hidden = true; await refresh(); }
+    shSay(r.error || r.msg);
   };
   return { refresh };
 })();

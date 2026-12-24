@@ -53,14 +53,16 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   your iCloud calendar ("what's on today?", "add ... on Friday at 7"), notes, a daily briefing,
   screen awareness ("what's on my screen?"), Steam game launching, memory of what matters to you.
 - **Google Sheets:** "I sold two card sleeves on Vinted for £4 each" and he fills in the row in your sales sheet, or ask him
-  how the month is going. Needs Claude, with Google Drive and Google Sheets connected under Settings > Connectors on claude.ai.
+  how the month is going. Works with any brain: **Settings > Google Sheet** gives you a small script
+  to paste into your sheet (free, no Google sign-in in Jarvis, reaches that one sheet only). If your Claude account already has
+  Google Drive and Google Sheets connected, he can use that instead.
 - **Works on his own:** "look after my business, check on it every weekday morning" and he plans it, keeps going on a
   schedule, keeps notes and reports back. You choose what each job may do without you; by default that's only research
   and drafts. Click **Jobs** in the top bar to see everything he did, or to pause him. It uses your Claude plan, so he
   stops at 6 runs a day unless you say otherwise, and he waits while you're in a full-screen game.
 - **Pick his brain:** Claude by default, with a local model as backup if Claude stops answering, or run fully on a
   local model. **Settings > Scan PC** lists every model in Ollama, LM Studio, llama.cpp, Jan, KoboldCpp or any
-  OpenAI-compatible server (address ending in `/v1`). Local mode can run PC commands but has no web search, file editing or Google Sheets.
+  OpenAI-compatible server (address ending in `/v1`). Local mode can run PC commands but has no web search or file editing.
 - **Works on himself:** ask him to fix or add something and he edits his own code, checks it and tells you what changed.
 - **Updates himself:** new versions install on their own while you're away from the PC, or say "update yourself".
 

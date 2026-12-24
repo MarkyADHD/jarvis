@@ -498,6 +498,7 @@ function run(action, arg = '') {
       return Promise.all(jobs).then(r => r.join('\n'));
     }
     case 'calendar': return calendar(raw);
+    case 'sheet': case 'sheets': return require('../main/bridge').call(DATA, 'sheet', [raw], 90000);   // his Google Sheets, any brain (src/main/sheets.js)
     case 'obs': return require('../main/obs').run(raw);   // OBS Studio over its built-in WebSocket server
     case 'hands': return hands(raw);      // barehands board (Jared Rhodenizer, AGPL-3.0, vendored in barehands/)
     case 'ui': {                          // his hands: "<step> ;; <step>", done by the app's always-open helper (src/main/hands.js)
@@ -511,7 +512,7 @@ function run(action, arg = '') {
       const app = await require('../main/bridge').call(DATA, 'health').catch(e => ({ error: e.message }));
       if (app.error) return `Jarvis app: unreachable (${app.error}). Everything else can't be checked without it.`;
       const line = (name, ok) => `${name}: ${ok ? 'OK' : 'not connected'}`;
-      return [claudeOk.connected ? 'Claude CLI: OK' : `Claude CLI: ${claudeOk.error}`, line('Spotify', app.spotify), line('Twitch', app.twitch), line('Nanoleaf', app.nanoleaf), line('Calendar', app.calendar), `Voice engine: ${app.voice}`].join('\n');
+      return [claudeOk.connected ? 'Claude CLI: OK' : `Claude CLI: ${claudeOk.error}`, line('Spotify', app.spotify), line('Twitch', app.twitch), line('Nanoleaf', app.nanoleaf), line('Calendar', app.calendar), line('Google Sheet', app.sheet), `Voice engine: ${app.voice}`].join('\n');
     })();
     case 'doctor': {                      // doctor [check] | optimise | undo | startup enable|disable <app>
       const d = require('../main/pcdoctor'), [sub = 'check', ...rest] = raw.split(' ');
@@ -524,7 +525,7 @@ function run(action, arg = '') {
       return JSON.stringify({ host: os.hostname(), cpu: os.cpus()[0]?.model.trim(), cores: os.cpus().length,
         ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), freeGB: +(os.freemem() / 2 ** 30).toFixed(1), uptimeH: +(os.uptime() / 3600).toFixed(1) });
     default:
-      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, clipboard, power, update, twitch, discord, hands, business, job, context, health, doctor, lock, info');
+      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, sheet, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, clipboard, power, update, twitch, discord, hands, business, job, context, health, doctor, lock, info');
   }
 }
 
@@ -534,6 +535,7 @@ module.exports = { run, openApp, comboCodes, VK, APPS, whenMs, whenAt, parseDays
 const NOT_JOB = ['job', 'jobs', 'power', 'update', 'lock', 'doctor'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
 async function asJob(action, arg) {
   if (NOT_JOB.includes(action)) throw new Error(`${action} is not available to an ongoing job; ask him in your report`);
+  if (/^sheets?$/.test(action) && !/^(list|read)\b/.test(arg) && !(await require('../main/bridge').call(DATA, 'job.may', ['sheets']))) throw new Error('this job may not change his Google Sheets; ask him in your report');
   if (action === 'camera') throw new Error('jobs never use the camera');
   if (!SCREEN.includes(action)) return run(action, arg);
   const br = require('../main/bridge');
