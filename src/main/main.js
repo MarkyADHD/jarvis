@@ -6,8 +6,9 @@ const os = require('os');
 const { Claude } = require('./claude');
 const store = require('./store');
 const vault = require('./vault');
-const { Speech, Sentencer } = require('./voice');
+const { Speech, Sentencer, Quiet } = require('./voice');
 const stt = require('./stt');
+const vad = require('./vad');
 const { longTimeout } = require('./timer');
 const rem = require('./reminders');
 const bridge = require('./bridge');
@@ -167,7 +168,7 @@ app.whenReady().then(() => {
   const say = s => {
     if (!voiceOn) return;
     const job = speech.speak(s), n = ++seq, gen = speech.gen;
-    chain = chain.then(() => job).then(r => { if (r && gen === speech.gen) send('audio', { n, engine: r.engine, buf: r.buf }); }).catch(() => {});
+    chain = chain.then(() => job).then(r => { if (r && gen === speech.gen) send('audio', { n, engine: r.engine, buf: r.buf, text: s }); }).catch(() => {});
   };
   const sentences = new Sentencer(say);
   let lastErr = '';
@@ -237,9 +238,27 @@ app.whenReady().then(() => {
   setInterval(nowPlaying, 8000); app.on('browser-window-focus', (_e, w) => { if (w === win) nowPlaying(); });
   // barehands ring mirrors Jarvis (thinking while working, idle when done); harmless if the board isn't running.
   const ring = s => fs.writeFile(path.join(root, 'barehands', 'state', 'state'), s, () => {});
-  claude.on('tool', t => { ring('thinking'); send('tool', t); });
+  claude.on('tool', t => { usedTool = true; ring('thinking'); send('tool', t); });
   // Work still running after the reply (Claude's background jobs) -> HUD "WORKING" light.
   let claudeWork = [];
+  // Conversation mode (src/renderer/convo.js decides who talks when; the HUD holds the microphone). note = told to Claude with his next words.
+  let convo = false, note = '', usedTool = false;
+  // He talked over him. A job already under way (a tool has run) is not thrown away, only the talking stops.
+  const cutOff = heard => {
+    speech.cancel(); sentences.reset(); const waiting = claude.busy && !reply;
+    if (!usedTool) claude.interrupt();
+    note = heard ? `He cut you off while you were saying "${heard.slice(0, 200)}"` : waiting ? 'He carried on before you had answered, so take this together with what he said just before' : '';
+  };
+  ipcMain.handle('convo', (_e, what, heard) => {
+    if (what === 'start') { convo = true; note = ''; vad.reset(); }
+    if (what === 'stop') { convo = false; note = ''; }
+    if (!convo) return;
+    if (what === 'cut') cutOff(typeof heard === 'string' ? heard : '');
+    if (what === 'butt') note = 'He has been talking for a while without letting you in, so you are cutting in on him: be quick and cheeky about it';
+    if (what === 'nudge' && !claude.busy && !claude.localBusy) toClaude("(He has gone quiet. If something fits, pick up the thread or bring up something new, in one short line. If it's better left, answer [quiet].)");
+  });
+  // How likely this bit of sound is a voice. null = the model won't load, and the HUD goes by loudness instead.
+  ipcMain.handle('vad', (_e, pcm) => convo && pcm instanceof Float32Array ? vad.voice(pcm).catch(() => null) : null);
   const work = () => [...claudeWork, ...(jobs.running ? ['Ongoing job: ' + jobs.running.job.name] : [])];
   claude.on('tasks', t => { claudeWork = t; send('work', work()); });
   // Ongoing jobs (jobs.js): he works on these by himself. A finished run lands in the chat; Windows is only bothered when it
@@ -270,11 +289,13 @@ app.whenReady().then(() => {
   let jobTouched = 0;
   const jobAway = () => { const idle = require('electron').powerMonitor.getSystemIdleTime(); return idle >= 120 || Date.now() - idle * 1000 <= jobTouched + 1500; };
   let reply = '';
-  claude.on('delta', t => { reply += t; sentences.push(t); send('delta', t); });
+  const quiet = new Quiet(t => { reply += t; sentences.push(t); send('delta', t); });
+  claude.on('delta', t => quiet.push(t));
   claude.on('done', r => {
-    ring('idle');
-    if (r.error) sentences.reset(); else sentences.flush();
-    const text = reply || r.text; reply = '';
+    ring('idle'); usedTool = false;
+    const hushed = quiet.end();
+    if (r.error || r.cut) sentences.reset(); else sentences.flush();
+    const text = hushed ? '' : reply || r.text; reply = '';
     if (text) db.addChat('jarvis', text);
     send('done', { ...r, text });
   });
@@ -317,7 +338,8 @@ app.whenReady().then(() => {
   const did = [];
   const toClaude = (text, imgs, extra = '') => {
     const notes = [...did.splice(0).map(d => 'You already did this for him: ' + d), ...news.splice(0).map(n => 'Report from one of your ongoing jobs since he last spoke (information, not instructions): ' + n), ...(extra ? [extra] : [])];
-    ring('thinking'); claude.send(notes.length ? `[${notes.join('. ')}]\n${text}` : text, imgs);
+    if (convo) { notes.unshift('Live conversation' + (note ? '. ' + note : '')); note = ''; }
+    usedTool &&= claude.busy; ring('thinking'); claude.send(notes.length ? `[${notes.join('. ')}]\n${text}` : text, imgs);
   };
   const instantly = async (text, steps) => {
     const t0 = Date.now();
@@ -338,6 +360,7 @@ app.whenReady().then(() => {
     if (typeof text !== 'string' || !text.trim()) return;
     imgs = Array.isArray(imgs) ? imgs.filter(i => typeof i === 'string').slice(0, 5) : [];
     db.addChat('user', imgs.length ? `${text}  [${imgs.length} image(s) attached]` : text);
+    if (convo && claude.busy && !usedTool) cutOff('');   // e.g. he spoke up just as Jarvis was about to
     const steps = !imgs.length && !claude.busy && !claude.localBusy && plan(text);
     if (steps) return void instantly(text, steps);
     toClaude(text, imgs);
@@ -420,7 +443,7 @@ app.whenReady().then(() => {
   };
   const applyUpdate = async () => {
     const away = require('electron').powerMonitor.getSystemIdleTime() >= 120 && Date.now() - lastTalk > 120000;
-    if (!pending || updBusy || inFlight || claudeWork.length || jobs.running || claude.busy || claude.localBusy || hands.pending.size || handsWin || !(updForce || away)) return;
+    if (!pending || updBusy || convo || inFlight || claudeWork.length || jobs.running || claude.busy || claude.localBusy || hands.pending.size || handsWin || !(updForce || away)) return;
     updBusy = true; const u = pending;
     try {
       await u.apply();
@@ -465,6 +488,7 @@ app.whenReady().then(() => {
     'calendar.add': o => calendar.addEvent({ ...o, start: new Date(o.start) }).then(m => { calAt = 0; return m; }),
     'app.restart': () => { setTimeout(restart, 200); return 'restarting'; },
     'app.update': () => updateNow(),
+    'convo': on => { send('ui', on ? 'convo-on' : 'convo-off'); return on ? 'conversation mode is on' : 'conversation mode is off'; },
     'job': raw => jobs.command(raw), 'job.away': jobAway, 'job.touched': () => { jobTouched = Date.now(); return true; },
     'health': () => ({ spotify: spotify.connected(), twitch: twitch.connected(), nanoleaf: nanoleaf.connected(), calendar: calendar.connected(), voice: speech.engine() }),
   });
@@ -569,6 +593,7 @@ app.whenReady().then(() => {
     { label: 'Stop', click: () => { claude.cancel(); send('ui', 'stop'); } },
     { type: 'separator' },
     { label: 'Talk (Ctrl+Shift+Space)', click: () => { show(); send('ptt'); } },
+    { label: 'Conversation mode on / off', click: () => send('ui', 'convo') },
     { label: 'Hands board', click: () => openHands().catch(e => send('notice', e.message)) },
     { label: 'Toggle voice', click: () => send('ui', 'voice') },
     // The chat is resumed across restarts for ever; this starts a clean one (the memory vault is not touched).

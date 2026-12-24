@@ -39,3 +39,10 @@ test('file bridge round-trips requests and errors to the app', async () => {
     await assert.rejects(bridge.call(dir, 'missing'), /unknown command/);
   } finally { clearInterval(timer); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('a [quiet] reply is never shown or spoken, anything else is untouched', () => {
+  const { Quiet } = require('../src/main/voice');
+  const go = parts => { let out = ''; const q = new Quiet(t => out += t); parts.forEach(t => q.push(t)); return [q.end(), out]; };
+  assert.deepStrictEqual(go(['[qu', 'iet', ']']), [true, '']); assert.deepStrictEqual(go(['[Quiet].']), [true, '']);
+  assert.deepStrictEqual(go(['Even', 'ing, sir.']), [false, 'Evening, sir.']); assert.deepStrictEqual(go(['[q', 'uite] a day']), [false, '[quite] a day']); assert.deepStrictEqual(go(['[']), [false, '[']);
+});

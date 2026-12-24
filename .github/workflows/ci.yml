@@ -53,6 +53,9 @@ jobs:
       - name: Speech model downloads and understands a command
         run: node tests/windows/hearing.js
         continue-on-error: ${{ github.event_name == 'push' }}   # a download outage must not hold back self-updates from main
+      - name: Conversation mode, talking over him with a pretend microphone
+        if: github.event_name == 'pull_request'
+        run: node tests/windows/convo.js
       - name: Whole app, by typed command
         if: always()
         run: node tests/windows/app.js
