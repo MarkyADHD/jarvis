@@ -1,4 +1,5 @@
 // The local brain with a scripted stand-in for the model server. The real models are tried by tests/windows/local.js.
+process.env.OLLAMA_HOST = '127.0.0.1:9';   // nothing listens there: never the real Ollama on the PC running the tests
 const test = require('node:test'), assert = require('node:assert'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const local = require('../src/main/local'), T = require('../src/main/localtools'), { Claude, PERSONA } = require('../src/main/claude'), { Jobs } = require('../src/main/jobs');
 const root = path.join(__dirname, '..'), tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'loc-')));
