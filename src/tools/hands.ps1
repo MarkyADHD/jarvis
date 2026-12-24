@@ -113,6 +113,7 @@ public static class Hands {
     if (front) Front(w);
     return w;
   }
+  public static string InFront() { int pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); try { return Process.GetProcessById(pid).ProcessName; } catch { return "?"; } }
   public static string List() { return string.Join("\n", Windows().Select(w => w.Proc + ": " + w.Title)); }
   public static string Focus(string q) { var w = Find(q, false); if (w == null) throw new Exception("no window matching \"" + q + "\""); Front(w); aim = w.H; aimed = DateTime.UtcNow; return "focused " + w.Title; }
   public static string Close(string q) {
@@ -131,11 +132,17 @@ public static class Hands {
   }
   static byte Scan(int v) { return (byte)MapVirtualKey((uint)v, 0); }   // games and web apps tell keys apart by this (idea: Opensky)
   static int Ext(int v) { return (v >= 0x21 && v <= 0x28) || v == 0x2D || v == 0x2E || v == 0x5B ? 1 : 0; }   // arrows, Home/End, Win
-  public static string TypeText(string s) {
-    var w = Target(true); var a = new List<INPUT>();
-    foreach (var c in s.Replace("\r", "")) foreach (var up in new[] { 0, 2 })
-      a.Add(new INPUT { type = 1, k = c == '\n' ? new KEY { vk = 13, flags = up } : new KEY { scan = c, flags = 4 | up } });
-    if (a.Count > 0 && SendInput((uint)a.Count, a.ToArray(), Marshal.SizeOf(typeof(INPUT))) == 0) throw new Exception("Windows blocked typing into " + w.Title + " (is it running as administrator?)");
+  // One character at a time: sent as one big burst, Windows 11 Notepad garbled them ("3.4.0" came out "444.0" on his PC).
+  // hands.js sends long text in pieces; "more" = carry on in the same window. If he moves to another app meanwhile, stop: the rest isn't for that one.
+  static Win typing;
+  public static string TypeText(string s, bool more) {
+    var w = more ? typing : Target(true); if (w == null) throw new Exception("nothing to carry on typing in"); typing = w;
+    foreach (var c in s.Replace("\r", "")) {
+      int pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); if (pid != w.Pid) throw new Exception("another window came to the front while typing into " + w.Title + ", so only part of the text is there");
+      var a = new[] { 0, 2 }.Select(up => new INPUT { type = 1, k = c == '\n' ? new KEY { vk = 13, flags = up } : new KEY { scan = c, flags = 4 | up } }).ToArray();
+      if (SendInput(2, a, Marshal.SizeOf(typeof(INPUT))) == 0) throw new Exception("Windows blocked typing into " + w.Title + " (is it running as administrator?)");
+      Thread.Sleep(5);
+    }
     return "typed into " + w.Title;
   }
   public static string Scroll(int notches) {
@@ -272,12 +279,14 @@ while ($null -ne ($line = $stdin.ReadLine())) {
     $a = $q.a
     $r = switch ($q.op) {
       'windows' { [Hands]::List() }
+      'infront' { [Hands]::InFront() }
       'gaming' { [Hands]::Gaming() }
       'focus' { [Hands]::Focus([string]$a) }
       'close' { [Hands]::Close([string]$a) }
       'keys' { [Hands]::Keys([int[]]$a) }
       'combo' { [Hands]::Combo([int[]]$a) }
-      'type' { [Hands]::TypeText([string]$a) }
+      'type' { [Hands]::TypeText([string]$a, $false) }
+      'typemore' { [Hands]::TypeText([string]$a, $true) }
       'scroll' { [Hands]::Scroll([int]$a) }
       'click' { [Hands]::Click([string]$a) }
       'box' { ,[Hands]::Box() }
