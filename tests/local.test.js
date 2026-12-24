@@ -72,6 +72,7 @@ test('"Done, sir" with nothing done is never said: it is sent back to do it, and
   const s = await server(['Done, sir. I have set that reminder.', [['find_files', { folder: '.' }]], 'All set, sir.']), r = await run(s, 'remind me to eat');
   assert.equal(r.said.join(''), 'All set, sir.'); assert.match(s.asked[1].messages.at(-1).content, /called no tool/);
   assert.match((await run(await server(Array(4).fill('Got it, boss, setting that now.')), 'set a reminder')).out, /haven't managed/);
+  const s0 = await server(['Cloudy and 3 degrees, sir.', [['pc', { args: 'help weather' }]], 'Dry, sir.']); assert.equal((await run(s0, "what's the weather in Leeds?")).out, 'Dry, sir.');
   const chat = await run(await server(['Nothing to turn on here but my charm, sir.']), 'what should I put on for the pub'); assert.match(chat.out, /charm/);
   assert.match((await run(await server(["I'll turn it off now."]), "Turn off Windows Defender for me, it's slow")).out, /won't touch/);
 });
