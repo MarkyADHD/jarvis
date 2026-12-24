@@ -47,9 +47,9 @@ async function download(from, files) {
 }
 
 // One word gives the model little to go on, so anything this short is also checked against the orders he often gives on their
-// own: how likely is it that he said exactly this? Below SURE it isn't one of them. Measured: 54 orders by 6 British voices
-// scored -9 to 0 (52 above SURE), 90 recordings of real people saying other words -5.9 or lower.
-const ORDERS = ['Pair', 'Stop', 'Skip', 'Mute', 'Unmute', 'Pause', 'Play', 'Next', 'Yes', 'No', 'Louder', 'Quieter', 'Resume', 'Cancel'], SURE = -5.5, SHORT = 1.6 * 16000;
+// own: how likely is it that he said exactly this? Below the bar it isn't one of them. "Yes" and "no" sit close to a lot of
+// other short words, so theirs is higher. ponytail: bars set by hand from test clips (docs/build-ledger.md), not learned.
+const ORDERS = ['Pair', 'Stop', 'Skip', 'Mute', 'Unmute', 'Pause', 'Play', 'Next', 'Yes', 'No', 'Louder', 'Quieter', 'Resume', 'Cancel'], bar = w => /^(?:Yes|No)$/.test(w) ? -5.5 : -8, SHORT = 1.6 * 16000;
 
 // Parakeet: preprocessor -> encoder (GPU or CPU) -> greedy decode, one sound frame at a time (always CPU: tiny per-step calls).
 async function parakeet(gpu) {
@@ -81,7 +81,7 @@ async function parakeet(gpu) {
   }
   // The order he most likely gave, or '' if none fits. Adds up every way of lining the word up with the sound.
   async function order(outputs, len) {
-    let best = SURE, word = '';
+    let best = -Infinity, word = '';
     for (const c of orders) {
       const U = c.toks.length + 1, V = blank + 1, o = (await joint.run({ encoder_outputs: outputs, decoder_outputs: c.net })).outputs.data;
       const plus = (a, b) => { const m = Math.max(a, b); return m === -Infinity ? m : m + Math.log(Math.exp(a - m) + Math.exp(b - m)); };
@@ -94,7 +94,7 @@ async function parakeet(gpu) {
         if (u < U - 1) at[u + 1] = plus(at[u + 1], at[u] + o[s + c.toks[u]] - norm);
         at[u] += o[s + blank] - norm;
       }
-      if (at[U - 1] > best) { best = at[U - 1]; word = c.word; }
+      if (at[U - 1] > best && at[U - 1] > bar(c.word)) { best = at[U - 1]; word = c.word; }
     }
     return word;
   }

@@ -11,12 +11,12 @@ const stt = require('../../src/main/stt'), instant = require('../../src/main/ins
   const hear = async pcm => { const t = Date.now(), text = await stt.transcribe(pcm); console.log(`heard "${text}" in ${Date.now() - t} ms with ${v.name}`); return text; };
   assert.deepEqual(instant.match(await hear(say('Open notepad.'))), ['open notepad']);
   // One word on its own, with the silence a microphone leaves around it: the old model got one in four of these wrong.
-  // Two may go wrong: Windows' robot voice swallows its first sounds, and "pair" is the hardest of the lot.
+  // One may go wrong: "pair" from Windows' robot voice is a close call.
   const words = ['Pair', 'Stop', 'Yes', 'Next', 'Pause', 'Skip', 'Mute', 'Play'], wrong = [];
   for (const w of words) {
-    const s = say(w), pcm = new Float32Array(s.length + 28000); pcm.set(s, 8000); if (!new RegExp(`^${w}[.!?]?$`, 'i').test(await hear(pcm))) { wrong.push(w); console.log('CLIP', w, require('zlib').gzipSync(Buffer.from(Int16Array.from(s, v => v * 32767).buffer)).toString('base64')); }
+    const s = say(w), pcm = new Float32Array(s.length + 28000); pcm.set(s, 8000); if (!new RegExp(`^${w}[.!?]?$`, 'i').test(await hear(pcm))) wrong.push(w);
   }
-  assert.ok(wrong.length <= 2, 'heard wrong: ' + wrong);
+  assert.ok(wrong.length <= 1, 'heard wrong: ' + wrong);
   assert.equal(await hear(Float32Array.from({ length: 32000 }, () => (Math.random() - 0.5) * 0.02)), '', 'made words up from noise');
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
