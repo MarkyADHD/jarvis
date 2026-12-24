@@ -10,5 +10,7 @@ const { Claude } = require('../src/main/claude'), { Quiet } = require('../src/ma
   await ask(L() + '(He has gone quiet. If something fits, pick up the thread or bring up something new, in one short line. If it\'s better left, answer [quiet].)');
   await ask(L('He has been talking for a while without letting you in, so you are cutting in on him: be quick and cheeky about it') + 'So then I went to the shop and they had no milk, and then the bloke said try the other shop, and I walked all the way there and');
   await ask(L() + 'What time is it?');
+  await ask(L() + 'Turn the volume down a bit, will you.');
+  await ask(L() + 'Do you reckon Leeds will win on Saturday?');
   process.exit(0);
 })();

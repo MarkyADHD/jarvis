@@ -185,7 +185,7 @@ Marky asked Jarvis to keep his 3D printing sales sheet up to date and was refuse
 - Jarvis may now find, read and fill in Google Sheets (`SHEETS` in claude.js). No Google key or token is stored by Jarvis. Tools that delete rows, tabs or whole ranges, or share files, are left out, so they are refused.
 - Ongoing jobs need `sheets` in their "may" list ("everything" includes it); without it connectors stay off.
 - `SHEETS_HOW` tells him to copy how the last rows were filled, leave formula columns alone and never overwrite. Not overwriting is an instruction, not a lock.
-- Needs Claude, with Google Drive and Google Sheets connected on claude.ai. The local brain says it can't.
+- This route needs Claude, with Google Drive and Google Sheets connected on claude.ai. "Google Sheets with any brain" below works without it.
 Tested: npm test (1 new); the real Claude Code CLI with a scripted local API and a stand-in Google server: refused before, reading and writing allowed now, delete tools still refused, in chat and in a job. NOT tested: Marky's own Claude sign-in and real sheet from inside Jarvis.
 
 ## Computer control fixes (3.8.0, 2026-12-24, pull request 16)
@@ -193,3 +193,19 @@ Tested: npm test (1 new); the real Claude Code CLI with a scripted local API and
 - An open Start menu or search box is shut with Esc before switching windows.
 - An invisible helper window of an app in front (seen once in the Windows test, 100 s of failed clicks) is no longer taken for the app: its real window is used.
 Tested: npm test and the Windows desktop job. NOT tested on Marky's PC.
+
+## Pictures on a local model (3.9.0, 2026-12-24)
+Marky's reminder that people run Jarvis without Claude. Before: a text-only local model could be sent a camera picture it never saw and make something up, a picture stayed in the conversation for every later turn, and `camera look` / `screen` told the local brain to use a Read tool it doesn't have.
+- `src/main/local.js` now asks whether the model can see (Ollama `/api/show`, LM Studio `/api/v0/models`, llama.cpp `/props`; any other server gets one yellow-over-purple test picture). If his pick can't and Ollama has `qwen2.5vl:7b`, that one answers. If nothing can, he says so and how to fix it, without asking the model.
+- Pictures from `camera look` and `screen` are handed straight to the model. A picture is only sent on the turn it belongs to.
+- Someone who chose a local model no longer hears "Claude isn't answering" when it's the local app that is down.
+Tested: npm test (tests/eyes.test.js, stand-in servers for each kind). NOT tested: a real local model, so how good its answers are is unknown.
+
+## Google Sheets with any brain (3.9.0, 2026-12-24)
+Marky: "we can't rely on Claude, I want Jarvis available for everyone". `pc.js sheet list | read | add | change | forget` (src/main/sheets.js), set up in Settings > Google Sheet: he copies a script into his own sheet, publishes it as a web app and pastes the address back.
+- Why a script and not a Google sign-in: a sign-in for everyone needs Google to review the app, and one of his own needs a Google Cloud project. The script is free, needs neither, and `@OnlyCurrentDoc` keeps it to that one sheet.
+- Anyone with both the address and the key could use it. Both are encrypted on the PC. "Who has access: Anyone" is needed because Jarvis doesn't sign in; without the key the script refuses.
+- The script can't delete, never writes over a formula, and changes a filled cell only for `sheet change`, which reports the old value. A new row goes under the last typed one, and carries on formulas the last two rows share. It refuses to add below a "Total" row.
+- Ongoing jobs may read; writing needs `sheets`. Under Claude, a job allowed only `sheets` (no commands) still uses the claude.ai connection, not this.
+- ponytail: one table per tab, starting in column A.
+Tested: npm test (4 new, running the real script against a pretend spreadsheet); the whole app on Linux with a pretend Google that redirects like the real one: copy script, connect, read, add, change, job refused. NOT tested: a real Google Sheet, a real local model choosing the commands.

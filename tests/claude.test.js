@@ -95,8 +95,8 @@ test('cutting him off drops the rest of that answer, keeps the process, and the 
 });
 
 test('a local model can be cut off too: the old answer never lands, and the next one hears both messages', async () => {
-  const http = require('http'), local = require('../src/main/local'), asked = [], open = [];
-  const srv = http.createServer((q, s) => { let b = ''; q.on('data', d => b += d); q.on('end', () => { asked.push(JSON.parse(b).messages.slice(1)); open.push(t => s.end(JSON.stringify({ choices: [{ message: typeof t === 'string' ? { content: t } : t }] }))); }); }).listen(0);
+  const http = require('http'), local = require('../src/main/local'), asked = [], systems = [], open = [];
+  const srv = http.createServer((q, s) => { let b = ''; q.on('data', d => b += d); q.on('end', () => { const [sys, ...rest] = JSON.parse(b).messages; systems.push(sys.content.slice(-900)); asked.push(rest); open.push(t => s.end(JSON.stringify({ choices: [{ message: typeof t === 'string' ? { content: t } : t }] }))); }); }).listen(0);
   const c = new Claude(), dones = []; c.localOnly = true; c.cwd = require('os').tmpdir(); c.on('done', r => dones.push(r));
   const until = async f => { for (let i = 0; i < 300 && !f(); i++) await new Promise(r => setTimeout(r, 10)); assert.ok(f()); };
   try {
@@ -113,5 +113,10 @@ test('a local model can be cut off too: the old answer never lands, and the next
     // Stopped with a command half done: nothing half-finished stays in the history.
     c.send('three'); await until(() => open.length === 6); c.cancel(); await new Promise(r => setTimeout(r, 50));
     assert.equal(dones[4].error, 'cancelled'); assert.equal(c.localHistory.at(-1).content, 'three');
+    // A command written out as JSON is run, never read out. It also knows the time without asking.
+    c.send('[Live conversation]\nfour'); await until(() => open.length === 7); open[6]('{"name": "media", "parameters": {"args": "nope"}}');
+    await until(() => open.length === 8); assert.equal(asked[7].at(-2).tool_calls[0].function.arguments, '{"args":"media nope"}');
+    open[7]('Done.'); await until(() => dones.length === 6); assert.equal(dones[5].text, 'Done.');
+    assert.match(systems[7], /It is now \w+day/); assert.match(systems[7], /like mates/); assert.doesNotMatch(systems[0], /like mates/);
   } finally { local.configure({}); srv.closeAllConnections(); srv.close(); }
 });
