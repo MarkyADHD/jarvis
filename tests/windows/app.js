@@ -43,5 +43,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   for (let i = 0; i < 40 && !/FakeGame/.test(await wins()); i++) await wait(500);
   await eyes.ask('focus', 'FakeGame').catch(() => {}); let on; for (let i = 0; i < 10 && !(on = await game()); i++) await wait(500);
   full.kill(); if (on !== true) bad++; console.log(`${on === true ? 'ok    ' : 'FAILED'} a full-screen window is taken for a game`);
+  // The black-screen safety net reloads the HUD: that must not look or sound like Jarvis restarting.
+  await js(`location.reload(); 1`); await wait(700);
+  const shown = await js(`window.heard = 0; jarvis.onAudio(() => heard++); !document.getElementById('boot').classList.contains('gone')`); await wait(8000);
+  const quiet = shown === false && await js(`window.__booted === true && heard === 0`) === true;
+  if (!quiet) bad++; console.log(`${quiet ? 'ok    ' : 'FAILED'} a reloaded HUD comes back without the start-up screen or the welcome`);
   eyes.stop(); app.kill(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
