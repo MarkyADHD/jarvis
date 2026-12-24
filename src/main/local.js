@@ -12,7 +12,7 @@ const KNOWN = [OLLAMA, 'http://127.0.0.1:1234/v1', 'http://127.0.0.1:8080/v1', '
 const BACKUP = '\n\nRIGHT NOW you are running on your local backup brain because the Claude brain is unavailable.';
 const NOTE = `
 If a command above fits (time, weather, music, lights, news, reminders...), call the tool straight away and answer from its result; never say "one moment" or "I'll check" without calling it. To use one, call the pc tool with everything after "node src/tools/pc.js", e.g. {"args":"media pause"} or {"args":"weather"} (leave the city out unless he names one, it auto-locates).
-You have NO web search, file editing, PowerShell, Bash or Google Sheets this way. If he asks for those, say plainly the local brain can't do that and the Claude brain can.
+You have NO web search, file editing, PowerShell or Bash this way. If he asks for those, say plainly the local brain can't do that and the Claude brain can.
 After "screen" or "camera look" the picture is shown to you by itself, so ignore what is said about the Read tool. Never describe a picture you were not shown.
 Keep replies to one or two short spoken sentences.`;
 // For a turn with a picture: no command list (vision models rarely take tools, and it crowds the picture out of a small context).
