@@ -108,6 +108,8 @@ Jarvis's own code -- both can be true in the same session.
 
 - `src/main/main.js` -- Electron main: window, tray, IPC, settings, reminders, now-playing, bridge.
 - `src/main/claude.js` -- warm Claude Code session (stream-json), persona, allowed tools.
+- `src/main/local.js`, `localtools.js`, `localsetup.js` -- the brain without Claude: any local model, its tools, and the one-button setup.
+  A new feature should be a `pc.js` action, so it works on every brain; say so in the app if something needs Claude.
 - `src/main/voice.js` -- speech out: ElevenLabs first, local Piper (`piper_runtime`, `voices`) fallback.
 - `src/main/stt.js` -- speech in: local Whisper (transformers.js).
 - `src/main/spotify.js`, `twitch.js`, `oauth.js` -- integrations; tokens encrypted with DPAPI.

@@ -40,7 +40,7 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   **Microphone on**. PC only for now, and it uses more of your Claude plan and ElevenLabs credit than typing does.
 - **Camera mode:** say "camera on" (or click **Camera**) and show him things: "what's this?", "read this label", "does this look
   right?". Uses your webcam, or your phone's own camera on the phone page. He takes one picture when you ask about something,
-  not a constant feed. Those pictures go to Claude like any image you attach. It switches off when you say "camera off", hide
+  not a constant feed. Those pictures go to Claude like any image you attach (or stay on your PC with a local model). It switches off when you say "camera off", hide
   Jarvis, or leave it five minutes.
 - **Use your apps:** "open Notepad and type hello", "click Save", "switch to Spotify", "scroll down". He finds buttons by
   their names, and won't touch the Windows Security window.
@@ -54,13 +54,45 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   screen awareness ("what's on my screen?"), Steam game launching, memory of what matters to you.
 - **Works on his own:** "look after my business, check on it every weekday morning" and he plans it, keeps going on a
   schedule, keeps notes and reports back. You choose what each job may do without you; by default that's only research
-  and drafts. Click **Jobs** in the top bar to see everything he did, or to pause him. It uses your Claude plan, so he
+  and drafts. Click **Jobs** in the top bar to see everything he did, or to pause him. With Claude it uses your plan, so he
   stops at 6 runs a day unless you say otherwise, and he waits while you're in a full-screen game.
-- **Pick his brain:** Claude by default, with a local model as backup if Claude stops answering, or run fully on a
-  local model. **Settings > Scan PC** lists every model in Ollama, LM Studio, llama.cpp, Jan, KoboldCpp or any
-  OpenAI-compatible server (address ending in `/v1`). Local mode can run PC commands but has no web search or file editing.
+- **Pick his brain:** Claude, or a free AI model on your own PC with no account at all. See [No Claude?](#no-claude-no-problem)
 - **Works on himself:** ask him to fix or add something and he edits his own code, checks it and tells you what changed.
 - **Updates himself:** new versions install on their own while you're away from the PC, or say "update yourself".
+
+### No Claude? No problem
+
+Start Jarvis on a PC without Claude and he offers to set himself up: press **Set it up for me** and he installs
+[Ollama](https://ollama.com) (a free app that runs AI models), downloads a model that suits your PC, and you're talking.
+No account, no key, no monthly cost.
+
+On a local model he can still use your apps, music, lights, reminders, calendar, camera and screen, search the web, read and
+write files, run commands, build things for you, remember you and work on ongoing jobs. What's different:
+
+| | Claude | Local model |
+|---|---|---|
+| Everyday requests | Very good | Good, with the odd miss |
+| Long or fiddly jobs, coding, building websites | Very good | Hit and miss. Keep requests small and check the result |
+| Speed | Same on any PC | Depends on your graphics card. Without one, expect to wait |
+| Web search | Built in | Uses DuckDuckGo, Bing or Wikipedia, which sometimes turn programs away |
+| Cost | Paid Claude plan | Free |
+
+What he downloads for you:
+
+| Your PC | Model | Download |
+|---|---|---|
+| Graphics card with 24 GB | qwen3.5:27b | 17 GB |
+| Graphics card with 10 to 23 GB | qwen3.5:9b | 6.6 GB |
+| Graphics card with 6 to 9 GB, or 16 GB of RAM and no graphics card | qwen3.5:4b | 3.4 GB |
+| Anything smaller | qwen3.5:2b | 2.7 GB |
+
+Because small models are easier to fool, Jarvis holds them to rules in code as well as in words: no touching antivirus, no
+wiping drives or your user folder, no commands or clicks in the same go as reading a web page, and shutting down needs your yes.
+While he's on a local model it shares your graphics card, and it lets go 10 minutes after you last talked to him.
+
+Already run your own models? **Settings > Local model** lists everything in Ollama, LM Studio, llama.cpp, Jan, KoboldCpp or any
+OpenAI-compatible server (address ending in `/v1`) and says which can do things and which can only chat. In those other apps, set
+the context length to 12288 or more. With Claude set up, the local model is his backup for when Claude stops answering.
 
 ### Pick a theme
 
@@ -91,8 +123,9 @@ clipping for Twitch VODs on your own PC.
 ## What you'll need
 
 - Windows 10/11, a microphone and speakers
-- [Claude Code](https://claude.com/claude-code) signed in to your own Claude account (the $20/mo Pro plan is enough),
-  or a local AI app such as [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) for the free local brain
+- A brain, one of these:
+  - **Free:** nothing to get ready. Jarvis sets up a local AI model for you. A graphics card with 6 GB or more is best
+  - **Claude:** [Claude Code](https://claude.com/claude-code) signed in to your own Claude account (the $20/mo Pro plan is enough)
 - Optional: Spotify, Twitch, ElevenLabs, Discord, Elgato Key Light, OBS Studio 28+ (turn on Tools > WebSocket Server
   Settings > Enable WebSocket server), an iCloud calendar (Settings, with an app-specific password)
 
