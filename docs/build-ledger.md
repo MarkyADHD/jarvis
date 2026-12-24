@@ -287,3 +287,12 @@ Marky: "settings tab looks a bit messy, lets make it look cleaner". One list of 
 - Fixed on the way: flipping a switch wiped anything typed but not saved; "Speaks up first" was squashed under its own description; "Buzz this phone" showed on the PC, where it does nothing.
 - Every setting is still there, and what is saved has not changed.
 Tested: npm test; the real page in Chromium with made-up settings, all five sections on desktop (both themes) and phone size, nothing cut off, typing kept when a switch is flipped, Save sends the same fields. NOT tested: the installed app on Windows, a real phone, connecting a real account.
+
+## 2026-12-24: Personalities
+
+Marky: "Different personalities? For example jarvis that swears and is funny and says it how it is. Profesional jarvis etc", plus anything else worth adding to Settings.
+- Settings > Behaviour > Personality: Classic (the default, exactly the wording he had), Unfiltered, Professional, Deadpan, Hype man, Your own (400 characters). "What he calls you" replaces sir/boss, also in the app's built-in lines.
+- `style.js` swaps the tone lines in the persona, so Claude and local models both get it; no extra calls. By voice: `pc.js personality <name> | own <text> | call <name>`.
+- Claude reads his instructions only at start, so an idle one is restarted in the same conversation; one that is answering or has background work is left until it finishes. A note with the next message tells him to change now.
+- Built-in lines keep their wording in every personality; only the sir/boss part changes.
+Tested: npm test (6 new); the whole app on Linux with a stand-in Claude (Settings, `pc.js` in the middle of an answer, name in replies and spoken lines); Settings at desktop and phone size. NOT tested: how a real Claude or local model sounds in each one, the installed app on Windows.

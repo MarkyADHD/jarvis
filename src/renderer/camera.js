@@ -80,7 +80,7 @@ const Cam = typeof document === 'undefined' ? null : (() => {
     touch(); box.classList.remove('snap'); void box.offsetWidth; box.classList.add('snap');
     return toJpeg(v, v.videoWidth, v.videoHeight).split(',')[1];
   }
-  const tell = t => { add('jarvis', t); jarvis.say(t); setMode('idle', 'Standing by'); };
+  const tell = async t => { add('jarvis', await jarvis.say(t) || t); setMode('idle', 'Standing by'); };
   // Called with everything he says or types. -> { done } handled here | { text, img, mode } to pass on to Claude.
   async function hear(text, hasFiles) {
     const a = camAsk(text);

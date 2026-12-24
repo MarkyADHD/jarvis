@@ -294,6 +294,9 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
       <div class="srow"><div><label for="sKey">ElevenLabs API key</label><small id="sKeyState"></small></div><div class="ctl"><button type="button" id="sClearKey">Remove</button><input id="sKey" type="password" autocomplete="off" placeholder="Paste a new key"></div></div>
     </section>
     <section data-s="Behaviour" hidden>
+      <div class="srow"><div><label for="sStyle">Personality</label><small id="sStyleWhat" role="status"></small></div><select id="sStyle"></select></div>
+      <div class="srow" id="ownRow" hidden><div><label for="sOwn">Describe him</label><small>How he should talk, in your own words</small></div><input id="sOwn" maxlength="400" placeholder="e.g. a grumpy pirate who loves tea"></div>
+      <div class="srow"><div><label for="sCallMe">What he calls you</label><small>Leave it empty for "sir" and "boss"</small></div><input id="sCallMe" maxlength="30" placeholder="sir or boss"></div>
       <div class="srow"><div><label for="sSpeak">Speaks up first</label><small>A rundown when you sit down, calendar warnings and stuck jobs. "Only what matters" skips the rundown. Never over a game or stream</small></div><select id="sSpeak"><option value="normal">Everything</option><option value="less">Only what matters</option><option value="off">Off</option></select></div>
       <div class="srow"><div><label for="sJump">Let him jump in</label><small>In conversation mode, he speaks up when it goes quiet or you ramble</small></div><button type="button" class="sw" role="switch" id="sJump"></button></div>
       <div class="srow"><div><label for="sHands">Computer control</label><small>Clicks, types and opens things in your apps when you ask</small></div><button type="button" class="sw" role="switch" id="sHands"></button></div>

@@ -462,6 +462,7 @@ function run(action, arg = '') {
     case 'mail': return require('../main/bridge').call(DATA, 'mail', [raw], 120000);   // his email, through the app (it holds the login)
     case 'phone': if (!raw) throw new Error('phone <message>'); return require('../main/bridge').call(DATA, 'phone', [raw]);   // buzz his phone (push.js)
     case 'speakup': return require('../main/bridge').call(DATA, 'speakup', [raw.toLowerCase()]);   // how often he talks first
+    case 'personality': return require('../main/bridge').call(DATA, 'personality', [raw]);   // how he talks (style.js)
     case 'update': return require('../main/bridge').call(DATA, 'app.update', [], 100000);   // self-update from GitHub
     case 'twitch': {                      // his channel, via the app's Twitch connection
       const br = require('../main/bridge'), [sub = 'status', ...rest] = raw.split(' '), r = rest.join(' ').trim();
@@ -533,7 +534,7 @@ function run(action, arg = '') {
     case 'tool': case 'tools': return require('../main/owntools').command(raw);   // tools he builds into himself
     default:
       if (require('../main/owntools').has(action)) return require('../main/owntools').run(action, raw, (a, b = '') => (process.env.JARVIS_JOB ? asJob : run)(a, b));
-      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, speakup, phone, mail, clipboard, power, update, tool, twitch, discord, hands, business, job, context, health, doctor, lock, info');
+      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, speakup, personality, phone, mail, clipboard, power, update, tool, twitch, discord, hands, business, job, context, health, doctor, lock, info');
   }
 }
 
@@ -542,7 +543,7 @@ const BUILTIN = new Set([...run.toString().matchAll(/case '([\w-]+)':/g)].map(m 
 module.exports = { run, BUILTIN, openApp, comboCodes, VK, APPS, whenMs, whenAt, parseDays, DATA, findApp };
 // Run by one of his ongoing jobs, not by him: it can't change jobs or restart things, and it keeps off the screen, sound
 // and keyboard while he is using the PC.
-const NOT_JOB = ['tool', 'tools', 'job', 'jobs', 'power', 'update', 'lock', 'doctor', 'speakup', 'phone', 'mail'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
+const NOT_JOB = ['tool', 'tools', 'job', 'jobs', 'power', 'update', 'lock', 'doctor', 'speakup', 'personality', 'phone', 'mail'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
 async function asJob(action, arg) {
   if (NOT_JOB.includes(action)) throw new Error(`${action} is not available to an ongoing job; ask him in your report`);
   if (action === 'camera') throw new Error('jobs never use the camera');
