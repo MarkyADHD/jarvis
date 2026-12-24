@@ -16,7 +16,6 @@ const { Spotify } = require('./spotify');
 const { Twitch } = require('./twitch');
 const { Nanoleaf, HOLD } = require('./nanoleaf');
 const { Calendar } = require('./calendar');
-const { Sheets } = require('./sheets');
 const { Hands } = require('./hands');
 const instant = require('./instant');
 const { Jobs } = require('./jobs');
@@ -460,10 +459,6 @@ app.whenReady().then(() => {
     try { const msg = await calendar.connect(email.trim(), pw.trim()); calAt = 0; return { msg }; }
     catch { return { error: 'Apple refused that login. It needs an app-specific password from account.apple.com, not your normal one.' }; }
   });
-  // Google Sheets (sheets.js): the address and key of the script in his sheet, encrypted in dataDir; pc.js sheet comes through the bridge.
-  const sheets = new Sheets(path.join(dataDir, 'sheets.secret'));
-  ipcMain.handle('sheet:script', () => { try { require('electron').clipboard.writeText(sheets.script()); return { msg: 'Script copied. Now follow the steps.' }; } catch (e) { return { error: e.message }; } });
-  ipcMain.handle('connect:sheet', async (_e, url) => { try { return { msg: await sheets.connect(url) }; } catch (e) { return { error: e.message }; } });
   // His email (mail.js): same idea, for any mailbox that takes an app password. It reads and drafts, it can't send.
   const mail = new Mail(dataDir, (q, text) => ask(q, text, { local: claude.localOnly || claude.localUntil > Date.now() }));
   ipcMain.handle('connect:mail', async (_e, email, pw) => {
@@ -605,7 +600,6 @@ app.whenReady().then(() => {
     'twitch.title': t => twitch.title(t), 'twitch.category': c => twitch.category(c),
     'calendar.events': (from, to) => calendar.events(new Date(from), new Date(to)),
     'calendar.add': o => calendar.addEvent({ ...o, start: new Date(o.start) }).then(m => { calAt = 0; return m; }),
-    'sheet': raw => sheets.command(raw),
     'app.restart': () => { setTimeout(restart, 200); return 'restarting'; },
     'app.update': () => updateNow(),
     'convo': on => { send('ui', on ? 'convo-on' : 'convo-off'); return on ? 'conversation mode is on' : 'conversation mode is off'; },
@@ -617,7 +611,7 @@ app.whenReady().then(() => {
     'mail': raw => mail.run(raw),
     'speakup': l => { if (!LEVELS.includes(l)) throw new Error('speakup normal | less | off'); return 'speaking up first is now: ' + setSpeakLevel(l); },
     'job': raw => jobs.command(raw), 'job.away': jobAway, 'job.may': k => !!jobs.running?.job.may.includes(k), 'job.touched': () => { jobTouched = Date.now(); return true; },
-    'health': async () => ({ brain: await brainState(), spotify: spotify.connected(), twitch: twitch.connected(), nanoleaf: nanoleaf.connected(), calendar: calendar.connected(), sheet: !!sheets.names().length, voice: speech.engine() }),
+    'health': async () => ({ brain: await brainState(), spotify: spotify.connected(), twitch: twitch.connected(), nanoleaf: nanoleaf.connected(), calendar: calendar.connected(), voice: speech.engine() }),
   });
   // HUD quick controls: only these tool actions can be triggered from the UI.
   const QUICK = { media: /^(play|pause|next|previous)$/, volume: /^(up|down|mute)$/, lights: /^(on|off|status)$/ };
@@ -635,7 +629,7 @@ app.whenReady().then(() => {
   ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
     hands: handsOn(), speakUp: speakLevel(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
-    calendarConnected: calendar.connected(), sheets: sheets.names(), mail: mail.connected() ? mail.login().email : '', memoryDir: vault.root(), brain: s.brain || (noClaude ? 'local' : 'claude'), localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
+    calendarConnected: calendar.connected(), mail: mail.connected() ? mail.login().email : '', memoryDir: vault.root(), brain: s.brain || (noClaude ? 'local' : 'claude'), localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
   // Settings > Memory folder: pick a place, copy everything there, check it, and only then switch. The old folder is left alone.
   ipcMain.handle('memory:choose', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Where should Jarvis keep his memory?', properties: ['openDirectory', 'createDirectory'], defaultPath: os.homedir() });

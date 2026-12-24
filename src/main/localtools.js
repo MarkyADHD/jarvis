@@ -145,9 +145,8 @@ async function use(name, a, ctx, signal) {
   };
   switch (name) {
     case 'pc': {
-      const args = oneDay(String(a.args || '').trim().replace(/^node\s+src[\\/]tools[\\/]pc\.js\s*/, ''), ctx.text), argv = split(args), act = (argv[0] || '').toLowerCase();
+      const args = oneDay(String(a.args || '').trim().replace(/^node\s+src[\\/]tools[\\/]pc\.js\s*/, '').replace(/^tools?[_-](?=[a-z])/i, 'tool '), ctx.text), argv = split(args), act = (argv[0] || '').toLowerCase();
       if (!act || act === 'help') return { text: (argv[1] && ctx.actions?.help(argv[1])) || ctx.actions?.short.join('\n') || 'no help here' };
-      if (ctx.only && !ctx.only.includes(act.replace(/s$/, ''))) throw new Error('this job may only use: ' + ctx.only.join(', '));
       // Shutting down or going live: he has to have been asked, in his previous message, whatever the model makes of the rules.
       sure(/^(power (?:shutdown|restart)(?!-app)|obs stream (?:start|stop))\b/i.exec(args)?.[1].toLowerCase(), ctx);
       if (ctx.web && /^(ui|power|job|jobs|update|hands|clipboard|tools?)$/.test(act)) throw new Error(FROM_WEB);
@@ -156,7 +155,6 @@ async function use(name, a, ctx, signal) {
       const own = /^tools? (new|fix|check) ([\w-]+)/i.exec(args); if (own) ctx.draft = own[1].toLowerCase() === 'check' ? '' : own[2];   // begun and not yet working: see local.js
       if (act === 'mail') ctx.web = true;   // written by strangers too
       const pic = /temp_screenshots[\\/][\w.-]+\.(?:png|jpg)/.exec(r.text);   // screen, ui look, camera look: show him the picture straight away
-      if (/^sheets?( list)?$/i.test(args)) r.text += '\n(These are tabs online, not files on this PC. Next: sheet read <tab>)';
       return { text: r.text.replace(/ ?\(use the Read tool on it to look\)/, ''), image: pic && path.join(ctx.root, pic[0]) };
     }
     case 'run': {

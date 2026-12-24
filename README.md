@@ -62,10 +62,6 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 - **Everyday stuff:** weather, world time, dictionary, maps, reminders (repeating, countdowns, cancel by voice),
   your iCloud calendar ("what's on today?", "add ... on Friday at 7"), notes, a daily briefing,
   screen awareness ("what's on my screen?"), Steam game launching, memory of what matters to you.
-- **Google Sheets:** "I sold two card sleeves on Vinted for £4 each" and he fills in the row in your sales sheet, or ask him
-  how the month is going. Works with any brain: **Settings > Google Sheet** gives you a small script
-  to paste into your sheet (free, no Google sign-in in Jarvis, reaches that one sheet only). If your Claude account already has
-  Google Drive and Google Sheets connected, he can use that instead.
 - **Works on his own:** "look after my business, check on it every weekday morning" and he plans it, keeps going on a
   schedule, keeps notes and reports back. You choose what each job may do without you; by default that's only research
   and drafts. Click **Jobs** in the top bar to see everything he did, or to pause him. With Claude it uses your plan, so he
@@ -73,7 +69,7 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 - **Pick his brain:** Claude, or a free AI model on your own PC with no account at all. See [No Claude?](#no-claude-no-problem)
 - **Builds his own tools:** ask for something he can't do and he says so, then asks "would you like me to build that into me?" Say yes and
   he writes the tool, tries it for real, does the job you asked for and can do it from then on. If it needs a password or key, a box
-  opens for you to paste it in, so it never goes through the chat. Works with Claude or a local model (bigger ones build better).
+  opens for you to paste it in, so it never goes through the chat. Works with Claude or a local model (for building, use a 9b model or bigger; smaller ones can use his tools but struggle to write them).
   "What tools have you built?" lists them, "remove the ... tool" drops one. App updates leave them alone.
 - **Works on himself:** ask him to fix or add something and he edits his own code, checks it and tells you what changed.
 - **Updates himself:** new versions install on their own while you're away from the PC, or say "update yourself".
@@ -104,7 +100,7 @@ What he downloads for you:
 | Graphics card with 6 to 9 GB, or 16 GB of RAM and no graphics card | qwen3.5:4b | 3.4 GB |
 | Anything smaller | qwen3.5:2b (often gets things wrong) | 2.7 GB |
 
-Tried on 24 December 2026 with 16 everyday requests (reminders, weather, email, a sheet, news, a small website, the screen) on a
+Tried on 24 December 2026 with 16 everyday requests (reminders, weather, email, news, a small website, the screen) on a
 PC with no graphics card: qwen3.5:9b got 14 to 16 right, qwen3.5:4b 16 and qwen3.5:2b about 11. The 27b model hasn't been tried.
 
 Because small models are easier to fool, Jarvis holds them to rules in code as well as in words: no touching antivirus, no

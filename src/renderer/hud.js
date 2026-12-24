@@ -759,7 +759,7 @@ const JobsUI = (() => {
     b.append(act('Run now', 'run', j.id), act(j.paused ? 'Resume' : 'Pause', j.paused ? 'resume' : 'pause', j.id), ...(window.PHONE ? [] : [act('Open folder', 'open', j.id)]), rm);
     d.append(b); return d;
   }
-  const open = new Set(), MAY = { edit: 'edit your website files', sheets: 'update your Google Sheets', commands: 'use this PC', publish: 'publish things', message: 'message people', delete: 'delete files', spend: 'spend money' };
+  const open = new Set(), MAY = { edit: 'edit your website files', commands: 'use this PC', publish: 'publish things', message: 'message people', delete: 'delete files', spend: 'spend money' };
   async function refresh() {
     const v = await jarvis.jobs?.().catch(() => null); if (!v?.jobs) return;   // phone talking to an older app
     const needs = v.jobs.some(j => j.log[0]?.needs), busy = v.jobs.some(j => /^working/.test(j.state));
@@ -835,7 +835,7 @@ $('cvChip').onclick = () => Convo.active() ? Convo.stop() : Convo.start();
 const WAKE = /^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*(.*)$/i;
 function parseWake(text) { const m = WAKE.exec(text || ''); return m ? { rest: m[1].trim() } : null; }
 const HandsFree = (() => {
-  let on = false, ctx, stream, node, seg = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false;
+  let on = false, ctx, stream, node, seg = [], pre = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false;
   const SR = 16000, THR = 0.02;
   async function start() {
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -845,12 +845,13 @@ const HandsFree = (() => {
     src.connect(node); node.connect(ctx.destination);
     node.onaudioprocess = e => {
       if (!on || Mic.active()) return;
-      if (Convo.active()) { seg = []; inSpeech = false; return; }   // it has its own ear
+      if (Convo.active()) { seg = []; pre = []; inSpeech = false; return; }   // it has its own ear
       const d = to16k(e.inputBuffer.getChannelData(0), ctx.sampleRate);
       let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
       const rms = Math.sqrt(sum / d.length);
       if (rms > THR) { inSpeech = true; silent = 0; peeked = false; } else if (inSpeech) silent += d.length / 16;
-      if (inSpeech) seg.push(new Float32Array(d));
+      // What came just before counts too: the p of "pair" is too quiet to notice, and without it he heard "air".
+      if (inSpeech) { seg.push(...pre, d); pre = []; } else { pre.push(d); while (pre.length * d.length / SR > 0.4) pre.shift(); }
       const len = seg.reduce((n, c) => n + c.length, 0) / SR;
       if (inSpeech && silent > 350 && !peeked && !busy && len > 0.5) {   // same early start as the mic button
         peeked = true; const mine = seg;
@@ -877,7 +878,7 @@ const HandsFree = (() => {
       }
     } finally { busy = false; }
   }
-  function stop() { try { node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close(); } catch {} seg = []; inSpeech = false; }
+  function stop() { try { node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close(); } catch {} seg = []; pre = []; inSpeech = false; }
   async function set(v) {
     if (v === on) return; on = v;
     if (on && !(await start())) on = false;
@@ -917,7 +918,6 @@ const Settings = (() => {
     $('sTwState').textContent = s.twitchConnected ? 'Twitch connected' : s.twitchHasSecret ? 'secret saved; hit Connect to log in' : 'not connected';
     $('sNlIp').value = s.nanoleafIp; $('sNlState').textContent = s.nanoleafPaired ? 'Nanoleaf paired' : 'press Pair, then hold the power button on your panels until it flashes';
     $('sCalState').textContent = s.calendarConnected ? 'iCloud calendar connected' : 'not connected. The password is an app-specific one from account.apple.com, not your normal Apple password.'; $('sCalPw').value = '';
-    $('sShState').textContent = s.sheets?.length ? 'connected: ' + s.sheets.join(', ') : 'not connected. Press Copy script and follow the steps, about 3 minutes, free, works with any brain.'; $('sShUrl').value = '';
     $('sMailState').textContent = s.mail ? `connected as ${s.mail}. He can read and write drafts, never send` : 'needs an app password, not your normal one. Gmail: myaccount.google.com/apppasswords. iCloud: account.apple.com. Outlook and Hotmail don\'t work'; $('sMailPw').value = ''; $('sMailConn').textContent = s.mail ? 'Disconnect' : 'Connect email';
     $('sDcMute').value = s.discord.mute || ''; $('sDcDeaf').value = s.discord.deafen || ''; $('sDcLeave').value = s.discord.leave || '';
     $('sEngine').textContent = s.engine === 'elevenlabs' ? 'using ElevenLabs' : s.engine === 'piper' ? 'using local voice' : 'no voice available';
@@ -990,7 +990,7 @@ const Settings = (() => {
     await $('sSave').onclick(); msg(which === 'keylight' ? 'Searching the network for Key Lights…' : 'Opening ' + which + ' login…');
     const r = await jarvis.connect(which); r.error ? msg(r.error, true) : msg(r.msg); refresh();
   };
-  $('sNlPair').onclick = async () => {   // said next to the button, like the sheet: the message line is off screen down here
+  $('sNlPair').onclick = async () => {   // said next to the button: the message line is off screen down here
     const b = $('sNlPair'), say = t => { $('sNlState').textContent = t; }; b.disabled = true;
     try {
       await jarvis.setSettings({ nanoleafIp: $('sNlIp').value }); say('Looking for your Nanoleaf. Now hold its power button for 5 to 7 seconds, until the light flashes...');
@@ -1011,17 +1011,6 @@ const Settings = (() => {
     if (!jarvis.calendarConnect) return msg('Connect the calendar from the PC, not the phone.', true);
     msg('Signing in to iCloud…'); const r = await jarvis.calendarConnect($('sCalMail').value, $('sCalPw').value);
     r.error ? msg(r.error, true) : msg(r.msg); refresh(); agenda();
-  };
-  const shSay = t => { $('sShState').textContent = t; };   // said next to the button: the general message line is off screen down here
-  $('sShCopy').onclick = async () => {
-    if (!jarvis.sheetScript) return shSay('Connect a sheet from the PC, not the phone.');
-    const r = await jarvis.sheetScript(); shSay(r.error || r.msg); $('sShHow').hidden = !!r.error;
-  };
-  $('sShConn').onclick = async () => {
-    if (!jarvis.sheetConnect) return shSay('Connect a sheet from the PC, not the phone.');
-    shSay('Asking Google…'); const r = await jarvis.sheetConnect($('sShUrl').value);
-    if (!r.error) { $('sShHow').hidden = true; await refresh(); }
-    shSay(r.error || r.msg);
   };
   return { refresh };
 })();

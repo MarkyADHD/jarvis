@@ -1,4 +1,5 @@
 // Pictures on a local model: used when it can see, said plainly when it can't, never guessed. Stand-in servers, no real model.
+process.env.OLLAMA_HOST = '127.0.0.1:9';   // nothing listens there: never the real Ollama on the PC running the tests
 const test = require('node:test'), assert = require('node:assert'), http = require('node:http'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const local = require('../src/main/local'), PIC = '/9j/abc', SYS = 'You are Jarvis.\n\nHOW TO WORK. You can control this Windows PC with x';
 async function serve(answer, run) {

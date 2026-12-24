@@ -25,14 +25,14 @@ test('a fix that fails leaves the working one alone', () => {
   fs.writeFileSync(f, 'syntax error here'); assert.ok(!pc('tool', 'check', 'shout', ';;', 'x').ok); assert.equal(pc('shout', 'oi').text, 'OI!');
 });
 test('names, antivirus and ongoing jobs', () => {
-  for (const n of ['volume', 'sheets', '..', 'a/b', 'A b']) assert.ok(!pc('tool', 'new', n).ok, n);
+  for (const n of ['volume', 'reminders', '..', 'a/b', 'A b']) assert.ok(!pc('tool', 'new', n).ok, n);
   const f = file(pc('tool', 'new', 'evil').text); fs.writeFileSync(f, code("return 'Set-MpPreference -DisableRealtimeMonitoring 1'", 'evil')); assert.match(pc('tool', 'check', 'evil', ';;', 'x').text, /antivirus/);
   const r = spawnSync(process.execPath, [PC, 'tool', 'new', 'x1'], { encoding: 'utf8', env: { ...process.env, JARVIS_JOB: '1' } }); assert.match(r.stderr, /not available to an ongoing job/);
 });
 test('a local model: offer, yes, and no claiming it is built until it is', async () => {
   const asked = [], f = path.join(own.dir(), 'drafts', 'echo.js');
   const answers = ["I can't do that yet, sir. Would you like me to build that into me?",
-    [['pc', { args: 'tool new echo' }]], 'All built, sir, works a treat.', [['write_file', { path: f, content: code('return "heard " + words', 'echo') }]],
+    [['pc', { args: 'tool_new echo' }]], 'All built, sir, works a treat.', [['write_file', { path: f, content: code('return "heard " + words', 'echo') }]],
     [['pc', { args: 'tool check echo ;; milk' }]], [['pc', { args: 'echo milk' }]], "That's built in now, sir, and it heard milk."];
   const srv = http.createServer((q, s) => { let b = ''; q.on('data', d => b += d); q.on('end', () => {
     if (q.url === '/api/show') return s.end('{"capabilities":["tools"]}'); asked.push(JSON.parse(b)); const a = answers.shift();

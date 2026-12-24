@@ -207,14 +207,6 @@ Tested: npm test (4 new, including 40,000 old messages); the whole app on Linux 
 - What is read goes to the brain in use: with Claude that means Anthropic, with a local model it stays on the PC.
 Tested: npm test (5 new); every command against a real mail server (Dovecot) on Linux, including odd characters, attachments, HTML-only mail and a wrong password. NOT tested: a real Gmail or iCloud account, real Claude or a real local model reading an email.
 
-## Google Sheets (3.8.0, 2026-12-24)
-Marky asked Jarvis to keep his 3D printing sales sheet up to date and was refused: Claude Code already brought along the Google connectors from his claude.ai account, but Jarvis allowed none of their tools, and ongoing jobs switched connectors off entirely.
-- Jarvis may now find, read and fill in Google Sheets (`SHEETS` in claude.js). No Google key or token is stored by Jarvis. Tools that delete rows, tabs or whole ranges, or share files, are left out, so they are refused.
-- Ongoing jobs need `sheets` in their "may" list ("everything" includes it); without it connectors stay off.
-- `SHEETS_HOW` tells him to copy how the last rows were filled, leave formula columns alone and never overwrite. Not overwriting is an instruction, not a lock.
-- This route needs Claude, with Google Drive and Google Sheets connected on claude.ai. "Google Sheets with any brain" below works without it.
-Tested: npm test (1 new); the real Claude Code CLI with a scripted local API and a stand-in Google server: refused before, reading and writing allowed now, delete tools still refused, in chat and in a job. NOT tested: Marky's own Claude sign-in and real sheet from inside Jarvis.
-
 ## Computer control fixes (3.8.0, 2026-12-24, pull request 16)
 - Typing goes one character at a time, in pieces of 200: one big burst made Windows 11 Notepad turn "3.4.0" into "444.0" on Marky's PC. Stop works halfway, and it stops if another app comes to the front.
 - An open Start menu or search box is shut with Esc before switching windows.
@@ -227,15 +219,6 @@ Marky's reminder that people run Jarvis without Claude. Before: a text-only loca
 - Pictures from `camera look` and `screen` are handed straight to the model. A picture is only sent on the turn it belongs to.
 - Someone who chose a local model no longer hears "Claude isn't answering" when it's the local app that is down.
 Tested: npm test (tests/eyes.test.js, stand-in servers for each kind). NOT tested: a real local model, so how good its answers are is unknown.
-
-## Google Sheets with any brain (3.9.0, 2026-12-24)
-Marky: "we can't rely on Claude, I want Jarvis available for everyone". `pc.js sheet list | read | add | change | forget` (src/main/sheets.js), set up in Settings > Google Sheet: he copies a script into his own sheet, publishes it as a web app and pastes the address back.
-- Why a script and not a Google sign-in: a sign-in for everyone needs Google to review the app, and one of his own needs a Google Cloud project. The script is free, needs neither, and `@OnlyCurrentDoc` keeps it to that one sheet.
-- Anyone with both the address and the key could use it. Both are encrypted on the PC. "Who has access: Anyone" is needed because Jarvis doesn't sign in; without the key the script refuses.
-- The script can't delete, never writes over a formula, and changes a filled cell only for `sheet change`, which reports the old value. A new row goes under the last typed one, and carries on formulas the last two rows share. It refuses to add below a "Total" row.
-- Ongoing jobs may read; writing needs `sheets`. Under Claude, a job allowed only `sheets` (no commands) still uses the claude.ai connection, not this.
-- ponytail: one table per tab, starting in column A.
-Tested: npm test (4 new, running the real script against a pretend spreadsheet); the whole app on Linux with a pretend Google that redirects like the real one: copy script, connect, read, add, change, job refused. NOT tested: a real Google Sheet, a real local model choosing the commands.
 
 ## Computer control: ask again (3.10.0, pull request 16)
 - 2026-12-24: computer control asks again (up to 3 times, 100 ms apart) when Windows gives a passing error while listing the buttons of an app that is still drawing itself; seen once in 135 folder windows ("Unrecognized error"). The folder test now does 40 goes per run instead of 15.
@@ -251,7 +234,7 @@ Marky: "we can't rely on Claude, I want Jarvis available for everyone". The loca
 - `localsetup.js` + "Choose his brain" on the HUD: one button installs Ollama (signature checked), downloads a model that suits the PC, tries it and switches to it. It opens by itself when there is no Claude and no model.
 - `local.js`: answers stream, so speech starts sooner; a shorter version of the persona; long chats are trimmed to the model's room; works with Ollama or any OpenAI-style server. Keeps the picture, conversation mode and email behaviour above.
 - `localtools.js`: every `pc.js` action by itself (read from the persona, so new ones need nothing extra), web search and pages without a key, files, PowerShell.
-- Ongoing jobs run on the local model inside the app. A job with nothing granted gets no commands and only its own folder; `sheets` alone gets only the `sheet` action.
+- Ongoing jobs run on the local model inside the app. A job with nothing granted gets no commands and only its own folder.
 - Kept in code, not left to the model: antivirus and drive wiping refused; after reading a web page or email, no commands or clicks until his next message; shutdown and going live need his yes in between.
 - Found with real models: they said "Done, sir" with nothing done and made up the weather. An answer that claims something no tool did is now held back, the model is sent back to do it, and after two goes he owns up.
 - Also found with real models and fixed: qwen3.5:4b shut the test PC down through PowerShell without asking (now needs his yes by any road, never in a job); a promise ("let me check") with nothing after it is turned into the tool call (Ollama's JSON format); file edits failed on indentation; web pages took over 5 minutes to write on a slow PC and the connection gave up.
@@ -259,6 +242,15 @@ Marky: "we can't rely on Claude, I want Jarvis available for everyone". The loca
 Tested: npm test; setup screen and chat in the real app on Linux with a stand-in Ollama; on GitHub's Windows machine (4 cores, no graphics card) the real Ollama install and real models with 16 requests (`tests/windows/local.js`; run it by hand from Actions > Local brain). Before the fixes 2b got 4 of 13 right, 4b 8, 9b 7. After: 4b 16 of 16 (final code); 9b 16 and 14 of 16 (code just before the shutdown fix); 2b passed 14 of 16 (final code), but reading its answers about 11 were really right. Conversation mode with no Claude passes on Windows with a stand-in model.
 NOT tested: a real graphics card, the 27b model, a real voice conversation with a real local model, a real email account or sheet, Marky's PC.
 - A slow start is not "no Claude": if `claude --version` takes over 20 s (Windows still starting up) he stays on Claude. Only a missing or broken Claude counts, otherwise he would have gone to the local model for the whole session without a word.
+
+- 2026-12-24 (3.13.0): Hearing: short words. Marky said "pair" and he heard "pur". Reproduced: Parakeet TDT 0.6B v2 needs a sentence to go on. Now Parakeet Unified EN 0.6B (April 2026, NVIDIA Open Model License, same size, INT8 on the CPU as before, first start downloads 660 MB and Whisper covers meanwhile; the old model's folder is removed once the new one works).
+- `speech()` in stt.js: only the part with a voice in it goes to the model (Silero, already shipped), filled up to 2 s, because the model goes blank on a word lost in silence or cut tight. No voice = no text (it made words up from noise). If the model says nothing at all, the decoder is asked again leaning away from "nothing".
+- Anything under 1.6 s is also scored against 14 one-word orders (`ORDERS` in stt.js, add to it freely): how likely is it he said exactly that. The guess "here" becomes "pair" only when "pair" itself fits the sound (`bar`).
+- Hands-free dropped the 0.1 s before the sound got loud ("pair the lights" came out as "the lights"): it now keeps the 0.4 s before.
+- "pear/pare the...", "nano leaf", "to morrow", "Javis pair" are put right in cleanTranscript; both brains are told his words come through speech recognition.
+Measured on Linux with the real models, wrong out of total. 120 recordings of real people saying one word (Speech Commands), with silence around them: 29 before, 8 after. 144 computer-made British commands, mic button: 34 before, 6 after; hands-free: 53 before, 6 after (spellings like "nano leaf" not counted as wrong). A second batch (4 voices, 2 of them new) had 3 of 40 one-word orders wrong, 2 of them "pair" as "pause". 1 of 204 other real words was taken for an order, but a lone word close to one is ("stock" as "stop", "plate" as "play"). Also tried: Parakeet v3, Whisper turbo, Moonshine, Canary 180M, Qwen3-ASR 0.6B: all worse on single words or far slower.
+On Windows (GitHub) the pinned model downloads and both conversation tests pass; with GPU chosen and no graphics card it falls back to the CPU.
+NOT tested: Marky's voice and GoXLR, the full-size model on a real graphics card.
 
 ## Looked like he kept restarting (3.11.1, 2026-12-24)
 Marky: "as soon as my pc booted he kept restarting". The app never restarted: the black-screen safety net reloads the HUD 15 and 45 s after a PC boot (and on a display change, waking up, or a frozen screen), and every reload replayed the start-up screen and "Welcome back, sir". A reload in the same window now comes straight back without them; the safety net itself is unchanged. Marky's hud-recovery.log could not be read, so which of those reloads he saw is worked out from the code and the times.
@@ -277,5 +269,12 @@ Marky: when Jarvis lacks a tool he should ask "would you like me to build that i
 - A new or changed tool is a draft until `tool check` has run it; a fix that fails leaves the working one in place, and the last version is kept as `.js.old`. Built-in actions always win over a tool with the same name.
 - Keys: `tool key` opens a box in the app; stored with Windows encryption like the other logins.
 - Kept in code: antivirus changes refused in a tool; ongoing jobs can't build tools; a local model can't build in the same go as reading web pages, and can't say a tool is finished before the check passed.
-- Real local models on Windows: qwen3.5:9b built a working tool, 4b and 2b did not (4b left out the two top lines, 2b searched the web instead). Only 2b offered to build one for Todoist; 4b set a reminder and called it Todoist. The instructions now show the file and say not to swap in something else.
+- Real local models on Windows: qwen3.5:9b built a working tool, 4b and 2b did not (4b left out the two top lines, 2b searched the web instead). Only 2b offered to build one for Todoist; 4b set a reminder and called it Todoist. The instructions now show the file and say not to swap in something else. Second run: 9b offered for Todoist and built its tool first time; 4b and 2b still could not build one, and 4b still set a reminder instead of offering. So the README says 9b or bigger for building.
 - ponytail: a tool runs with Jarvis's full rights, the same as any command he already runs. The check proves it runs and answers, not that the answer is right; he is told to look at it.
+
+## Google Sheets removed (3.14.0, 2026-12-24)
+Google Sheets was built in from 3.8.0 to 3.13.0 (a Claude route and a script route, Settings > Google Sheet). Marky: "that was a me thing and i want to get jarvis to build it into himself on my side. not for everyone". All of it is gone; the old code is in git history (src/main/sheets.js at 3.13.0).
+- Asking about a sheet should now lead to "Would you like me to build that into me?" like anything else he can't do. The names `sheet` and `sheets` are free for that tool.
+- Chat now starts Claude with `--strict-mcp-config`, as jobs already did: connectors on his claude.ai account are not usable here, and seeing them invites an answer about missing permissions instead of the offer.
+- Left from an earlier version: a saved sheet link (`sheets.secret`) is ignored, and a job that had the `sheets` permission runs without it. The script someone pasted into their own sheet stays there until they remove it (Extensions > Apps Script).
+Tested: npm test (1 new, a job with the old permission); the real Claude Code CLI, started with Jarvis's own arguments, no longer loads extra servers in chat; the whole app on Linux with a saved sheet link and an old job left over. NOT tested: a real brain making the offer for a sheet.
