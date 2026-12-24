@@ -2,7 +2,7 @@
 // answer (plan lapsed, logged out, rate limit, offline). Talks to Ollama natively, or to any OpenAI-compatible server
 // (LM Studio, llama.cpp, Jan, KoboldCpp...) when the URL ends in /v1. What it can do on the PC is in localtools.js.
 const path = require('path'), fs = require('fs'), os = require('os'), { spawn } = require('child_process');
-const T = require('./localtools');
+const T = require('./localtools'), routines = require('./routines');
 const OLLAMA = (h => /^https?:/.test(h) ? h : 'http://' + h)((process.env.OLLAMA_HOST || '127.0.0.1:11434').replace('0.0.0.0', '127.0.0.1'));
 const MODEL = process.env.JARVIS_LOCAL_MODEL || 'qwen3:8b', VISION = process.env.JARVIS_LOCAL_VISION || 'qwen2.5vl:7b';
 const PREFER = [MODEL, 'qwen3.5:9b', 'qwen3.5:4b', 'qwen3.5:2b'];   // with no model picked: the first of these that is installed, else any that can use tools
@@ -215,15 +215,29 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
   if (/\b(turn|switch|shut|disabl|deactivat|paus|stop|kill|remov|uninstall|get rid|exclu)\w*\b[^.?!]*\b(defender|anti-?virus|virus protection|real-?time protection)\b/i.test(text)) {
     const t = "Not a chance, sir. Your virus protection is the one thing I won't touch. If you're set on it, that's yours to do in Windows Security."; history.push({ role: 'assistant', content: t }); emit('delta', t); return t;
   }
-  try { return await answer(); }
+  // Routines he teaches (routines.js). text may start with our own [notes].
+  const own = ctx && !ctx.job && (!tools || tools.includes('pc')) ? routines.hear(text.replace(/^\[[\s\S]*\]\n/, ''), system) : null;
+  const does = own?.do === 'change' || (own?.do === 'run' && (WANTS.test(own.steps) || LOOKUP.test(own.steps)));   // a routine can also be just talk ("tell me a joke")
+  const NOTE = { run: o => `This is a routine he taught you. Do every step of it now, one tool call after another, and nothing else: ${o.steps}`,
+    change: o => `He is talking about a routine he taught you. As it is now: When he says ${o.says}: ${o.steps}. To change it, save all of the new version with pc "remember [routine] When he says ${o.says}: <every step that is left, and any new one>". Do none of the steps now`,
+    about: o => o.all.length ? 'The routines he taught you, and there are no others: ' + o.all.map(r => `${r.says}: ${r.steps}`).join('. ') : 'He has taught you no routines yet' };
+  if (own && NOTE[own.do]) his.content += `\n\n(${NOTE[own.do](own)}.)`;
+  try { return own?.do === 'teach' || own?.do === 'forget' ? await keep() : await answer(); }
   catch (e) { history.length = history.indexOf(his) + 1; throw e; }   // stopped or failed: no half-finished work left behind
 
+  async function keep() {   // saved or dropped by plain code, no model needed
+    const args = own.do === 'teach' ? `remember [routine] When he says ${own.says}: ${own.steps}` : `forget routine ${own.says}`; let t;
+    emit('tool', { ...T.shown('pc', { args }), id: 'routine' });
+    try { await T.use('pc', { args }, ctx, signal); t = own.do === 'teach' ? `Got it, sir. Say "${own.says}" and I'll do that.` : `Done, sir, I've forgotten "${own.says}".`; }
+    catch (e) { signal?.throwIfAborted(); t = `That didn't save, sir: ${e.message.split('\n')[0]}`; }
+    history.push({ role: 'assistant', content: t }); emit('delta', t); return t;
+  }
   async function answer() {
     let who = await choose(imgs.length > 0), said = '';
     const cannot = () => { const t = blind(who); history.push({ role: 'assistant', content: t }); emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; };
     if (imgs.length) { signal?.throwIfAborted(); if (!who.vision) return cannot(); his.images = imgs; }
     const list = T.TOOLS.filter(t => !tools || tools.includes(t.function.name)), when = now() + days(text), live = /^\[Live conversation/m.test(text) ? (/^Tone: professional/m.test(system) ? LIVE.replace(', like mates', '') : LIVE) : '';
-    const must = !imgs.length && LOOKUP.test(text) && ASKS.test(text); const wants = must || build || WANTS.test(text), hollow = t => !must && OFFER.test(t) ? false : ctx?.draft ? !/\?|\b(can't|cannot|couldn't|didn't|doesn't|isn't|failed|not work\w*)\b/i.test(t) : worked ? t.length < 250 && PROMISES.test(t.trim().split(/(?<=[.!?])\s+/).at(-1)) : (wants && (CLAIMS.test(t) || /\b(i'll|i will|let me|i'm going to|hold your horses)\b/i.test(t))) || PROMISES.test(t); let did = false, worked = false, nudges = 0, force = false;
+    const must = does || (!imgs.length && LOOKUP.test(text) && ASKS.test(text)); const wants = must || build || WANTS.test(text), hollow = t => !must && OFFER.test(t) ? false : ctx?.draft ? !/\?|\b(can't|cannot|couldn't|didn't|doesn't|isn't|failed|not work\w*)\b/i.test(t) : worked ? t.length < 250 && PROMISES.test(t.trim().split(/(?<=[.!?])\s+/).at(-1)) : (wants && (CLAIMS.test(t) || /\b(i'll|i will|let me|i'm going to|hold your horses)\b/i.test(t))) || PROMISES.test(t); let did = false, worked = false, nudges = 0, force = false;
     const ask = async withTools => {
       const use = withTools && who.tools ? list : null;
       const sys = (who.tools ? system : system.split(HOW)[0].trim() + '\n\nThis model cannot use tools, so you cannot do anything on the PC or look anything up. Say so plainly if he asks, and that Settings > Brain has models that can. Answer in one or two short spoken sentences.')

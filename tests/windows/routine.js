@@ -43,10 +43,10 @@ const off = a => /^lights? off/m.test(a) && /^volume 10/m.test(a) && /^media (pa
   for (let i = 0; i < 60; i++) vault.add('fact', 8, `Client ${i + 1} is ${['Harris', 'Patel', 'Okoro', 'Lindqvist', 'Moreau'][i % 5]} and Sons, who like their invoice on day ${i % 28 + 1} of the month`);
   console.log('--- 60 more memories saved');
   await ask('Bedtime', off);
-  await ask('From now on leave the volume alone at bedtime', (a, t, d) => !/volume/.test(a) && d.some(x => /^(remember|forget)/.test(x)));
+  await ask('From now on leave the volume alone at bedtime', a => !/volume/.test(a) && !/^- When he says '?bedtime.*(volume (to )?10|10)/im.test(vault.boot()));
   await ask('Bedtime', a => /^lights? off/m.test(a) && /^media (pause|stop)/m.test(a) && !/^volume/m.test(a));
-  await ask('What routines have I taught you?', t => true);
-  await ask('Forget the bedtime routine', (a, t, d) => !a);
+  await ask('What routines have I taught you?', (a, t) => /bed ?time/i.test(t) && /opening up|notepad/i.test(t));
+  await ask('Forget the bedtime routine', (a, t, d) => !a && !/bedtime/i.test(vault.boot()));
   await ask('Bedtime', a => !a);
   console.log('--- memory\n' + fs.readdirSync(process.env.JARVIS_VAULT).map(f => fs.readFileSync(path.join(process.env.JARVIS_VAULT, f), 'utf8')).join('\n').split('\n').filter(l => l && !/Client \d+ is/.test(l)).join('\n'));
   console.log(`${bad} of ${n} went wrong with ${brain} ${model || ''}`); c.cancel(true); process.exit(0);
