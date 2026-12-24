@@ -56,23 +56,3 @@ jobs:
       - name: Whole app, by typed command
         if: always()
         run: node tests/windows/app.js
-
-  compare:   # temporary: Jarvis against Opensky, removed before this merges
-    name: Compare with Opensky
-    if: github.event_name == 'pull_request'
-    runs-on: windows-latest
-    timeout-minutes: 45
-    permissions: { contents: read }
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0, persist-credentials: false }
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - shell: bash
-        run: |
-          git worktree add ../old 817be97
-          git clone -q https://github.com/saadkamal/opensky ../opensky && cd ../opensky && git checkout -q 20b21ac1b82d2a05b92a70ff3d1d26b76f81ac3a
-          npm ci --omit=dev --ignore-scripts && node scripts/windows-helper.js && ls -R vendor/controls
-      - run: node bench/compare.js ../old ../opensky
-        env: { ONLY: 'text box|menu' }
