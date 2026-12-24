@@ -239,3 +239,13 @@ Tested: npm test (4 new, running the real script against a pretend spreadsheet);
 
 ## Computer control: ask again (3.10.0, pull request 16)
 - 2026-12-24: computer control asks again (up to 3 times, 100 ms apart) when Windows gives a passing error while listing the buttons of an app that is still drawing itself; seen once in 135 folder windows ("Unrecognized error"). The folder test now does 40 goes per run instead of 15.
+
+## Jarvis without Claude (2026-12-24)
+Marky: "we can't rely on Claude, I want Jarvis available for everyone". The local brain could only run `pc.js` commands and gave no answer at all on a PC with no Claude installed. His own Jarvis stays on Claude.
+- `localsetup.js` + "Choose his brain" on the HUD: one button installs Ollama (signature checked), downloads a model that suits the PC, tries it and switches to it. It opens by itself when there is no Claude and no model.
+- `local.js`: answers stream, so speech starts sooner; a shorter version of the persona; long chats are trimmed to the model's room; works with Ollama or any OpenAI-style server. Keeps the picture, conversation mode and email behaviour above.
+- `localtools.js`: every `pc.js` action by itself (read from the persona, so new ones need nothing extra), web search and pages without a key, files, PowerShell.
+- Ongoing jobs run on the local model inside the app. A job with nothing granted gets no commands and only its own folder; `sheets` alone gets only the `sheet` action.
+- Kept in code, not left to the model: antivirus and drive wiping refused; after reading a web page or email, no commands or clicks until his next message; shutdown and going live need his yes in between.
+- Found with real models: they said "Done, sir" with nothing done and made up the weather. An answer that claims something no tool did is now held back, the model is sent back to do it, and after two goes he owns up.
+- ponytail: "claims something" is a word list (`WANTS`, `CLAIMS`, `LOOKUP` in local.js), so an unusual wording can still slip through.
