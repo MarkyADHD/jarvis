@@ -10,8 +10,6 @@ contextBridge.exposeInMainWorld('jarvis', {
   memories: () => ipcRenderer.invoke('memories'),
   agenda: () => ipcRenderer.invoke('agenda'),
   calendarConnect: (email, pw) => ipcRenderer.invoke('connect:calendar', email, pw),
-  sheetScript: () => ipcRenderer.invoke('sheet:script'),
-  sheetConnect: url => ipcRenderer.invoke('connect:sheet', url),
   mailConnect: (email, pw) => ipcRenderer.invoke('connect:mail', email, pw),
   voice: on => ipcRenderer.invoke('voice', on),
   say: t => ipcRenderer.invoke('say', t),
