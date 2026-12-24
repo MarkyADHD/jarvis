@@ -271,7 +271,7 @@ Marky: when Jarvis lacks a tool he should ask "would you like me to build that i
 - Kept in code: antivirus changes refused in a tool; ongoing jobs can't build tools; a local model can't build in the same go as reading web pages, and can't say a tool is finished before the check passed.
 - ponytail: a tool runs with Jarvis's full rights, the same as any command he already runs. The check proves it runs and answers, not that the answer is right; he is told to look at it.
 
-## Google Sheets removed (2026-12-24)
+## Google Sheets removed (3.14.0, 2026-12-24)
 Google Sheets was built in from 3.8.0 to 3.13.0 (a Claude route and a script route, Settings > Google Sheet). Marky: "that was a me thing and i want to get jarvis to build it into himself on my side. not for everyone". All of it is gone; the old code is in git history (src/main/sheets.js at 3.13.0).
 - Asking about a sheet should now lead to "Would you like me to build that into me?" like anything else he can't do. The names `sheet` and `sheets` are free for that tool.
 - Chat now starts Claude with `--strict-mcp-config`, as jobs already did: connectors on his claude.ai account are not usable here, and seeing them invites an answer about missing permissions instead of the offer.
