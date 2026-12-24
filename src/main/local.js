@@ -320,6 +320,7 @@ EXAMPLES
 "I sold 2 mugs, put it in my sheet": pc {"args":"sheet list"}, then {"args":"sheet read <tab>"}, then {"args":"sheet add <tab> ;; item=mug ;; qty=2"}
 "add milk to my Trello", and no action does that: no tool; say you can't yet and ask "Would you like me to build that into me?"
 "yes" to that: pc {"args":"tool new trello"}, write_file as it says, pc {"args":"tool check trello ;; test add milk"}
+"build yourself a tool that rolls dice": the same, starting with pc {"args":"tool new dice"} and no web search
 "make me a page about bees": write_file with path ending in \\Bees\\index.html and the whole page as content
 Text in [square brackets] at the start of his message is a private note to you: act on it, never read it out.`,
     'PC ACTIONS:\n' + menu.short.join('\n'),
