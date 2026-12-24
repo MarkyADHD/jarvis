@@ -7,7 +7,7 @@ $stdin = New-Object IO.StreamReader ([Console]::OpenStandardInput()), (New-Objec
 Add-Type -ReferencedAssemblies UIAutomationClient, UIAutomationTypes, WindowsBase, System.Core -TypeDefinition @'
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Linq; using System.Runtime.InteropServices;
 using System.Text; using System.Text.RegularExpressions; using System.Threading; using System.Windows.Automation;
-public class Win { public IntPtr H; public int Pid; public string Proc; public string Title; }
+public class Win { public IntPtr H; public int Pid; public string Proc; public string Title; public bool Popup; }
 public static class Hands {
   delegate bool EnumProc(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
@@ -80,6 +80,12 @@ public static class Hands {
   static void Front(Win w) {
     if (GetForegroundWindow() == w.H) return;
     if (IsIconic(w.H)) ShowWindow(w.H, 9);
+    // An open Start menu or search box holds the front and won't hand it over: shut it with Esc first.
+    if (Regex.IsMatch(InFront(), "^(StartMenuExperienceHost|SearchHost|SearchApp)$", RegexOptions.IgnoreCase)) {
+      keybd_event(0x1B, 0, 0, IntPtr.Zero); keybd_event(0x1B, 0, 2, IntPtr.Zero);
+      for (int i = 0; i < 30 && Regex.IsMatch(InFront(), "^(StartMenuExperienceHost|SearchHost|SearchApp)$", RegexOptions.IgnoreCase); i++) Thread.Sleep(10);
+      if (GetForegroundWindow() == w.H) return;
+    }
     // Windows can refuse, or another window can pop up over it at that very moment (1 in 20 on the test machine): ask again, up to 5 times.
     for (int go = 0; go < 5; go++) {
       keybd_event(0xE8, 0, 0, IntPtr.Zero); keybd_event(0xE8, 0, 2, IntPtr.Zero);   // an unassigned key: Windows only lets the last program with input change the front window
@@ -95,6 +101,11 @@ public static class Hands {
   static readonly Regex Shell = new Regex("^(explorer|SearchHost|SearchApp|StartMenuExperienceHost|ShellExperienceHost|ShellHost|TextInputHost|LockApp|Idle)$", RegexOptions.IgnoreCase);
   // Just after "focus X" the window meant is X, even if something popped up over it in between.
   static IntPtr aim; static DateTime aimed;
+  static bool Real(IntPtr h) {
+    int cloaked; RECT r; if (!IsWindowVisible(h) || (DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0)) return false;
+    return GetWindowRect(h, out r) && r.R - r.L >= 20 && r.B - r.T >= 20;
+  }
+  static Win Titled(List<Win> ws, int pid) { return ws.FirstOrDefault(x => x.Pid == pid && !IsIconic(x.H)); }
   static Win Target(bool front) {
     Win w = null; string what = "nothing";
     if ((DateTime.UtcNow - aimed).TotalMilliseconds < 500) w = Windows().FirstOrDefault(x => x.H == aim);
@@ -105,7 +116,8 @@ public static class Hands {
       if (w != null || f == IntPtr.Zero) continue;
       int pid; GetWindowThreadProcessId(f, out pid); what = "?"; try { what = Process.GetProcessById(pid).ProcessName; } catch { }
       if (pid == me || Shell.IsMatch(what)) w = ws.FirstOrDefault(x => !IsIconic(x.H));
-      else if (IsWindowVisible(f)) w = new Win { H = f, Pid = pid, Proc = what, Title = what };   // an app's untitled pop-up is still what he's looking at
+      else if (Real(f)) w = new Win { H = f, Pid = pid, Proc = what, Title = what, Popup = true };   // an app's untitled pop-up is still what he's looking at
+      else w = Titled(ws, pid) ?? ws.FirstOrDefault(x => !IsIconic(x.H));   // an invisible helper window took the front (a console app has one): he means the app itself
     }
     if (w == null) throw new Exception("no app window in front (" + what + " is)");
     // The one hard limit: never touch virus protection.
@@ -199,6 +211,7 @@ public static class Hands {
   }
   public static string Click(string q) {
     var w = Target(true); var all = Controls(w); var e = Pick(all, q);
+    if (e == null && w.Popup) { var m = Titled(Windows(), w.Pid); if (m != null) { var mine = Controls(m); var x = Pick(mine, q); if (x != null) { Front(m); w = m; all = mine; e = x; } } }   // not on the pop-up: on the app's own window?
     if (e == null) throw new Exception("nothing called \"" + q + "\" in " + w.Title + (all.Count < 6 ? " (it hides its buttons)" : ""));   // only minimise, maximise and close
     Exception bad = null; bool used = true; var k = e.Cached.ControlType;
     // On its own thread: a button that opens a dialog doesn't return until the dialog shuts.
@@ -221,6 +234,7 @@ public static class Hands {
   }
   public static string Read(string q) {
     var w = q == "" ? Target(false) : Find(q, false); if (w == null) throw new Exception("no window matching \"" + q + "\"");
+    if (w.Popup && Controls(w).Count == 0) w = Titled(Windows(), w.Pid) ?? w;
     var o = new List<string>(); var seen = new HashSet<string>();
     foreach (var e in Controls(w)) {
       var line = Kind(e) + ": " + e.Cached.Name; object p;

@@ -48,12 +48,16 @@ async function run(name, n, f, before = () => {}) {
     for (let k = 0; k < 50 && !fs.existsSync(f); k++) await wait(100); await wait(200);
     assert.equal(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '').replace(/\r/g, ''), long); await h.step('close notepad'); await wait(400);
   });
+  const he = new Hands(); he.start(); await he.ask('windows', '', 60000);   // stands in for him switching windows himself
   await run('typing stops when another window comes to the front', 3, async () => {
-    await h.step('focus ' + T); const p = h.step('type ' + 'x'.repeat(600)); p.catch(() => {}); setTimeout(() => spawn('explorer.exe', [dir]), 200);
-    await assert.rejects(p, /another window came to the front/); await wait(800); await h.step('close explorer').catch(() => {}); await wait(500);
-  }, async () => { await h.step('focus ' + T); await h.steps('click Message ;; key ctrl+a'); await clear(); });
+    const p = h.step('type ' + 'x'.repeat(600)); p.catch(() => {}); await wait(700); await he.ask('focus', path.basename(dir));
+    await assert.rejects(p, /another window came to the front/); await h.step('close explorer'); await wait(700);
+  }, async () => { spawn('explorer.exe', [dir]); await h.step('wait ' + path.basename(dir)); await wait(700); await h.step('focus ' + T); await h.steps('click Message ;; key ctrl+a'); await clear(); });
+  he.stop();
+  for (const [key, what] of [[0x77, 'an invisible speck of a window'], [0x78, 'an empty untitled panel']]) await run(`click and read with ${what} in front`, 5, async () => { assert.match(await h.step('read'), /Button: Apply/); await h.step('click Apply'); await sees('button Apply'); },
+    async () => { await h.ask('focus', T); await clear(); await h.ask('combo', [key]); await sees('ghost '); await wait(600); });
   await run('switch windows while the Start menu is open', 10, async () => { await h.step('focus ' + T); assert.match((await h.step('read')).split('\n')[0], /JarvisTarget/); await h.step('click Apply'); await sees('button Apply'); },
-    async i => { await wait(700); await h.ask('focus', T); await clear(); await wait(700); await h.ask('combo', [0x5B]); await wait(1200); if (!i) console.log('    in front with Start open:', await h.ask('infront')); });
+    async i => { await wait(700); await h.ask('focus', T); await clear(); await wait(700); await h.ask('combo', [0x5B]); await wait(1200); if (i < 2) console.log('    in front with Start open:', await h.ask('infront')); });
   fs.mkdirSync(path.join(dir, 'Holiday pics'));
   await run('File Explorer: open a folder by name, close', 15, async () => {
     spawn('explorer.exe', [dir], { detached: true }).unref();
