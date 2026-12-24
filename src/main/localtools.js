@@ -155,6 +155,7 @@ async function use(name, a, ctx, signal) {
       if (!r.ok) throw new Error(r.text.slice(0, 600) + (ctx.actions?.help(act) ? '\nHow it works: ' + ctx.actions.help(act) : `\nThere may be no such action. "help" lists them all.`));
       if (act === 'mail') ctx.web = true;   // written by strangers too
       const pic = /temp_screenshots[\\/][\w.-]+\.(?:png|jpg)/.exec(r.text);   // screen, ui look, camera look: show him the picture straight away
+      if (/^sheets?( list)?$/i.test(args)) r.text += '\n(These are tabs online, not files on this PC. Next: sheet read <tab>)';
       return { text: r.text.replace(/ ?\(use the Read tool on it to look\)/, ''), image: pic && path.join(ctx.root, pic[0]) };
     }
     case 'run': {
