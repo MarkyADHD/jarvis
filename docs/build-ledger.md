@@ -166,7 +166,7 @@ Tested: npm test (5 new tests, stand-in Claude); the real Claude Code CLI agains
 - Also fixed: when an old conversation could not be resumed, the silent retry lost the pictures.
 Tested: npm test (3 new); the whole Electron app on Linux with a fake camera and a stand-in Claude (17 checks: picture reaches Claude, none for ordinary chat, camera released on every way off, each error message) and the phone page in a phone-sized browser against the running app (5 checks). NOT tested: a real webcam or phone, sharing a webcam with OBS, real Claude answering about a picture, by voice.
 
-## Conversation mode (2026-12-24)
+## Conversation mode (3.7.0, 2026-12-24)
 Marky's ask: talk back and forth like mates and cut each other off. "Let's have a chat", the Conversation button, the tray or `pc.js convo on` opens the microphone and keeps it open; "that's all", the button or 90 s of silence closes it. While it is open the screen says so (button "Microphone on", amber mic, "Listening, just talk", and the overlay when the HUD is in the background).
 - `src/renderer/convo.js` decides who talks when and has no microphone or screen in it, so tests play whole conversations through it. `src/main/vad.js` (Silero VAD v6, MIT, bundled) tells voices from game noise; loudness alone could not.
 - Talking over him turns his voice down after 0.15 s, then stops him once real words are recognised. A cough, a bang, "yeah", or his own voice coming back through the speakers only dips it.
