@@ -53,6 +53,10 @@ jobs:
       - name: Speech model downloads and understands a command
         run: node tests/windows/hearing.js
         continue-on-error: ${{ github.event_name == 'push' }}   # a download outage must not hold back self-updates from main
+      - name: TEMPORARY full-size model through DirectML
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: node -e "const s=require('./src/main/stt');s.setMode('gpu');s.voice().then(async v=>{console.log('ENGINE',v.name);const n=await v.run(new Float32Array(32000));console.log('silence gives',JSON.stringify(n));process.exit()})"
       - name: Conversation mode, talking over him with a pretend microphone
         if: github.event_name == 'pull_request'
         run: node tests/windows/convo.js

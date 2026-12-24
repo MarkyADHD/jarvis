@@ -831,7 +831,7 @@ $('cvChip').onclick = () => Convo.active() ? Convo.stop() : Convo.start();
 const WAKE = /^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*(.*)$/i;
 function parseWake(text) { const m = WAKE.exec(text || ''); return m ? { rest: m[1].trim() } : null; }
 const HandsFree = (() => {
-  let on = false, ctx, stream, node, seg = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false;
+  let on = false, ctx, stream, node, seg = [], pre = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false;
   const SR = 16000, THR = 0.02;
   async function start() {
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -841,12 +841,13 @@ const HandsFree = (() => {
     src.connect(node); node.connect(ctx.destination);
     node.onaudioprocess = e => {
       if (!on || Mic.active()) return;
-      if (Convo.active()) { seg = []; inSpeech = false; return; }   // it has its own ear
+      if (Convo.active()) { seg = []; pre = []; inSpeech = false; return; }   // it has its own ear
       const d = to16k(e.inputBuffer.getChannelData(0), ctx.sampleRate);
       let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
       const rms = Math.sqrt(sum / d.length);
       if (rms > THR) { inSpeech = true; silent = 0; peeked = false; } else if (inSpeech) silent += d.length / 16;
-      if (inSpeech) seg.push(new Float32Array(d));
+      // What came just before counts too: the p of "pair" is too quiet to notice, and without it he heard "air".
+      if (inSpeech) { seg.push(...pre, d); pre = []; } else { pre.push(d); while (pre.length * d.length / SR > 0.4) pre.shift(); }
       const len = seg.reduce((n, c) => n + c.length, 0) / SR;
       if (inSpeech && silent > 350 && !peeked && !busy && len > 0.5) {   // same early start as the mic button
         peeked = true; const mine = seg;
@@ -873,7 +874,7 @@ const HandsFree = (() => {
       }
     } finally { busy = false; }
   }
-  function stop() { try { node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close(); } catch {} seg = []; inSpeech = false; }
+  function stop() { try { node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close(); } catch {} seg = []; pre = []; inSpeech = false; }
   async function set(v) {
     if (v === on) return; on = v;
     if (on && !(await start())) on = false;
