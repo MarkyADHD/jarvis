@@ -270,3 +270,11 @@ Marky: "can we make nanoleaf pairing easier as well?" It needed the panels' IP t
 - If the router gives the panels a new address, the next command finds them again by the saved token and saves the new address. The IP box stays as an optional override.
 - ponytail: one Nanoleaf at a time (the last one paired); only the /24 around the PC is searched.
 Tested: tests/nanoleaf.test.js and the whole app on Linux (Settings button and `pc.js` route) against a pretend Nanoleaf. NOT tested: real panels.
+
+## Builds his own tools (2026-12-24)
+Marky: when Jarvis lacks a tool he should ask "would you like me to build that into me?" and do it on a yes.
+- `owntools.js` + `pc.js tool new|check|key|list|remove`. A tool is one Node file in `%APPDATA%\jarvis\data\tools`, outside the app folder, so updates never overwrite it or get blocked by it. It then works as an ordinary `pc.js` action, on Claude, local models and ongoing jobs.
+- A new or changed tool is a draft until `tool check` has run it; a fix that fails leaves the working one in place, and the last version is kept as `.js.old`. Built-in actions always win over a tool with the same name.
+- Keys: `tool key` opens a box in the app; stored with Windows encryption like the other logins.
+- Kept in code: antivirus changes refused in a tool; ongoing jobs can't build tools; a local model can't build in the same go as reading web pages, and can't say a tool is finished before the check passed.
+- ponytail: a tool runs with Jarvis's full rights, the same as any command he already runs. The check proves it runs and answers, not that the answer is right; he is told to look at it.

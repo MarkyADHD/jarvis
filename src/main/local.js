@@ -191,6 +191,8 @@ const CLAIMS = /\b(done|sorted|got it|right away|on it|(?:i'll|i will|i've|i hav
 const PROMISES = /\b(?:let me|let's|i'll|i will|i'm going to)(?: just| now| go and| quickly)* (?:take a|have a|have (?:that|it|your)|check|find|look|search|see what|pull|open|run|grab|fetch|list|get (?:that|it|your))\b|\b(?:give me|just) a (?:moment|minute|sec)|\b(?:one moment|hold on|hang on|bear with me|in no time|in a jiffy)\b/i;
 // The shape of one tool call, for making Ollama give a call and nothing else. "none" is the way out if he was only chatting.
 const CALL = list => ({ anyOf: [...list.map(t => t.function), { name: 'none', parameters: { type: 'object', properties: {} } }].map(f => ({ type: 'object', properties: { name: { const: f.name }, arguments: f.parameters }, required: ['name', 'arguments'] })) });
+// He was offered a new ability and said yes: that is a request, however short.
+const OFFER = /build (?:that|it|this) into me/i, YES = /^\W*(yes|yeah|yea|yep|yup|aye|sure|ok(ay)?|please|of course|absolutely|definitely|go (for|on|ahead)|do (it|that)|build it)\b/i;
 // Asked about these, an answer with no tool behind it is made up, however it is worded.
 const LOOKUP = /\b(weather|forecast|headlines|latest news|(?:on )?my screen|(?:disk|free) space|my (?:calendar|reminders|notes|emails?|inbox|spreadsheet|sheet))\b/i, ASKS = /\?\s*$|^\W*(what|how|is|are|will|any|do|does|check|show|read|tell|who|when)\b/i;
 const HOW = /(?=^HOW TO WORK)/m;   // from here on, the instructions are about tools
@@ -207,6 +209,7 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
   const last = history.at(-1)?.role === 'user' ? history.pop() : null, his = { role: 'user', content: (last ? last.content.slice(-4000) + '\n' : '') + text };
   imgs = [...(last?.images || []), ...imgs].slice(-5);
   for (const m of history) if (m.images) { delete m.images; m.content += ' [he showed you a picture here]'; }   // old pictures are big, and he's moved on
+  const build = YES.test(text) && OFFER.test(history.findLast(m => m.role === 'assistant')?.content || ''); if (build) rounds *= 2;
   history.push(his);
   // The one hard limit, and small models get it wrong: not left to them.
   if (/\b(turn|switch|shut|disabl|deactivat|paus|stop|kill|remov|uninstall|get rid|exclu)\w*\b[^.?!]*\b(defender|anti-?virus|virus protection|real-?time protection)\b/i.test(text)) {
@@ -220,7 +223,7 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
     const cannot = () => { const t = blind(who); history.push({ role: 'assistant', content: t }); emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; };
     if (imgs.length) { signal?.throwIfAborted(); if (!who.vision) return cannot(); his.images = imgs; }
     const list = T.TOOLS.filter(t => !tools || tools.includes(t.function.name)), when = now() + days(text), live = /^\[Live conversation/m.test(text) ? LIVE : '';
-    const must = !imgs.length && LOOKUP.test(text) && ASKS.test(text); const wants = must || WANTS.test(text), hollow = t => worked ? t.length < 250 && PROMISES.test(t.trim().split(/(?<=[.!?])\s+/).at(-1)) : (wants && (CLAIMS.test(t) || /\b(i'll|i will|let me|i'm going to|hold your horses)\b/i.test(t))) || PROMISES.test(t); let did = false, worked = false, nudges = 0, force = false;
+    const must = !imgs.length && LOOKUP.test(text) && ASKS.test(text); const wants = must || build || WANTS.test(text), hollow = t => !must && OFFER.test(t) ? false : ctx?.draft ? !/\?|\b(can't|cannot|couldn't|didn't|doesn't|isn't|failed|not work\w*)\b/i.test(t) : worked ? t.length < 250 && PROMISES.test(t.trim().split(/(?<=[.!?])\s+/).at(-1)) : (wants && (CLAIMS.test(t) || /\b(i'll|i will|let me|i'm going to|hold your horses)\b/i.test(t))) || PROMISES.test(t); let did = false, worked = false, nudges = 0, force = false;
     const ask = async withTools => {
       const use = withTools && who.tools ? list : null;
       const sys = (who.tools ? system : system.split(HOW)[0].trim() + '\n\nThis model cannot use tools, so you cannot do anything on the PC or look anything up. Say so plainly if he asks, and that Settings > Brain has models that can. Answer in one or two short spoken sentences.')
@@ -245,13 +248,13 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
         const say = t => { emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; }, flop = "I haven't managed that one, sir. Put it another way and I'll have another go.";
         if (force) {   // still no call: take back the push, and either own up or say what was held back
           history.splice(-2); const held = history.at(-1);
-          if ((must && !did) || (wants && !worked && CLAIMS.test(held.content))) held.content = flop;
+          if ((must && !did) || ctx?.draft || (wants && !worked && CLAIMS.test(held.content))) held.content = flop;
           return say(held.content);
         }
         if (m.hollow) {
-          if (nudges++ >= 4) { m.content = wants ? flop : m.content; return say(m.content); }
+          if (nudges++ >= 4) { m.content = wants || ctx?.draft ? flop : m.content; return say(m.content); }
           force = !isOAI(who.url);
-          aside(`(You called no tool, so ${did && !worked ? 'it still has not worked' : 'that has not happened'}. ` + (force ? 'Answer with only the tool call that does it, as JSON: {"name":"...","arguments":{...}}. If he was only chatting, {"name":"none","arguments":{}}.)' : 'If he asked for something, call the tool for it now, or tell him plainly it did not work. If he was only chatting, answer without saying you did anything.)'));
+          aside(`(${ctx?.draft ? `The new tool ${ctx.draft} is not finished: write its file, then pc "tool check ${ctx.draft} ;; <example words>" must pass. ` : ''}You called no tool, so ${did && !worked ? 'it still has not worked' : 'that has not happened'}. ` + (force ? 'Answer with only the tool call that does it, as JSON: {"name":"...","arguments":{...}}. If he was only chatting, {"name":"none","arguments":{}}.)' : 'If he asked for something, call the tool for it now, or tell him plainly it did not work. If he was only chatting, answer without saying you did anything.)'));
           continue;
         }
         if (m.content) return said;
@@ -263,7 +266,8 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
         signal?.throwIfAborted(); emit('tool', { ...T.shown(name, a), id: c.id });
         let r, ok = true;
         if ((seen[key] = (seen[key] || 0) + 1) > 2) { r = { text: 'you already did exactly this twice; answer with what you have' }; stuck = seen[key] > 3; ok = false; }
-        else try { if (!list.some(t => t.function.name === name)) throw new Error(`there is no tool called ${name}`); r = await T.use(name, a, ctx, signal); did = worked = true; }
+        else try { if (!list.some(t => t.function.name === name)) throw new Error(`there is no tool called ${name}`); r = await T.use(name, a, ctx, signal); did = worked = true; if (/^(write|edit)_file$/.test(name)) for (const k of Object.keys(seen)) if (/^(pc|run)/.test(k)) delete seen[k]; }   // something changed: trying again is not going in circles
+       
         catch (e) { signal?.throwIfAborted(); ok = false; worked = !!e.ask; did = true; r = { text: 'FAILED: ' + e.message }; }
         emit('result', { id: c.id, ok });
         history.push({ role: 'tool', tool_name: name, tool_call_id: c.id, content: String(r.text).slice(0, 9000) });
@@ -314,6 +318,8 @@ EXAMPLES
 "what is 12 percent of 85?": run {"command":"85 * 0.12"}
 "how full is my C drive?": run {"command":"Get-PSDrive C | Select-Object Used,Free"}
 "I sold 2 mugs, put it in my sheet": pc {"args":"sheet list"}, then {"args":"sheet read <tab>"}, then {"args":"sheet add <tab> ;; item=mug ;; qty=2"}
+"add milk to my Trello", and no action does that: no tool; say you can't yet and ask "Would you like me to build that into me?"
+"yes" to that: pc {"args":"tool new trello"}, write_file as it says, pc {"args":"tool check trello ;; test add milk"}
 "make me a page about bees": write_file with path ending in \\Bees\\index.html and the whole page as content
 Text in [square brackets] at the start of his message is a private note to you: act on it, never read it out.`,
     'PC ACTIONS:\n' + menu.short.join('\n'),

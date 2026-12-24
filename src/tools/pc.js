@@ -531,15 +531,19 @@ function run(action, arg = '') {
     case 'info':
       return JSON.stringify({ host: os.hostname(), cpu: os.cpus()[0]?.model.trim(), cores: os.cpus().length,
         ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), freeGB: +(os.freemem() / 2 ** 30).toFixed(1), uptimeH: +(os.uptime() / 3600).toFixed(1) });
+    case 'tool': case 'tools': return require('../main/owntools').command(raw);   // tools he builds into himself
     default:
-      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, sheet, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, speakup, phone, mail, clipboard, power, update, twitch, discord, hands, business, job, context, health, doctor, lock, info');
+      if (require('../main/owntools').has(action)) return require('../main/owntools').run(action, raw, (a, b = '') => (process.env.JARVIS_JOB ? asJob : run)(a, b));
+      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, sheet, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, speakup, phone, mail, clipboard, power, update, tool, twitch, discord, hands, business, job, context, health, doctor, lock, info');
   }
 }
 
-module.exports = { run, openApp, comboCodes, VK, APPS, whenMs, whenAt, parseDays, DATA, findApp };
+// Every built-in action name; a tool he builds can't take one of these.
+const BUILTIN = new Set([...run.toString().matchAll(/case '([\w-]+)':/g)].map(m => m[1]));
+module.exports = { run, BUILTIN, openApp, comboCodes, VK, APPS, whenMs, whenAt, parseDays, DATA, findApp };
 // Run by one of his ongoing jobs, not by him: it can't change jobs or restart things, and it keeps off the screen, sound
 // and keyboard while he is using the PC.
-const NOT_JOB = ['job', 'jobs', 'power', 'update', 'lock', 'doctor', 'speakup', 'phone', 'mail'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
+const NOT_JOB = ['tool', 'tools', 'job', 'jobs', 'power', 'update', 'lock', 'doctor', 'speakup', 'phone', 'mail'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
 async function asJob(action, arg) {
   if (NOT_JOB.includes(action)) throw new Error(`${action} is not available to an ongoing job; ask him in your report`);
   if (/^sheets?$/.test(action) && !/^(list|read)\b/.test(arg) && !(await require('../main/bridge').call(DATA, 'job.may', ['sheets']))) throw new Error('this job may not change his Google Sheets; ask him in your report');
@@ -551,5 +555,6 @@ async function asJob(action, arg) {
 }
 if (require.main === module) {
   Promise.resolve().then(() => (process.env.JARVIS_JOB ? asJob : run)(process.argv[2], process.argv.slice(3).join(' ')))
-    .then(r => console.log(r), e => { console.error(e.message); process.exit(1); });
+    .then(r => process.stdout.write(String(r) + '\n', () => { if (!BUILTIN.has(process.argv[2])) process.exit(0); }),   // his own tools may leave something open; don't hang on it
+      e => { console.error(e.message); process.exit(1); });
 }
