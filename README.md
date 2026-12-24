@@ -37,7 +37,8 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 - **Have a proper chat:** say "let's have a chat" or click **Conversation**, and just talk. No button, no "Jarvis" first.
   Talk over him and he shuts up and listens; go quiet or ramble on and he may jump in (**Settings > Let him jump in**).
   Say "that's all" to finish. It also ends after 90 seconds of silence. The microphone is only open while the button says
-  **Microphone on**. PC only for now. Works with Claude or a local model; with Claude and ElevenLabs it uses more of your
+  **Microphone on**. PC only for now. Works with Claude or a local model (`qwen3:8b`
+  or bigger; tiny ones such as `llama3.2:3b` lose the thread and press buttons nobody asked for); with Claude and ElevenLabs it uses more of your
   plan and credit than typing does.
 - **Camera mode:** say "camera on" (or click **Camera**) and show him things: "what's this?", "read this label", "does this look
   right?". Uses your webcam, or your phone's own camera on the phone page. He takes one picture when you ask about something,

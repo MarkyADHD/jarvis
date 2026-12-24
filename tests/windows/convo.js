@@ -40,7 +40,7 @@ if (process.versions.electron) {   // inside the app: only his voice is swapped 
   const local = process.argv.includes('local'), data = path.join(tmp, 'data', 'data'); fs.mkdirSync(data, { recursive: true });
   if (local) {
     const srv = require('http').createServer((q, r) => { let b = ''; q.on('data', d => b += d); q.on('end', () => {
-      if (!/chat/.test(q.url)) return r.end(JSON.stringify({ data: [{ id: 'stand-in' }] }));
+      if (!/chat/.test(q.url)) return r.end(JSON.stringify({ data: [{ id: 'stand-in' }], modalities: { vision: true } }));
       const c = JSON.parse(b).messages.at(-1).content, said = typeof c === 'string' ? c : c[0].text;
       fs.appendFileSync(path.join(tmp, 'claude.log'), JSON.stringify({ said, pictures: typeof c === 'string' ? 0 : c.length - 1 }) + '\n');
       setTimeout(() => r.end(JSON.stringify({ choices: [{ message: { content: '[Live conversation] ' + answer(said) } }] })), 600);
