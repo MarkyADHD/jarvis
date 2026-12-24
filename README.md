@@ -53,7 +53,8 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   sleep/shutdown (he asks first), lock.
 - **Music and streaming:** Spotify playback (songs, artists, playlists), Twitch (live status, ads,
   title/category), OBS Studio (scenes, recording, replay buffer, mute a source, start/stop the stream after he checks
-  with you), Discord (mute/deafen/leave via your keybinds, server jumps), Elgato Key Light.
+  with you), Discord (mute/deafen/leave via your keybinds, server jumps), Elgato Key Light, Nanoleaf
+  (press Pair in Settings or say "pair my Nanoleaf", then hold the panels' power button until it flashes).
 - **Speaks up first:** a rundown when you sit down for the day, a warning ten minutes before calendar events, and jobs that are stuck on you. Quiet during full-screen games and streams; turn it down or off in Settings, or just tell him.
 - **Buzzes your phone:** reminders and anything that needs you, when you're away from the PC or in a game. Free, no extra app: open the phone page, then Settings > Buzz this phone.
 - **Remembers your chats:** ask "what did we say about the mugs last week?" and he finds it, exact words not needed. He also saves the lasting bits after a chat without being told. All kept on your PC.
@@ -142,7 +143,7 @@ clipping for Twitch VODs on your own PC.
 - A brain, one of these:
   - **Free:** nothing to get ready. Jarvis sets up a local AI model for you. A graphics card with 6 GB or more is best
   - **Claude:** [Claude Code](https://claude.com/claude-code) signed in to your own Claude account (the $20/mo Pro plan is enough)
-- Optional: Spotify, Twitch, ElevenLabs, Discord, Elgato Key Light, OBS Studio 28+ (turn on Tools > WebSocket Server
+- Optional: Spotify, Twitch, ElevenLabs, Discord, Elgato Key Light, Nanoleaf, OBS Studio 28+ (turn on Tools > WebSocket Server
   Settings > Enable WebSocket server), an iCloud calendar (Settings, with an app-specific password)
 
 ## Getting it

@@ -915,7 +915,7 @@ const Settings = (() => {
     $('sSpId').value = s.spotifyClientId; $('sTwId').value = s.twitchClientId; $('sTwSecret').value = '';
     $('sSpState').textContent = s.spotifyConnected ? 'Spotify connected' : 'not connected. Save your client ID, then Connect (a Spotify login window opens).';
     $('sTwState').textContent = s.twitchConnected ? 'Twitch connected' : s.twitchHasSecret ? 'secret saved; hit Connect to log in' : 'not connected';
-    $('sNlIp').value = s.nanoleafIp; $('sNlState').textContent = s.nanoleafPaired ? 'Nanoleaf paired' : 'hold the Nanoleaf power button 5-7s until it flashes, then Pair within 30s';
+    $('sNlIp').value = s.nanoleafIp; $('sNlState').textContent = s.nanoleafPaired ? 'Nanoleaf paired' : 'press Pair, then hold the power button on your panels until it flashes';
     $('sCalState').textContent = s.calendarConnected ? 'iCloud calendar connected' : 'not connected. The password is an app-specific one from account.apple.com, not your normal Apple password.'; $('sCalPw').value = '';
     $('sShState').textContent = s.sheets?.length ? 'connected: ' + s.sheets.join(', ') : 'not connected. Press Copy script and follow the steps, about 3 minutes, free, works with any brain.'; $('sShUrl').value = '';
     $('sMailState').textContent = s.mail ? `connected as ${s.mail}. He can read and write drafts, never send` : 'needs an app password, not your normal one. Gmail: myaccount.google.com/apppasswords. iCloud: account.apple.com. Outlook and Hotmail don\'t work'; $('sMailPw').value = ''; $('sMailConn').textContent = s.mail ? 'Disconnect' : 'Connect email';
@@ -986,9 +986,16 @@ const Settings = (() => {
     msg('Saved.'); showEngine(r.engine); refresh();
   };
   $('sClearKey').onclick = async () => { const r = await jarvis.setSettings({ clearKey: true }); msg('Key removed.'); showEngine(r.engine); refresh(); };
-  for (const [btn, which] of [['sSpConn', 'spotify'], ['sTwConn', 'twitch'], ['sNlPair', 'nanoleaf'], ['sKlPair', 'keylight']]) $(btn).onclick = async () => {
+  for (const [btn, which] of [['sSpConn', 'spotify'], ['sTwConn', 'twitch'], ['sKlPair', 'keylight']]) $(btn).onclick = async () => {
     await $('sSave').onclick(); msg(which === 'keylight' ? 'Searching the network for Key Lights…' : 'Opening ' + which + ' login…');
     const r = await jarvis.connect(which); r.error ? msg(r.error, true) : msg(r.msg); refresh();
+  };
+  $('sNlPair').onclick = async () => {   // said next to the button, like the sheet: the message line is off screen down here
+    const b = $('sNlPair'), say = t => { $('sNlState').textContent = t; }; b.disabled = true;
+    try {
+      await jarvis.setSettings({ nanoleafIp: $('sNlIp').value }); say('Looking for your Nanoleaf. Now hold its power button for 5 to 7 seconds, until the light flashes...');
+      const r = await jarvis.connect('nanoleaf'); await refresh(); say(r.error || r.msg);
+    } catch { say('Lost touch with Jarvis. Press Pair again.'); } finally { b.disabled = false; }
   };
   $('sMemPick').onclick = async () => {
     if (!jarvis.chooseMemory) return msg('Change the memory folder from the PC, not the phone.', true);

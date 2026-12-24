@@ -13,7 +13,8 @@ You can control this Windows PC with this command (Bash tool). You may also run 
   node src/tools/pc.js volume up|down|mute|<0-100>
   node src/tools/pc.js open <app or https url>          (any app in his Start menu or Steam library by name, e.g. open obs, open fortnite; or a website)
   node src/tools/pc.js light on|off|status|<0-100>|warm|cool|<2900-7000>k   (his Elgato Key Light)
-  node src/tools/pc.js nanoleaf on|off|status|<0-100>|<red/orange/yellow/green/cyan/blue/purple/pink/white/warm>|effect <name>|effects
+  node src/tools/pc.js nanoleaf on|off|status|<0-100>|<red/orange/yellow/green/cyan/blue/purple/pink/white/warm>|effect <name>|effects|pair
+                                                       (pair or connect new panels: just run it, the app itself tells him to hold the power button, finds them and waits up to a minute)
   node src/tools/pc.js lights on|off|<0-100>|status   (Key Light and Nanoleaf together)
   node src/tools/pc.js spotify play [track|artist|album|playlist] <name> | spotify queue <song> | spotify now | spotify like | spotify shuffle on|off
                                                        (real playback; if it says not connected, tell him to hit Connect Spotify in Settings)
