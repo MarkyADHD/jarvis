@@ -35,6 +35,7 @@ function hear(text, system) {
   const its = all.filter(x => (' ' + words(text).join(' ') + ' ').includes(' ' + core(x.says) + ' ')).sort((a, b) => b.says.length - a.says.length)[0], q = /\?\s*$|^\W*(?:what|which|how|do|does|did|can|when|why)\b/i.test(text);
   if (its && !q && /\b(?:forget|delete|remove|scrap|bin|drop|cancel|get rid of|lose)\b/i.test(text) && (/\broutine\b/i.test(text) || words(text).length <= words(its.says).length + 4) && !/\b(?:from|part|step|bit|instead|except|but)\b/i.test(text)) return { do: 'forget', ...its };
   if (its && !q && /\b(?:from now on|instead|no longer|any ?more|don't|do not|leave|also|as well|too|add|change|update|without|remove|stop|skip|always|never)\b/i.test(text)) { const left = without(text, its); return left ? { do: 'teach', says: its.says, steps: left, changed: true } : { do: 'change', ...its }; }
+  if (/\b(?:what|which|list|tell me|show me|read out|remind me of)\b[^.]*\b(?:my routines|routines (?:have i|do you|did i|are|i(?:'ve)?)\b)/i.test(text)) return { do: 'list', all };
   return /\broutines?\b/i.test(text) ? { do: 'about', all } : null;
 }
 module.exports = { list, teach, hear, core, count };

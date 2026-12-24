@@ -222,10 +222,11 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
     change: o => `He is talking about a routine he taught you. As it is now: When he says ${o.says}: ${o.steps}. To change it, save all of the new version with pc "remember [routine] When he says ${o.says}: <every step that is left, and any new one>". Do none of the steps now`,
     about: o => o.all.length ? 'The routines he taught you, and there are no others: ' + o.all.map(r => `${r.says}: ${r.steps}`).join('. ') : 'He has taught you no routines yet' };
   if (own && NOTE[own.do]) his.content += `\n\n(${NOTE[own.do](own)}.)`;
-  try { return own?.do === 'teach' || own?.do === 'forget' ? await keep() : await answer(); }
+  try { return ['teach', 'forget', 'list'].includes(own?.do) ? await keep() : await answer(); }
   catch (e) { history.length = history.indexOf(his) + 1; throw e; }   // stopped or failed: no half-finished work left behind
 
-  async function keep() {   // saved or dropped by plain code, no model needed
+  async function keep() {   // saved, dropped or read out by plain code, no model needed
+    if (own.do === 'list') { const l = own.all.length ? own.all.map(r => `"${r.says}": ${r.steps}.`).join(' ') : "You haven't taught me any yet, sir. Say something like: when I say bedtime, turn the lights off."; history.push({ role: 'assistant', content: l }); emit('delta', l); return l; }
     const args = own.do === 'teach' ? `remember [routine] When he says ${own.says}: ${own.steps}` : `forget routine ${own.says}`; let t;
     emit('tool', { ...T.shown('pc', { args }), id: 'routine' });
     try { await T.use('pc', { args }, ctx, signal); t = own.changed ? `Done, sir. "${own.says}" is now just: ${own.steps}.` : own.do === 'teach' ? `Got it, sir. Say "${own.says}" and I'll do that.` : `Done, sir, I've forgotten "${own.says}".`; }

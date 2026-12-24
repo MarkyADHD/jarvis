@@ -17,7 +17,7 @@ test('what he means by one he has', () => {
   is('Right mate, opening up', 'run', "I'm opening up"); is('Cheer me up', 'run', 'cheer me up');
   const now = t => R.hear(t, sys.replace('lights off, then media pause', 'turn the lights off, set the volume to 10 and pause the music'))?.steps;
   assert.equal(now('From now on leave the volume alone at bedtime'), 'turn the lights off and pause the music'); assert.equal(now('Remove the lights from bedtime'), 'set the volume to 10 and pause the music'); assert.equal(now("Don't pause the music at bedtime any more"), 'turn the lights off, set the volume to 10');
-  is("Don't put the volume to 10 at bedtime, make it 5", 'change', 'bedtime'); is('Also open Netflix at bedtime', 'change', 'bedtime'); is('Leave the heating alone at bedtime', 'change'); is('Forget the bedtime routine', 'forget', 'bedtime'); is('What routines have I taught you?', 'about');
+  is("Don't put the volume to 10 at bedtime, make it 5", 'change', 'bedtime'); is('Also open Netflix at bedtime', 'change', 'bedtime'); is('Leave the heating alone at bedtime', 'change'); is('Forget the bedtime routine', 'forget', 'bedtime'); for (const t of ['What routines have I taught you?', 'List my routines', 'Which routines do you know?']) is(t, 'list'); is('I need a better morning routine', 'about');
   for (const t of ['What time should a seven year old have their bedtime?', 'Tell me a bedtime story', 'open notepad', 'forget it', 'Did I miss bedtime?']) is(t, undefined);
 });
 test('a small model that only talks is made to do the steps, and saving needs no model at all', async () => {
@@ -32,6 +32,7 @@ test('a small model that only talks is made to do the steps, and saving needs no
     assert.equal(await turn('[Live conversation]\nBedtime'), 'All done, sir, sleep well.'); assert.match(asked[0].messages.at(-1).content, /every step of it now[^)]*lights off, then media pause/);
     assert.match(asked[3].messages.at(-1).content, /Done so far: note list\. The whole routine: lights off, then media pause/);
     assert.equal(await turn('From now on do the lights a bit later at bedtime, not first'), 'Changed, sir.'); assert.doesNotMatch(note(), /lights/);
+    assert.match(await turn('What routines have I taught you?'), /^"bedtime": lights off, then media pause\. /);
     assert.match(await turn('Forget the bedtime routine'), /forgotten "bedtime"/); assert.doesNotMatch(note(), /bedtime/);
   } finally { if (old === undefined) delete process.env.JARVIS_VAULT; else process.env.JARVIS_VAULT = old; local.configure({}); srv.closeAllConnections(); srv.close(); }
 });
