@@ -74,8 +74,4 @@ jobs:
           git worktree add ../old 817be97
           git clone -q https://github.com/saadkamal/opensky ../opensky && cd ../opensky && git checkout -q 20b21ac1b82d2a05b92a70ff3d1d26b76f81ac3a
           npm ci --omit=dev --ignore-scripts && node scripts/windows-helper.js && ls -R vendor/controls
-      - shell: pwsh
-        run: |
-          '{"id":1,"op":"windows","a":""}' | powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File src/tools/hands.ps1 2>&1 | Select-Object -First 60
-          exit 0
       - run: node bench/compare.js ../old ../opensky

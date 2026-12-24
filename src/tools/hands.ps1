@@ -48,7 +48,6 @@ public static class Hands {
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT v, int n);
   [DllImport("user32.dll")] static extern uint MapVirtualKey(uint v, uint kind);
-  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
   // The union is as big as its largest member (MOUSEINPUT), hence the padding.
   [StructLayout(LayoutKind.Sequential)] struct INPUT { public int type; public KEY k; }
   [StructLayout(LayoutKind.Sequential)] struct KEY { public ushort vk; public ushort scan; public int flags; public int time; public IntPtr extra; public int pad1; public int pad2; }
