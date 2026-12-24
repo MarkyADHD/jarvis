@@ -554,8 +554,12 @@ const Brain = (() => {
 })();
 
 // ---------- boot sequence (real checks, shown as they resolve) ----------
+// The black-screen safety net in main.js reloads this page, twice in the first minute after the PC starts. That isn't a restart,
+// so he comes straight back without the start-up show or the welcome. sessionStorage lasts as long as the window does.
+const back = (() => { try { return !!sessionStorage.getItem('jarvis.up'); } catch { return false; } })();
 (async function boot() {
-  const logEl = $('bootLog'), bar = $('bootBar').firstElementChild, wait = ms => new Promise(r => setTimeout(r, ms));
+  const logEl = $('bootLog'), bar = $('bootBar').firstElementChild, wait = ms => back ? null : new Promise(r => setTimeout(r, ms));
+  if (back) { $('boot').style.transition = 'none'; $('boot').classList.add('gone'); }
   const line = (txt, ok) => { const d = document.createElement('div'); d.innerHTML = ''; d.textContent = '> ' + txt + ' '; if (ok) { const s = document.createElement('span'); s.className = 'ok'; s.textContent = ok; d.append(s); } logEl.append(d); };
   const steps = [
     ['INITIALISING STARK INTERFACE', async () => 'OK'],
@@ -570,8 +574,8 @@ const Brain = (() => {
   }
   line('ALL SYSTEMS ONLINE', 'WELCOME BACK, SIR'); await wait(650);
   $('boot').classList.add('gone'); document.body.classList.add('on');
-  S.booted = true; S.bootAt = performance.now(); window.__booted = true;
-  showBrain(); if (S.status && !S.status.brain.ok) Brain.open();
+  S.booted = true; S.bootAt = performance.now(); window.__booted = true; try { sessionStorage.setItem('jarvis.up', '1'); } catch {}
+  showBrain(); if (!back && S.status && !S.status.brain.ok) Brain.open();
   renderMemories(S.memories);
   setTimeout(() => q.focus(), 1200);
 })();
@@ -890,7 +894,7 @@ try { if (localStorage.getItem('jarvis.handsfree') === 'on') HandsFree.set(true)
 jarvis.onUi(a => { if (a === 'voice') $('voiceChip').click(); if (a === 'handsfree') $('hfChip').click(); if (a === 'stop') Voice.stop();
   if (!window.PHONE && /^convo/.test(a)) (a === 'convo-on' || (a === 'convo' && !Convo.active()) ? Convo.start : Convo.stop)(); });
 // spoken welcome once the boot sequence has finished
-setTimeout(() => { if (voiceOn && !location.search.includes('demo')) jarvis.say(S.status?.brain.ok ? 'Welcome back, sir. All systems online.' : 'Sir, I need a brain before I can think. Pick one on the screen and I\'ll sort it out.'); }, 3600);
+setTimeout(() => { if (!back && voiceOn && !location.search.includes('demo')) jarvis.say(S.status?.brain.ok ? 'Welcome back, sir. All systems online.' : 'Sir, I need a brain before I can think. Pick one on the screen and I\'ll sort it out.'); }, 3600);
 
 // now playing (Windows media session)
 jarvis.onNowPlaying(n => {
