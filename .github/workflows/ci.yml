@@ -62,3 +62,12 @@ jobs:
       - name: Whole app, by typed command
         if: always()
         run: node tests/windows/app.js
+
+  trial:   # temporary
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { m: ["qwen3:8b", "llama3.2:3b"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: curl -fsSL https://ollama.com/install.sh | sh && sleep 3 && ollama pull ${{ matrix.m }}
+      - run: node tests/trial.js ${{ matrix.m }}
