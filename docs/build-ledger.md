@@ -279,7 +279,7 @@ Google Sheets was built in from 3.8.0 to 3.13.0 (a Claude route and a script rou
 - Left from an earlier version: a saved sheet link (`sheets.secret`) is ignored, and a job that had the `sheets` permission runs without it. The script someone pasted into their own sheet stays there until they remove it (Extensions > Apps Script).
 Tested: npm test (1 new, a job with the old permission); the real Claude Code CLI, started with Jarvis's own arguments, no longer loads extra servers in chat; the whole app on Linux with a saved sheet link and an old job left over. NOT tested: a real brain making the offer for a sheet.
 
-## Settings screen tidied (3.15.0, 2026-12-24)
+## Settings screen tidied (3.16.0, 2026-12-24)
 
 Marky: "settings tab looks a bit messy, lets make it look cleaner". One list of about 30 rows became five sections (General, Voice, Behaviour, Brain, Connections), one shown at a time.
 - On/off settings are real switches (`role="switch"`, state in `aria-checked`). Each account is one line with Connected / Not connected and opens to its fields.
@@ -288,7 +288,7 @@ Marky: "settings tab looks a bit messy, lets make it look cleaner". One list of 
 - Every setting is still there, and what is saved has not changed.
 Tested: npm test; the real page in Chromium with made-up settings, all five sections on desktop (both themes) and phone size, nothing cut off, typing kept when a switch is flipped, Save sends the same fields. NOT tested: the installed app on Windows, a real phone, connecting a real account.
 
-## 2026-12-24: Personalities
+## Personalities (3.16.0, 2026-12-24)
 
 Marky: "Different personalities? For example jarvis that swears and is funny and says it how it is. Profesional jarvis etc", plus anything else worth adding to Settings.
 - Settings > Behaviour > Personality: Classic (the default, exactly the wording he had), Unfiltered, Professional, Deadpan, Hype man, Your own (400 characters). "What he calls you" replaces sir/boss, also in the app's built-in lines.
