@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",
+    "imapflow": "^2.15.2",
     "onnxruntime-node": "1.21.0",
     "tsdav": "^2.3.4"
   },

@@ -81,4 +81,9 @@ async function turn({ text, imgs = [], system, history, cwd, primary }, emit) {
   }
   return 'Done, sir.';
 }
-module.exports = { turn, split, models, configure, toOAI, MODEL };
+// One question, no tools and no history (ask.js: reading text that strangers wrote).
+const plain = async (system, text) => {
+  const out = ((await chat({ model: cfg.model || MODEL, messages: [{ role: 'system', content: system }, { role: 'user', content: text }] })).content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+  if (!out) throw new Error('it gave no answer'); return out;
+};
+module.exports = { plain, turn, split, models, configure, toOAI, MODEL };

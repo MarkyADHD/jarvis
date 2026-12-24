@@ -459,6 +459,7 @@ function run(action, arg = '') {
       if (!/^(on|off)$/i.test(raw)) throw new Error('convo on | off');
       return require('../main/bridge').call(DATA, 'convo', [raw.toLowerCase() === 'on']);
     }
+    case 'mail': return require('../main/bridge').call(DATA, 'mail', [raw], 120000);   // his email, through the app (it holds the login)
     case 'phone': if (!raw) throw new Error('phone <message>'); return require('../main/bridge').call(DATA, 'phone', [raw]);   // buzz his phone (push.js)
     case 'speakup': return require('../main/bridge').call(DATA, 'speakup', [raw.toLowerCase()]);   // how often he talks first
     case 'update': return require('../main/bridge').call(DATA, 'app.update', [], 100000);   // self-update from GitHub
@@ -530,14 +531,14 @@ function run(action, arg = '') {
       return JSON.stringify({ host: os.hostname(), cpu: os.cpus()[0]?.model.trim(), cores: os.cpus().length,
         ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), freeGB: +(os.freemem() / 2 ** 30).toFixed(1), uptimeH: +(os.uptime() / 3600).toFixed(1) });
     default:
-      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, speakup, phone, clipboard, power, update, twitch, discord, hands, business, job, context, health, doctor, lock, info');
+      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, speakup, phone, mail, clipboard, power, update, twitch, discord, hands, business, job, context, health, doctor, lock, info');
   }
 }
 
 module.exports = { run, openApp, comboCodes, VK, APPS, whenMs, whenAt, parseDays, DATA, findApp };
 // Run by one of his ongoing jobs, not by him: it can't change jobs or restart things, and it keeps off the screen, sound
 // and keyboard while he is using the PC.
-const NOT_JOB = ['job', 'jobs', 'power', 'update', 'lock', 'doctor', 'speakup', 'phone'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
+const NOT_JOB = ['job', 'jobs', 'power', 'update', 'lock', 'doctor', 'speakup', 'phone', 'mail'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
 async function asJob(action, arg) {
   if (NOT_JOB.includes(action)) throw new Error(`${action} is not available to an ongoing job; ask him in your report`);
   if (action === 'camera') throw new Error('jobs never use the camera');

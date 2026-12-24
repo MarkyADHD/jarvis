@@ -21,6 +21,7 @@ const instant = require('./instant');
 const { Jobs } = require('./jobs');
 const { SpeakUp, LEVELS } = require('./speakup');
 const { Push } = require('./push');
+const { Mail } = require('./mail'), { ask } = require('./ask');
 
 // Dev: JARVIS_USER_DATA=<dir> runs a second, separate copy (own settings and lock) beside the live one, e.g. to measure the HUD.
 if (process.env.JARVIS_USER_DATA) app.setPath('userData', process.env.JARVIS_USER_DATA);
@@ -434,6 +435,13 @@ app.whenReady().then(() => {
     try { const msg = await calendar.connect(email.trim(), pw.trim()); calAt = 0; return { msg }; }
     catch { return { error: 'Apple refused that login. It needs an app-specific password from account.apple.com, not your normal one.' }; }
   });
+  // His email (mail.js): same idea, for any mailbox that takes an app password. It reads and drafts, it can't send.
+  const mail = new Mail(dataDir, (q, text) => ask(q, text, { local: claude.localOnly || claude.localUntil > Date.now() }));
+  ipcMain.handle('connect:mail', async (_e, email, pw) => {
+    if (email === false) return { msg: mail.forget() };
+    if (typeof email !== 'string' || typeof pw !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || !pw.trim()) return { error: 'Enter your email address and an app password.' };
+    try { return { msg: await mail.connect(email.trim(), pw.trim()) }; } catch (e) { return { error: e.message }; }
+  });
   // NEXT UP on the HUD: pending reminders plus the next day of calendar. The calendar is asked at most every 15 min
   // (6 h after a failure, so a dead login isn't retried all day) and never holds up the answer.
   let calCache = [], calAt = 0;
@@ -564,6 +572,7 @@ app.whenReady().then(() => {
       if (!push.on) throw new Error('no phone is hooked up yet. He opens Jarvis on his phone, then Settings > Buzz this phone');
       if (!await push.send('Jarvis', text)) throw new Error('his phone could not be reached'); return 'sent to his phone';
     },
+    'mail': raw => mail.run(raw),
     'speakup': l => { if (!LEVELS.includes(l)) throw new Error('speakup normal | less | off'); return 'speaking up first is now: ' + setSpeakLevel(l); },
     'job': raw => jobs.command(raw), 'job.away': jobAway, 'job.touched': () => { jobTouched = Date.now(); return true; },
     'health': () => ({ spotify: spotify.connected(), twitch: twitch.connected(), nanoleaf: nanoleaf.connected(), calendar: calendar.connected(), voice: speech.engine() }),
@@ -584,7 +593,7 @@ app.whenReady().then(() => {
   ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
     hands: handsOn(), speakUp: speakLevel(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
-    calendarConnected: calendar.connected(), memoryDir: vault.root(), brain: s.brain || 'claude', localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
+    calendarConnected: calendar.connected(), mail: mail.connected() ? mail.login().email : '', memoryDir: vault.root(), brain: s.brain || 'claude', localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
   // Settings > Memory folder: pick a place, copy everything there, check it, and only then switch. The old folder is left alone.
   ipcMain.handle('memory:choose', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Where should Jarvis keep his memory?', properties: ['openDirectory', 'createDirectory'], defaultPath: os.homedir() });
