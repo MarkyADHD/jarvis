@@ -59,6 +59,7 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 - **Personalities:** Classic, Unfiltered (swears and says it how it is), Professional, Deadpan, Hype man, or describe your own, plus what he calls you. **Settings > Behaviour > Personality**, or just say "be professional" or "call me Dave". Works on every brain.
 - **Speaks up first:** a rundown when you sit down for the day, a warning ten minutes before calendar events, and jobs that are stuck on you. Quiet during full-screen games and streams; turn it down or off in Settings, or just tell him.
 - **Buzzes your phone:** reminders and anything that needs you, when you're away from the PC or in a game. Free, no extra app: open the phone page, then Settings > Behaviour > Buzz this phone.
+- **Learns your routines:** tell him "when I say bedtime, turn the lights off and pause the music", and from then on "bedtime" does it. Any words, any steps; change it or tell him to forget it whenever you like.
 - **Remembers your chats:** ask "what did we say about the mugs last week?" and he finds it, exact words not needed. He also saves the lasting bits after a chat without being told. All kept on your PC.
 - **Email:** "anything important in my email?", "what did the printer shop want?", "write them a reply". Gmail, iCloud, Yahoo and most others, with an app password in Settings. He leaves drafts for you to send; he can't send.
 - **Everyday stuff:** weather, world time, dictionary, maps, reminders (repeating, countdowns, cancel by voice),

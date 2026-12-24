@@ -228,7 +228,7 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
   async function keep() {   // saved or dropped by plain code, no model needed
     const args = own.do === 'teach' ? `remember [routine] When he says ${own.says}: ${own.steps}` : `forget routine ${own.says}`; let t;
     emit('tool', { ...T.shown('pc', { args }), id: 'routine' });
-    try { await T.use('pc', { args }, ctx, signal); t = own.do === 'teach' ? `Got it, sir. Say "${own.says}" and I'll do that.` : `Done, sir, I've forgotten "${own.says}".`; }
+    try { await T.use('pc', { args }, ctx, signal); t = own.changed ? `Done, sir. "${own.says}" is now just: ${own.steps}.` : own.do === 'teach' ? `Got it, sir. Say "${own.says}" and I'll do that.` : `Done, sir, I've forgotten "${own.says}".`; }
     catch (e) { signal?.throwIfAborted(); t = `That didn't save, sir: ${e.message.split('\n')[0]}`; }
     history.push({ role: 'assistant', content: t }); emit('delta', t); return t;
   }
