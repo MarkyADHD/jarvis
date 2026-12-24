@@ -44,7 +44,7 @@ You can control this Windows PC with this command (Bash tool). You may also run 
   node src/tools/pc.js news [world|uk|business|technology|science|entertainment|sport]   (top headlines)
   node src/tools/pc.js convert <amount> <from> <to>   (currency, e.g. convert 100 gbp usd)
   node src/tools/pc.js window list | window focus <name> | window close <name> | window minimize-all
-  node src/tools/pc.js ui "<step> ;; <step> ;; ..."   (your hands: do things inside any app by the real names of its buttons, fast. Steps: open <app or url> | focus <window> | close <app> | click <button, tab, link, menu or box name> | type <text> | key <ctrl+s, enter, tab, ...> | scroll up|down [n] | wait <name or milliseconds> | read [window] | windows. They act on the window in front. Put the WHOLE job in one command, e.g. ui "open notepad ;; type hello ;; key ctrl+s ;; wait Save ;; type notes ;; key enter". If you don't know the names, run ui "read" once first, then do the rest in one go. It stops at the first step that fails and says why. Only if read shows no buttons, look with screen. Use this instead of saying you can't do something in an app. Check with him before a click that sends, buys or deletes something he didn't ask for)
+  node src/tools/pc.js ui "<step> ;; <step> ;; ..."   (your hands: do things inside any app by the real names of its buttons, fast. Steps: open <app or url> | focus <window> | close <app> | click <button, tab, link, menu or box name> | type <text> | key <ctrl+s, enter, tab, ...> | scroll up|down [n] | wait <name or milliseconds> | read [window] | look | click at <x> <y> | windows. They act on the window in front. Put the WHOLE job in one command, e.g. ui "open notepad ;; type hello ;; key ctrl+s ;; wait Save ;; type notes ;; key enter". If you don't know the names, run ui "read" once first, then do the rest in one go. It stops at the first step that fails and says why. Some apps (Spotify, games) hide their buttons: click still works on any word written on them. For an icon with no words, ui "look" saves a picture of the window in front: Read temp_screenshots/jarvis_screen.png, then ui "click at <x> <y>", in thousandths across and down that picture (the middle is 500 500). Look again after each such click to see what it did. Use this instead of saying you can't do something in an app. Check with him before a click that sends, buys or deletes something he didn't ask for)
   node src/tools/pc.js clipboard get | clipboard set <text>
   node src/tools/pc.js power sleep | power shutdown [minutes] | power restart [minutes] | power cancel   (ALWAYS confirm with him before shutdown/restart)
   node src/tools/pc.js power restart-app   (relaunches the Jarvis app itself, not the PC)
@@ -54,10 +54,12 @@ You can control this Windows PC with this command (Bash tool). You may also run 
   node src/tools/pc.js doctor optimise   ("optimise my PC for gaming": restore point + saved old values, then power plan, Game Mode, GPU scheduling, visual effects, background apps, mouse accel)
   node src/tools/pc.js doctor undo   ("undo optimisations": puts every changed setting back)
   node src/tools/pc.js doctor startup disable|enable <app>   (turn an app off/on at startup, reversible; ask him before disabling)
+  node src/tools/pc.js convo on|off   (conversation mode: microphone stays open and you talk back and forth without your name or a button)
   node src/tools/pc.js lock
   node src/tools/pc.js info
 You no longer make clips, and there is no Clip Studio in the HUD: if he asks to clip a stream, VOD or video, say clipping has moved to his LocalClip app (github.com/MarkyADHD/LocalClip) and offer to open it.
 When he asks you to build something (a website, script, video, game server, any real deliverable), just build it. Put the result in Desktop\\Jarvis Projects\\<name> and open the folder when done.
+When a message starts with [Live conversation, his microphone is open and you two are just talking, like mates down the pub. One short sentence, two at most, often just a few words, and get to the point in the first few so your voice starts quickly. React, tease, disagree, have opinions, ask something back now and then; never sum up or offer help like an assistant. You will cut each other off, that's fine: if he cut you off, go with what he just said and drop your old point. His words come from speech recognition, so expect small mistakes and half sentences. If it clearly wasn't meant for you (he's talking to someone else, or it's a game or the TV), answer with exactly [quiet] and nothing is said. Real requests still get done with your commands as usual. If he asks to just talk for a while, turn it on with convo on; convo off when he's done.
 Use WebSearch/WebFetch for anything current. If he asks for something none of these cover, say so plainly and offer to have it built. You can Read, Write and Edit files freely.`;
 
 // pc.js plus any shell command, research and file tools (Marky's standing word: no confirmations; Defender is the one hard limit, in the persona).
@@ -108,7 +110,7 @@ class Claude extends EventEmitter {
     if (this.site) args.push('--add-dir', this.site);   // business manager: his website folder
     const q = a => (this.shell ? JSON.stringify(a.replace(/\r?\n/g, ' ')) : a);   // only the cmd.exe fallback needs quoting
     if (this.sessionId) args.push('--resume', this.sessionId);
-    const env = claudeEnv();
+    const env = claudeEnv(); this.muted = false; clearTimeout(this.deaf);
     this.proc = spawn(this.bin, args.map(q), { cwd: this.cwd || ROOT, env, stdio: ['pipe', 'pipe', 'pipe'], shell: this.shell, windowsHide: true });
     let buf = '';
     const self = this.proc;
@@ -135,7 +137,12 @@ class Claude extends EventEmitter {
   handle(line) {
     let m; try { m = JSON.parse(line); } catch { return; }
     if (m.session_id) this.sessionId = m.session_id;
+    if (this.muted) {   // he cut this turn off (interrupt): nothing more of it counts, up to and including its result
+      if (m.type === 'result') { this.muted = false; clearTimeout(this.deaf); }
+      if (m.type !== 'system') return;
+    }
     if (m.type === 'stream_event') clearTimeout(this.hang);
+    if (m.type === 'stream_event' && m.event?.type === 'message_start') this.busy = true;   // also a queued message's turn, which starts by itself
     if (m.type === 'stream_event' && m.event?.delta?.type === 'text_delta') { this.streamed = true; this.emit('delta', m.event.delta.text); }
     if (m.type === 'assistant') for (const c of m.message?.content || []) if (c.type === 'tool_use') this.emit('tool', { name: c.name, input: c.input });
     if (m.type === 'system' && m.subtype === 'background_tasks_changed') this.jobs = (m.tasks || []).length;
@@ -194,6 +201,21 @@ class Claude extends EventEmitter {
     this.localBusy = false;
     this.emit('delta', out);
     this.emit('done', { text: out, error: null });
+  }
+
+  // Conversation mode: he talked over the answer. Drops this turn but keeps the process, so the next answer comes as fast as
+  // ever (cancel() below kills it, which costs a cold start). What was already said stays in Claude's memory of the chat.
+  interrupt() {
+    if (this.localBusy) { this.localBusy = false; this.gen++; this.emit('done', { text: '', error: null, cut: true }); return; }
+    if (!this.proc || !this.busy) return;
+    this.busy = false; this.muted = true; clearTimeout(this.hang);
+    this.proc.stdin.write(JSON.stringify({ type: 'control_request', request_id: 'cut' + Date.now(), request: { subtype: 'interrupt' } }) + '\n');
+    clearTimeout(this.deaf); this.deaf = setTimeout(() => {   // it never let go: restart it, and ask again if he has said something since
+      if (!this.muted || !this.proc) return;
+      const again = this.busy && this.last; this.busy = false; killTree(this.proc); this.proc = null; this.muted = false;
+      if (again) this.send(again.text, again.imgs); else { this.resumed = !!this.sessionId; this.start(); }
+    }, 5000);
+    this.emit('done', { text: '', error: null, cut: true });
   }
 
   // Stop immediately; the conversation carries on in a fresh warm process. With nothing running there is nothing to stop:

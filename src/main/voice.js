@@ -57,6 +57,23 @@ class Sentencer {
   reset() { this.buf = ''; }
 }
 
+// In conversation mode Claude answers "[quiet]" to words that weren't meant for him. Holds the start of a reply back until
+// it is clear whether it is that; end() tells whether it was.
+class Quiet {
+  constructor(out) { this.out = out; this.held = ''; this.open = false; }
+  push(t) {
+    if (this.open) return this.out(t);
+    this.held += t; const s = this.held.trimStart().toLowerCase();
+    if (s.startsWith('[quiet]') || '[quiet]'.startsWith(s)) return;
+    this.open = true; this.out(this.held);
+  }
+  end() {
+    const quiet = !this.open && /^\s*\[quiet\]/i.test(this.held);
+    if (!this.open && !quiet && this.held.trim()) this.out(this.held);
+    this.held = ''; this.open = false; return quiet;
+  }
+}
+
 // ElevenLabs, configured like old Jarvis/backtalk: voice id from backtalk/backtalk.json, key from
 // ELEVENLABS_API_KEY or the Windows Credential Manager entry backtalk's keyring writes ("backtalk-elevenlabs").
 // The key is only ever held in memory and sent to api.elevenlabs.io.
@@ -129,4 +146,4 @@ class Speech {
   stop() { this.piper.stop(); }
 }
 
-module.exports = { Voice, Eleven, Speech, Sentencer, clean };
+module.exports = { Voice, Eleven, Speech, Sentencer, Quiet, clean };

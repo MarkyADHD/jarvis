@@ -51,7 +51,7 @@ body{color:var(--text);font:15px/1.45 var(--disp);
 #clock{font:300 clamp(34px,3.4vw,50px)/1 var(--disp);color:var(--white);font-variant-numeric:tabular-nums;white-space:nowrap}
 #date{color:var(--muted);margin-right:auto;font-size:16px;white-space:nowrap;align-self:flex-end;padding-bottom:3px;overflow:hidden;text-overflow:ellipsis}
 .chip{all:unset;box-sizing:border-box;white-space:nowrap;flex:none;font:400 15px var(--disp);color:var(--text);display:flex;align-items:center;gap:8px}
-button.chip{cursor:pointer;min-height:32px} button.chip:hover{color:var(--cyan2)}
+button.chip{cursor:pointer;min-height:32px} button.chip:hover{color:var(--cyan2);background:none}
 .chip:focus-visible{outline:2px solid var(--cyan2);outline-offset:4px;border-radius:6px}
 .chip[hidden]{display:none} .chip svg,#dock svg{width:24px;height:24px;display:block}
 .dot{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--muted);flex:none}
@@ -127,6 +127,7 @@ button.chip{cursor:pointer;min-height:32px} button.chip:hover{color:var(--cyan2)
 #f #stop{color:var(--amber)}
 #f #mic{width:72px;height:72px;color:var(--bubt);background:radial-gradient(circle at 35% 25%,#fff,var(--cyan2) 35%,var(--blue));box-shadow:0 0 32px rgba(var(--c-rgb),.6)}
 #f #mic svg{width:32px;height:32px} #f #mic.on{background:var(--amber);box-shadow:0 0 0 7px rgba(var(--amber-rgb),.3),0 0 40px var(--amber)}
+.convo #f #mic{background:var(--amber);animation:live 2s ease-in-out infinite} @keyframes live{50%{box-shadow:0 0 0 9px rgba(var(--amber-rgb),.3),0 0 40px var(--amber)}}
 .inwrap{flex:1;min-width:0}
 #q{display:block;width:100%;resize:none;height:48px;background:none;color:var(--text);border:0;font:400 18px/24px var(--disp);padding:12px 4px;outline:none}
 #q::placeholder{color:var(--muted);white-space:nowrap} #f:focus-within::before{content:"";position:absolute;left:60px;right:236px;bottom:6px;height:1.5px;border-radius:2px;background:var(--cyan);opacity:.7}
@@ -191,7 +192,7 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
   #bootTitle{font-size:22px;letter-spacing:.4em}#bootBar{width:70vw}
   .srow{grid-template-columns:1fr!important}
 }
-@media (prefers-reduced-motion:reduce){.panel,.m,.mem{animation-duration:.01s!important}.dot,.eq i,.caret,#camFrame,#camFrame::after{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.panel,.m,.mem{animation-duration:.01s!important}.dot,.eq i,.caret,.convo #f #mic,#camFrame,#camFrame::after{animation:none!important}}
 </style></head>
 <body>
 <canvas id="floor"></canvas>
@@ -205,6 +206,7 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
   <div class="chip" id="linkChip"><i class="dot" id="linkDot"></i><span id="link">Linking</span></div>
   <button type="button" class="chip" id="voiceChip" title="Toggle voice"><i class="dot" id="voiceDot"></i><span id="voiceLbl">Voice</span></button>
   <button type="button" class="chip" id="hfChip" title="Hands-free: say &quot;Jarvis ...&quot;"><i class="dot" id="hfDot"></i><span id="hfLbl">Hands-free off</span></button>
+  <button type="button" class="chip" id="cvChip" aria-pressed="false" title="Conversation mode: talk back and forth, no button and no name needed. Say &quot;that's all&quot; to finish"><i class="dot" id="cvDot"></i><span id="cvLbl">Conversation</span></button>
   <button type="button" class="chip" id="camChip" aria-pressed="false" title="Camera mode: show Jarvis things (say &quot;camera on&quot;)"><i class="dot" id="camDot"></i><span id="camLbl">Camera</span></button>
   <div class="chip" id="liveChip" hidden><i class="dot" style="background:#ff4d5e;box-shadow:0 0 10px #ff4d5e"></i><span>Live</span></div>
   <div class="chip" id="workChip" hidden><i class="dot warn" style="animation:blink 1s steps(1) infinite"></i><span>Working</span></div>
@@ -257,6 +259,7 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
   <div class="srow"><label>Reactor</label><select id="sFace"><option value="">Name</option><option value="face">Face</option><option value="shades">Face with sunglasses</option></select><small>he looks around, listens and talks with it</small></div>
   <div class="srow"><label>Voice</label><button type="button" id="sVoice"></button><small id="sEngine"></small></div>
   <div class="srow"><label>Hands-free</label><button type="button" id="sHf"></button><small>say "Jarvis ..."</small></div>
+  <div class="srow"><label>Let him jump in</label><button type="button" id="sJump"></button><small>conversation mode: speaks up when it goes quiet or you ramble</small></div>
   <div class="srow"><label>Computer control</label><button type="button" id="sHands"></button><small>clicks, types and opens things in your apps when you ask</small></div>
   <div class="srow" style="grid-template-columns:170px 1fr 130px auto"><label>Push-to-talk</label><button type="button" id="sPtt"></button><input id="sPttKey" placeholder="Home" title="Click, then press a key"><small>hold to talk, release to send</small></div>
   <div class="srow"><label>Speech recognition</label><select id="sStt"><option value="cpu">CPU (fastest on most PCs)</option><option value="gpu">GPU (falls back to CPU)</option></select><small id="sSttState"></small></div>
@@ -289,6 +292,7 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
 </div></div>
 <script src="theme.js"></script>
 <script src="face.js"></script>
+<script src="convo.js"></script>
 <script src="hud.js"></script>
 <script src="camera.js"></script>
 </body></html>

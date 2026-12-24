@@ -19,7 +19,9 @@ JARVIS is a personal AI assistant with real, broad access to your machine:
 - It can modify its OWN source code when you ask it to, using an AI coding
   model running with real file-write access on your machine.
 - It listens to your microphone (hands-free or push-to-talk) to respond to
-  voice commands.
+  voice commands. In conversation mode the microphone stays open until you end
+  it or it goes quiet, and everything it hears people say is turned into text
+  on your PC and sent to the AI as part of the chat.
 - It can look through your webcam or phone camera when you turn camera
   mode on. Pictures it takes are sent to the AI model to answer you.
 

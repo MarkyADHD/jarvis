@@ -17,6 +17,7 @@ const S = {
   work: [],                                   // jobs still running in the background (main.js 'work')
 };
 function setMode(m, label) {
+  if (m === 'idle' && S.convo) { m = 'listening'; label = 'Listening, just talk'; }   // never looks idle while the microphone is open
   if (m === 'idle' && S.work.length) label = 'Still working';
   S.mode = m; $('stateLbl').textContent = label;
   document.body.classList.toggle('busy', m !== 'idle');   // phone: Stop only shows when there is something to stop
@@ -472,7 +473,7 @@ jarvis.onDone(r => {
   live?.querySelector('.caret')?.remove();
   if (!live && r.text) add('jarvis', r.text);
   if (r.error) add('err', r.error === 'cancelled' ? 'Stopped.' : r.error);
-  live = null; if (!Voice.busy()) setMode('idle', 'Standing by');
+  live = null; if (!r.cut && !Voice.busy()) setMode('idle', 'Standing by');
 });
 // ---------- attachments: images only, downscaled to JPEG so history/IPC stay small ----------
 let files = [];
@@ -498,14 +499,19 @@ $('file').onchange = e => { [...e.target.files].forEach(addFile); e.target.value
 q.addEventListener('paste', e => [...e.clipboardData.files].forEach(f => { e.preventDefault(); addFile(f); }));
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); [...e.dataTransfer.files].forEach(addFile); });
+let sent = Promise.resolve();
 async function send() {
   const text = q.value.trim(); if (!text && !files.length) return;
+  if (!files.length && START.test(text)) { q.value = ''; Convo.start(); return; }
   const imgs = files.map(f => f.data); q.value = ''; files = []; $('chips').innerHTML = '';
   const body = add('user', text || 'Look at this'); fire(); setMode('thinking', 'Processing');
-  const cam = await Cam.hear(text, imgs.length); if (cam.done) return;   // camera.js: "camera on", or a picture to go with "what's this?"
-  if (cam.img) imgs.push(cam.img);
-  if (imgs.length) { const r = document.createElement('div'); r.className = 'thumbs'; imgs.forEach(d => { const i = new Image(); i.src = 'data:image/jpeg;base64,' + d; r.append(i); }); body.parentNode.append(r); log.scrollTop = 1e9; }
-  jarvis.send(cam.text || text || 'Look at this', imgs, cam.mode);
+  const before = sent; let done; sent = new Promise(r => { done = r; });   // a picture takes a second: what he says next must not overtake it
+  try {
+    const cam = await Cam.hear(text, imgs.length); await before; if (cam.done) return;   // camera.js: "camera on", or a picture to go with "what's this?"
+    if (cam.img) imgs.push(cam.img);
+    if (imgs.length) { const r = document.createElement('div'); r.className = 'thumbs'; imgs.forEach(d => { const i = new Image(); i.src = 'data:image/jpeg;base64,' + d; r.append(i); }); body.parentNode.append(r); log.scrollTop = 1e9; }
+    jarvis.send(cam.text || text || 'Look at this', imgs, cam.mode);
+  } finally { done(); }
 }
 $('f').onsubmit = e => { e.preventDefault(); send(); };
 q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
@@ -554,12 +560,12 @@ if (location.search.includes('demo')) setTimeout(() => {
 
 // ---------- voice playback: in-order queue through an analyser that drives the reactor ----------
 const Voice = (() => {
-  let ctx, an, data, playing = null, queue = [], next = 1;
+  let ctx, an, data, playing = null, queue = [], vol, deaf = false, text = '', endedAt = 0;
   const busy = () => !!playing || queue.length > 0;
   function ensure() {
     if (ctx) return;
     ctx = new AudioContext(); an = ctx.createAnalyser(); an.fftSize = 512;
-    const boost = ctx.createGain(); boost.gain.value = window.PHONE ? 3 : 1; an.connect(boost).connect(ctx.destination);   // phone speakers play it quiet
+    const boost = vol = ctx.createGain(); boost.gain.value = window.PHONE ? 3 : 1; an.connect(boost).connect(ctx.destination);   // phone speakers play it quiet
     data = new Uint8Array(an.fftSize);
     (function meter() {
       if (playing) {
@@ -581,16 +587,15 @@ const Voice = (() => {
   }
   async function pump() {
     if (playing) return;
-    const i = queue.findIndex(a => a.n === next); if (i < 0) return;
-    const [a] = queue.splice(i, 1); next = a.n + 1;
+    const a = queue.shift(); if (!a) return;   // main sends them in order. Waiting for a number here went silent for good when one never came (a failed sentence, a HUD reload)
     ensure(); if (ctx.state === 'suspended') ctx.resume(); const claim = playing = {};   // claim before the async decode, or the next sentence starts on top of this one
     try {
       const u8 = a.buf instanceof Uint8Array ? a.buf : new Uint8Array(a.buf);
       const audio = await ctx.decodeAudioData(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength));
-      if (playing !== claim) return;        // stopped while decoding
+      if (playing !== claim) { if (!busy() && !live && S.mode === 'speaking') setMode('idle', 'Standing by'); return; }   // stopped while decoding
       const src = ctx.createBufferSource(); src.buffer = audio; src.connect(an);
-      playing = src; setMode('speaking', 'Speaking');
-      src.onended = () => { if (playing === src) playing = null; if (!busy() && !live) setMode('idle', 'Standing by'); pump(); };
+      playing = src; text = a.text || ''; setMode('speaking', 'Speaking');
+      src.onended = () => { endedAt = performance.now(); if (playing === src) playing = null; if (!busy() && !live) setMode('idle', 'Standing by'); pump(); };
       src.start();
     } catch { if (playing === claim) playing = null; pump(); }
   }
@@ -598,11 +603,15 @@ const Voice = (() => {
   const unlock = () => { ensure(); ctx.resume(); };
   ['pointerdown', 'touchend', 'keydown'].forEach(e => globalThis.addEventListener?.(e, unlock, { passive: true }));
   jarvis.onAudio(a => {
-    if (a.n < next) next = a.n;             // new run after a stop: resync ordering
+    if (deaf) return;                       // made before he was cut off
     queue.push(a); showEngine(a.engine); pump();
   });
-  function stop() { queue = []; if (playing) { const p = playing; playing = null; try { p.stop(); } catch {} } next = Infinity; }
-  return { busy, stop };
+  function stop() { queue = []; if (playing) { const p = playing; playing = null; try { p.stop(); } catch {} } }
+  return { busy, stop,
+    // For conversation mode: what he is saying, up to a moment after he stops; talk quieter; and stop for good, together with whatever is still on its way.
+    text: () => playing || performance.now() - endedAt < 800 ? text : '',
+    duck: on => vol?.gain.setTargetAtTime(on ? 0.25 : 1, ctx.currentTime, 0.04),
+    async cut() { const heard = playing ? text : ''; stop(); endedAt = 0; deaf = true; try { await jarvis.convo('cut', heard); } finally { deaf = false; } } };
 })();
 
 let voiceOn = true;
@@ -674,11 +683,13 @@ const Mic = (() => {
   }
   return { toggle: () => (on ? stop() : start()), start, stop, active: () => on };
 })();
-$('mic').onclick = () => Mic.toggle();
-jarvis.onPtt(() => Mic.toggle());
+const micButton = () => Convo.active() ? Convo.stop() : Mic.toggle();
+$('mic').onclick = micButton;
+jarvis.onPtt(micButton);
 // Push-to-talk: main forwards each auto-repeat of the held key; once the repeats stop, the key was released.
 let pttT;
 jarvis.onPttHold(() => {
+  if (Convo.active()) return;   // already listening
   const first = !Mic.active(); if (first) Mic.start(true);
   clearTimeout(pttT); pttT = setTimeout(() => Mic.stop(), first ? 1100 : 300);   // first gap = Windows key-repeat delay
 });
@@ -732,6 +743,60 @@ const JobsUI = (() => {
   return { refresh };
 })();
 
+// ---------- conversation mode: the mic stays open and you just talk (who talks when is in convo.js) ----------
+let jumpIn = true; try { jumpIn = localStorage.getItem('jarvis.jump') !== 'off'; } catch {}
+const Convo = (() => {
+  let ctx, stream, node, line = Promise.resolve(), mute = false;
+  const say = t => { if (voiceOn) jarvis.say(t); };
+  const turns = new Turns({
+    transcribe: async pcm => (await jarvis.transcribe(pcm)).text,
+    busy: () => S.mode === 'thinking' || S.mode === 'speaking', spoken: Voice.text, jump: () => jumpIn, duck: Voice.duck,
+    cut() { Voice.cut(); setMode('listening', 'Listening'); },
+    async turn(text, { butt }) {
+      const h = HUSH.exec(text);
+      if (h) { if (h[1]) jarvis.cancel(); setMode('idle'); return; }
+      if (END.test(text)) { stop(); say('Right you are, sir.'); return; }
+      if (butt) await jarvis.convo('butt');
+      q.value = text; send();
+    },
+    nudge() { jarvis.convo('nudge'); },
+    gone() { stop(); add('err', 'It went quiet, so I ended the conversation. The microphone is off.'); },
+  });
+  function show() {
+    document.body.classList.toggle('convo', !!S.convo); $('cvChip').setAttribute('aria-pressed', !!S.convo);
+    $('cvDot').className = 'dot' + (S.convo ? ' warn' : ''); $('cvLbl').textContent = S.convo ? 'Microphone on' : 'Conversation';
+  }
+  async function start() {
+    if (S.convo) return;
+    if (window.PHONE) return void add('err', 'Conversation mode only works on the PC for now.');
+    S.convo = true;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch { S.convo = false; add('err', 'Microphone unavailable.'); return; }
+    if (!S.convo) return stream.getTracks().forEach(t => t.stop());   // changed his mind while it was opening
+    stream.getTracks()[0].onended = () => { stop(); add('err', 'The microphone was disconnected, so the conversation ended.'); };
+    ctx = new AudioContext();   // native rate, downsampled below (see Mic)
+    const src = ctx.createMediaStreamSource(stream); node = ctx.createScriptProcessor(2048, 1, 1); src.connect(node); node.connect(ctx.destination);
+    await jarvis.convo('start'); turns.reset(); line = Promise.resolve();
+    node.onaudioprocess = e => {
+      if (!S.convo) return;
+      const d = to16k(e.inputBuffer.getChannelData(0), ctx.sampleRate); let sum = 0; for (const v of d) sum += v * v;
+      const rms = Math.sqrt(sum / d.length); if (S.mode === 'listening') S.energy = Math.max(S.energy, Math.min(1.3, rms * 12));
+      line = line.then(async () => { const p = await jarvis.vad(d); if (S.convo) turns.feed(d, p ?? (rms > 0.02 ? 1 : 0)); }).catch(() => {});
+    };
+    if (!voiceOn) { mute = true; $('voiceChip').click(); }   // a conversation needs his voice; put back afterwards
+    show(); setMode('idle'); say("Go on then, sir, I'm listening.");
+  }
+  function stop() {
+    if (!S.convo) return; S.convo = false; turns.reset(); Voice.duck(false); jarvis.convo('stop');
+    try { node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close(); } catch {}
+    if (mute) { mute = false; if (voiceOn) $('voiceChip').click(); }
+    show(); if (S.mode === 'listening') setMode('idle', 'Standing by');
+  }
+  return { start, stop, active: () => !!S.convo };
+})();
+$('cvChip').hidden = !!window.PHONE;
+$('cvChip').onclick = () => Convo.active() ? Convo.stop() : Convo.start();
+
 // ---------- hands-free: always-on mic, VAD-segmented phrases, wake word "Jarvis" ----------
 const WAKE = /^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*(.*)$/i;
 function parseWake(text) { const m = WAKE.exec(text || ''); return m ? { rest: m[1].trim() } : null; }
@@ -746,6 +811,7 @@ const HandsFree = (() => {
     src.connect(node); node.connect(ctx.destination);
     node.onaudioprocess = e => {
       if (!on || Mic.active()) return;
+      if (Convo.active()) { seg = []; inSpeech = false; return; }   // it has its own ear
       const d = to16k(e.inputBuffer.getChannelData(0), ctx.sampleRate);
       let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
       const rms = Math.sqrt(sum / d.length);
@@ -791,7 +857,8 @@ $('hfChip').onclick = () => HandsFree.toggle();
 try { if (localStorage.getItem('jarvis.handsfree') === 'on') HandsFree.set(true); } catch {}
 
 // tray actions
-jarvis.onUi(a => { if (a === 'voice') $('voiceChip').click(); if (a === 'handsfree') $('hfChip').click(); if (a === 'stop') Voice.stop(); });
+jarvis.onUi(a => { if (a === 'voice') $('voiceChip').click(); if (a === 'handsfree') $('hfChip').click(); if (a === 'stop') Voice.stop();
+  if (!window.PHONE && /^convo/.test(a)) (a === 'convo-on' || (a === 'convo' && !Convo.active()) ? Convo.start : Convo.stop)(); });
 // spoken welcome once the boot sequence has finished
 setTimeout(() => { if (voiceOn && !location.search.includes('demo')) jarvis.say(S.status?.claude.connected ? 'Welcome back, sir. All systems online.' : 'Sir, I can\'t reach Claude. Check the setup.'); }, 3600);
 
@@ -818,6 +885,7 @@ const Settings = (() => {
     $('sCalState').textContent = s.calendarConnected ? 'iCloud calendar connected' : 'not connected. The password is an app-specific one from account.apple.com, not your normal Apple password.'; $('sCalPw').value = '';
     $('sDcMute').value = s.discord.mute || ''; $('sDcDeaf').value = s.discord.deafen || ''; $('sDcLeave').value = s.discord.leave || '';
     $('sEngine').textContent = s.engine === 'elevenlabs' ? 'using ElevenLabs' : s.engine === 'piper' ? 'using local voice' : 'no voice available';
+    $('sJump').textContent = jumpIn ? 'On' : 'Off';
     $('sHands').textContent = s.hands ? 'On' : 'Off';
     $('sPtt').textContent = s.ptt ? 'On' : 'Off'; $('sPttKey').value = s.pttKey;
     $('sStt').value = s.stt; $('sSttState').textContent = s.sttEngine === 'loading' ? 'loading (first time downloads the model)…' : s.sttEngine;
@@ -859,6 +927,7 @@ const Settings = (() => {
   addEventListener('keydown', e => { if (e.key === 'Escape') m.hidden = true; });
   $('sVoice').onclick = async () => { $('voiceChip').click(); setTimeout(refresh, 200); };
   $('sHf').onclick = async () => { await HandsFree.toggle(); refresh(); };
+  $('sJump').onclick = () => { jumpIn = !jumpIn; try { localStorage.setItem('jarvis.jump', jumpIn ? 'on' : 'off'); } catch {} $('sJump').textContent = jumpIn ? 'On' : 'Off'; };
   $('sHands').onclick = async () => { await jarvis.setSettings({ hands: $('sHands').textContent !== 'On' }); refresh(); };
   $('sPtt').onclick = async () => { await jarvis.setSettings({ ptt: $('sPtt').textContent !== 'On', pttKey: $('sPttKey').value || 'Home' }); refresh(); };
   $('sPttKey').onkeydown = async e => {   // capture a key as an Electron accelerator

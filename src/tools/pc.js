@@ -451,6 +451,10 @@ function run(action, arg = '') {
     }
     // Clipping moved to its own app in 3.3.0.
     case 'clip': case 'clipthat': case 'vod': return 'Clipping has moved out of Jarvis into its own app, LocalClip: https://github.com/MarkyADHD/LocalClip';
+    case 'convo': {
+      if (!/^(on|off)$/i.test(raw)) throw new Error('convo on | off');
+      return require('../main/bridge').call(DATA, 'convo', [raw.toLowerCase() === 'on']);
+    }
     case 'update': return require('../main/bridge').call(DATA, 'app.update', [], 100000);   // self-update from GitHub
     case 'twitch': {                      // his channel, via the app's Twitch connection
       const br = require('../main/bridge'), [sub = 'status', ...rest] = raw.split(' '), r = rest.join(' ').trim();
@@ -520,7 +524,7 @@ function run(action, arg = '') {
       return JSON.stringify({ host: os.hostname(), cpu: os.cpus()[0]?.model.trim(), cores: os.cpus().length,
         ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), freeGB: +(os.freemem() / 2 ** 30).toFixed(1), uptimeH: +(os.uptime() / 3600).toFixed(1) });
     default:
-      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, clipboard, power, update, twitch, discord, hands, business, job, context, health, doctor, lock, info');
+      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, clipboard, power, update, twitch, discord, hands, business, job, context, health, doctor, lock, info');
   }
 }
 

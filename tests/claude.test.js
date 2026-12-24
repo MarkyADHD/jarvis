@@ -80,3 +80,16 @@ test('a saved API key never reaches Claude, so his sign-in is always used', asyn
     assert.equal((await done).text, 'key:'); c.cancel(true);
   } finally { delete process.env.ANTHROPIC_API_KEY; }
 });
+
+test('cutting him off drops the rest of that answer, keeps the process, and the next answer comes through', () => {
+  const c = new Claude(), wrote = []; let text = '', dones = [];
+  c.on('delta', t => text += t); c.on('done', r => dones.push(r));
+  c.proc = { pid: 0, stdin: { write: s => wrote.push(JSON.parse(s)) } };
+  const says = t => c.handle(JSON.stringify({ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: t } } }));
+  c.send('tell me a story'); says('Once '); c.interrupt(); assert.equal(dones[0].cut, true);
+  c.send('no, a joke'); says('upon a time'); c.handle('{"type":"result","subtype":"error_during_execution","is_error":true}');
+  says('Knock knock.'); c.handle('{"type":"result","result":"Knock knock.","is_error":false}');
+  assert.equal(text, 'Once Knock knock.'); assert.equal(dones.length, 2); assert.equal(dones[1].error, null);
+  assert.deepEqual(wrote.map(w => w.type), ['user', 'control_request', 'user']); assert.ok(c.proc);
+  c.interrupt(); assert.equal(wrote.length, 3, 'nothing running, nothing to interrupt'); clearTimeout(c.deaf); clearTimeout(c.hang);
+});
