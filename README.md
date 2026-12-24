@@ -62,10 +62,6 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 - **Everyday stuff:** weather, world time, dictionary, maps, reminders (repeating, countdowns, cancel by voice),
   your iCloud calendar ("what's on today?", "add ... on Friday at 7"), notes, a daily briefing,
   screen awareness ("what's on my screen?"), Steam game launching, memory of what matters to you.
-- **Google Sheets:** "I sold two card sleeves on Vinted for £4 each" and he fills in the row in your sales sheet, or ask him
-  how the month is going. Works with any brain: **Settings > Google Sheet** gives you a small script
-  to paste into your sheet (free, no Google sign-in in Jarvis, reaches that one sheet only). If your Claude account already has
-  Google Drive and Google Sheets connected, he can use that instead.
 - **Works on his own:** "look after my business, check on it every weekday morning" and he plans it, keeps going on a
   schedule, keeps notes and reports back. You choose what each job may do without you; by default that's only research
   and drafts. Click **Jobs** in the top bar to see everything he did, or to pause him. With Claude it uses your plan, so he
@@ -104,7 +100,7 @@ What he downloads for you:
 | Graphics card with 6 to 9 GB, or 16 GB of RAM and no graphics card | qwen3.5:4b | 3.4 GB |
 | Anything smaller | qwen3.5:2b (often gets things wrong) | 2.7 GB |
 
-Tried on 24 December 2026 with 16 everyday requests (reminders, weather, email, a sheet, news, a small website, the screen) on a
+Tried on 24 December 2026 with 16 everyday requests (reminders, weather, email, news, a small website, the screen) on a
 PC with no graphics card: qwen3.5:9b got 14 to 16 right, qwen3.5:4b 16 and qwen3.5:2b about 11. The 27b model hasn't been tried.
 
 Because small models are easier to fool, Jarvis holds them to rules in code as well as in words: no touching antivirus, no

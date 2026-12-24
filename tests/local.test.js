@@ -74,7 +74,7 @@ test('"Done, sir" with nothing done is never said: it is sent back to do it, and
   assert.match((await run(await server(Array(4).fill('Got it, boss, setting that now.')), 'set a reminder')).out, /haven't managed/);
   const s0 = await server(['Cloudy and 3 degrees, sir.', [['pc', { args: 'help weather' }]], 'Dry, sir.']); assert.equal((await run(s0, "what's the weather in Leeds?")).out, 'Dry, sir.');
   const peek = await run(await server(["Let me take a peek at that.", [['pc', { args: 'help info' }]], 'Notepad, sir.']), 'which program is the biggest?'); assert.equal(peek.said.join(''), 'Notepad, sir.');
-  const more = await server([[['pc', { args: 'help sheet' }]], 'Right, let me pull up the Sales tab.', '{"name":"pc","arguments":{"args":"help sheet"}}', 'A teapot, sir.']);
+  const more = await server([[['pc', { args: 'help calendar' }]], 'Right, let me pull up the calendar.', '{"name":"pc","arguments":{"args":"help calendar"}}', 'A teapot, sir.']);
   assert.equal((await run(more, 'what sold last?')).said.join(''), 'A teapot, sir.'); assert.ok(more.asked[2].format.anyOf.length === 9 && !more.asked[3].format);
   assert.equal((await run(await server(["I'll take a look at the pub menu myself, sir.", '{"name":"none","arguments":{}}']), 'I fancy a pint')).out, "I'll take a look at the pub menu myself, sir.");
   const chat = await run(await server(['Nothing to turn on here but my charm, sir.']), 'what should I put on for the pub'); assert.match(chat.out, /charm/);
@@ -151,14 +151,6 @@ test('near misses are understood: an action typed into PowerShell, or written ou
 test('an edit with the wrong indentation still lands, once', async () => {
   const cwd = tmp(), f = path.join(cwd, 'a.html'); fs.writeFileSync(f, '<body>\n    <h1>Old (1)</h1>\n    <p>x</p>\n</body>');
   await T.use('edit_file', { path: 'a.html', old: '<h1>Old (1)</h1>\n<p>x</p>', new: '<h1>New $& </h1>\n<p>x</p>' }, { cwd }); assert.equal(fs.readFileSync(f, 'utf8'), '<body>\n    <h1>New $& </h1>\n<p>x</p>\n</body>');
-});
-
-test('a job allowed only his sheets gets the sheet actions and no others', async () => {
-  await assert.rejects(T.use('pc', { args: 'power sleep' }, { root, cwd: '.', only: ['sheet'] }), /may only use: sheet/);
-  const dir = tmp(), s = await server(['Nothing to add, sir.']), jobs = new Jobs(path.join(dir, 'data'), path.join(dir, 'work'), { local: () => true });
-  try { const d = new Promise(r => jobs.once('report', r)); jobs.command('add Books ;; daily 9am ;; Fill it in ;; may sheets'); await d;
-    assert.ok(s.asked[0].tools.some(t => t.function.name === 'pc') && !s.asked[0].tools.some(t => t.function.name === 'run')); assert.match(s.asked[0].messages[1].content, /sheet read <tab>/); assert.doesNotMatch(s.asked[0].messages[1].content, /ToolSearch/);
-  } finally { s.close(); }
 });
 
 test('the model offered suits the PC', () => {

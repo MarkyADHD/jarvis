@@ -194,7 +194,7 @@ const CALL = list => ({ anyOf: [...list.map(t => t.function), { name: 'none', pa
 // He was offered a new ability and said yes: that is a request, however short.
 const OFFER = /build (?:that|it|this) into me/i, YES = /^\W*(yes|yeah|yea|yep|yup|aye|sure|ok(ay)?|please|of course|absolutely|definitely|go (for|on|ahead)|do (it|that)|build it)\b/i;
 // Asked about these, an answer with no tool behind it is made up, however it is worded.
-const LOOKUP = /\b(weather|forecast|headlines|latest news|(?:on )?my screen|(?:disk|free) space|my (?:calendar|reminders|notes|emails?|inbox|spreadsheet|sheet))\b/i, ASKS = /\?\s*$|^\W*(what|how|is|are|will|any|do|does|check|show|read|tell|who|when)\b/i;
+const LOOKUP = /\b(weather|forecast|headlines|latest news|(?:on )?my screen|(?:disk|free) space|my (?:calendar|reminders|notes|emails?|inbox))\b/i, ASKS = /\?\s*$|^\W*(what|how|is|are|will|any|do|does|check|show|read|tell|who|when)\b/i;
 const HOW = /(?=^HOW TO WORK)/m;   // from here on, the instructions are about tools
 const LIVE = `
 
@@ -317,7 +317,6 @@ EXAMPLES
 "who won the cup final?": web_search {"query":"cup final winner"}
 "what is 12 percent of 85?": run {"command":"85 * 0.12"}
 "how full is my C drive?": run {"command":"Get-PSDrive C | Select-Object Used,Free"}
-"I sold 2 mugs, put it in my sheet": pc {"args":"sheet list"}, then {"args":"sheet read <tab>"}, then {"args":"sheet add <tab> ;; item=mug ;; qty=2"}
 "add milk to my Trello", and no action does that: no tool; say you can't yet and ask "Would you like me to build that into me?"
 "yes" to that: pc {"args":"tool new trello"}, write_file as it says, pc {"args":"tool check trello ;; test add milk"}
 "make me a page about bees": write_file with path ending in \\Bees\\index.html and the whole page as content
