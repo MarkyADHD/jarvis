@@ -56,6 +56,9 @@ jobs:
       - name: Conversation mode, talking over him with a pretend microphone
         if: github.event_name == 'pull_request'
         run: node tests/windows/convo.js
+      - name: The same with no Claude, on a local model
+        if: github.event_name == 'pull_request'
+        run: node tests/windows/convo.js local
       - name: Whole app, by typed command
         if: always()
         run: node tests/windows/app.js
