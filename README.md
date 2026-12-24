@@ -38,6 +38,10 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   Talk over him and he shuts up and listens; go quiet or ramble on and he may jump in (**Settings > Let him jump in**).
   Say "that's all" to finish. It also ends after 90 seconds of silence. The microphone is only open while the button says
   **Microphone on**. PC only for now, and it uses more of your Claude plan and ElevenLabs credit than typing does.
+- **Camera mode:** say "camera on" (or click **Camera**) and show him things: "what's this?", "read this label", "does this look
+  right?". Uses your webcam, or your phone's own camera on the phone page. He takes one picture when you ask about something,
+  not a constant feed. Those pictures go to Claude like any image you attach. It switches off when you say "camera off", hide
+  Jarvis, or leave it five minutes.
 - **Use your apps:** "open Notepad and type hello", "click Save", "switch to Spotify", "scroll down". He finds buttons by
   their names, and won't touch the Windows Security window.
 - **Control your PC:** media, volume, any app in your Start menu or Steam library, websites, windows, clipboard,

@@ -477,14 +477,16 @@ jarvis.onDone(r => {
 });
 // ---------- attachments: images only, downscaled to JPEG so history/IPC stay small ----------
 let files = [];
+function toJpeg(src, w, h) {
+  const k = Math.min(1, 1568 / Math.max(w, h)), c = document.createElement('canvas');
+  c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .85);
+}
 function addFile(f) {
   if (!f || !/^image/.test(f.type) || files.length >= 5) return;
   const img = new Image(), u = URL.createObjectURL(f);
   img.onload = () => {
-    const k = Math.min(1, 1568 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
-    const url = c.toDataURL('image/jpeg', .85), o = { data: url.split(',')[1] };
+    const url = toJpeg(img, img.width, img.height), o = { data: url.split(',')[1] }; URL.revokeObjectURL(u);
     files.push(o); const d = document.createElement('div'); d.className = 'achip';
     d.innerHTML = `<img src="${url}"><b title="Remove">×</b>`;
     d.querySelector('b').onclick = () => { files = files.filter(x => x !== o); d.remove(); };
@@ -497,13 +499,19 @@ $('file').onchange = e => { [...e.target.files].forEach(addFile); e.target.value
 q.addEventListener('paste', e => [...e.clipboardData.files].forEach(f => { e.preventDefault(); addFile(f); }));
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); [...e.dataTransfer.files].forEach(addFile); });
-function send() {
+let sent = Promise.resolve();
+async function send() {
   const text = q.value.trim(); if (!text && !files.length) return;
   if (!files.length && START.test(text)) { q.value = ''; Convo.start(); return; }
-  const imgs = files.map(f => f.data), n = imgs.length;
-  const body = add('user', text || 'Look at this');
-  if (n) { const r = document.createElement('div'); r.className = 'thumbs'; imgs.forEach(d => { const i = new Image(); i.src = 'data:image/jpeg;base64,' + d; r.append(i); }); body.parentNode.append(r); log.scrollTop = 1e9; }
-  jarvis.send(text || 'Look at this', imgs); q.value = ''; files = []; $('chips').innerHTML = ''; fire(); setMode('thinking', 'Processing');
+  const imgs = files.map(f => f.data); q.value = ''; files = []; $('chips').innerHTML = '';
+  const body = add('user', text || 'Look at this'); fire(); setMode('thinking', 'Processing');
+  const before = sent; let done; sent = new Promise(r => { done = r; });   // a picture takes a second: what he says next must not overtake it
+  try {
+    const cam = await Cam.hear(text, imgs.length); await before; if (cam.done) return;   // camera.js: "camera on", or a picture to go with "what's this?"
+    if (cam.img) imgs.push(cam.img);
+    if (imgs.length) { const r = document.createElement('div'); r.className = 'thumbs'; imgs.forEach(d => { const i = new Image(); i.src = 'data:image/jpeg;base64,' + d; r.append(i); }); body.parentNode.append(r); log.scrollTop = 1e9; }
+    jarvis.send(cam.text || text || 'Look at this', imgs, cam.mode);
+  } finally { done(); }
 }
 $('f').onsubmit = e => { e.preventDefault(); send(); };
 q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });

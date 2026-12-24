@@ -30,6 +30,7 @@ You can control this Windows PC with this command (Bash tool). You may also run 
                                                        (his OBS Studio; ALWAYS confirm with him before stream start or stream stop)
   node src/tools/pc.js hands start | hands close | hands state | hands '{"a":"present","title":"...","body":"..."}'   (barehands glass board in its own window, he moves things with his hands on webcam; only open it when he asks; also add_card, add_img, yank, clear)
   node src/tools/pc.js screen   (then Read temp_screenshots/jarvis_screen.png to see his screen)
+  node src/tools/pc.js camera look | camera on | camera off   (camera mode: a live view on the HUD, his webcam or his phone's camera. While it is on, a fresh picture usually comes with his message when he shows you something: just answer from it. If one didn't and you need to see, or he wants another look, run camera look, then Read temp_screenshots/jarvis_camera.jpg. If it is off, run camera on only when he clearly asks you to look at him or at something he is holding; never on your own. Pictures are deleted after you answer; if he asks you to keep one, copy that file to his Pictures folder first)
   node src/tools/pc.js game list | game launch <name>     (his installed Steam games)
   node src/tools/pc.js remember [kind] [importance 1-10] <fact>   (save something worth remembering about him)
   node src/tools/pc.js context   (read-only snapshot of recent games, projects and time of day; use it for "what should I do" style questions)
@@ -151,7 +152,7 @@ class Claude extends EventEmitter {
       if (m.is_error && this.resumed && this.lastText != null && !this.streamed) {   // never after text was already spoken
         const t = this.lastText; this.lastText = null; this.sessionId = null; this.resumed = false;
         const p = this.proc; this.proc = null; this.busy = false; if (p) killTree(p);
-        return this.send(t);
+        return this.send(t, this.last?.imgs);
       }
       this.resumed = false; this.busy = false; clearTimeout(this.hang);
       if (m.is_error && this.fallback(m.result || m.subtype)) return;
@@ -163,7 +164,7 @@ class Claude extends EventEmitter {
     this.last = { text, imgs };
     if (this.localOnly || this.localUntil > Date.now()) return this.local(text, imgs);   // localOnly: Settings > Brain = local model
     if (!this.proc) { this.resumed = !!this.sessionId; this.start(); }
-    this.lastText = this.resumed ? text : null;   // ponytail: the stale-session retry drops images
+    this.lastText = this.resumed ? text : null;
     const content = imgs.length ? [...imgs.map(data => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } })), { type: 'text', text }] : text;
     this.busy = true; this.streamed = false;
     clearTimeout(this.hang); this.hang = setTimeout(() => this.busy && this.fallback('no reply from Claude in 40s'), 40000);   // hung login/limit prompt

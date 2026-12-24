@@ -83,6 +83,19 @@ button.chip{cursor:pointer;min-height:32px} button.chip:hover{color:var(--cyan2)
 #reactor{position:absolute;left:-10%;top:0;width:120%;height:82%}
 #stateLbl{position:absolute;left:0;right:0;top:80%;text-align:center;font-size:17px;font-weight:500;color:#fff;text-shadow:0 1px 8px rgba(0,10,40,.9)}
 
+/* ---------- camera mode (camera.js): the live picture on top, a smaller reactor under it ---------- */
+.cam #reactor{top:55%;height:38%}
+#cam{position:absolute;inset:0 3% 46%;container-type:size;display:grid;place-items:center} #cam[hidden]{display:none}
+#camFrame{--ar:1.78;position:relative;width:min(100cqw,100cqh*var(--ar));aspect-ratio:var(--ar);border-radius:22px;overflow:hidden;background:rgba(var(--dark-rgb),.8);
+  box-shadow:0 0 0 2px var(--cyan),0 0 46px rgba(var(--c-rgb),.45);animation:rise .4s}
+#camV{width:100%;height:100%;object-fit:cover;display:block}
+.camb{position:absolute;top:10px;right:10px;display:flex;gap:8px}
+.camb button{padding:0;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(var(--dark-rgb),.72)} .camb button:hover{background:var(--sheet)}
+.camb svg{width:21px;height:21px} .camb button:focus-visible{outline:2px solid var(--cyan2);outline-offset:2px}
+.dot.rec{background:var(--red);box-shadow:0 0 10px var(--red)}
+#camFrame::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(180deg,transparent,rgba(var(--c-rgb),.55) 92%,#fff);transform:translateY(-100%)}
+.snap #camFrame::after{animation:scan .75s ease-out} @keyframes scan{0%{opacity:1;transform:translateY(-100%)}80%{opacity:1}100%{opacity:0;transform:translateY(0)}}
+
 /* ---------- chat ---------- */
 #log{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:18px 6px 2px 0;font-size:clamp(15px,.95vw,18px);line-height:1.45;mask-image:linear-gradient(180deg,transparent,#000 22px);display:flex;flex-direction:column}
 #log>:first-child{margin-top:auto}
@@ -160,14 +173,15 @@ input,select{border-radius:10px;background:rgba(var(--dark-rgb),.8);color:var(--
 .srow input,.srow select{background:rgba(var(--dark-rgb),.8);color:var(--text);border:1px solid var(--line);padding:9px 10px;font:13px var(--disp);outline:none}
 .srow input:focus{border-color:var(--cyan)}
 .srow button{height:34px;padding:0 16px}
-body.private #mems,body.private #log,body.private .npt,body.private #next,body.private #jobList{filter:blur(7px)} body.private #net,body.private #host{visibility:hidden}
+body.private #camV,body.private #mems,body.private #log,body.private .npt,body.private #next,body.private #jobList{filter:blur(7px)} body.private #net,body.private #host{visibility:hidden}
 @media (max-width:1180px) and (min-width:761px){#date,.npt small{display:none}#top{gap:14px}#clock{margin-right:auto}#dock{grid-template-columns:230px minmax(0,1fr);gap:14px;padding:12px 16px}#f{gap:8px}}
 /* Phone (served by src/main/phone.js): reactor and chat first, talk bar pinned to the bottom, the rest below; page scrolls. */
 @media (max-width:760px){
   html,body{height:auto;overflow-x:hidden;overflow-y:auto}
   #floor,#bg{position:absolute;height:100vh}
-  body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 34vh calc(66vh - 232px) auto auto;
+  body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 34vh calc(66vh - 276px) auto auto;
     grid-template-areas:"top" "core" "chat" "np" "left";gap:12px;padding:12px 14px calc(112px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;min-height:100vh}
+  body.cam{grid-template-rows:auto 40vh calc(60vh - 276px) auto auto} .cam #reactor{visibility:hidden} #cam{inset:4px 0 34px} .cam #stateLbl{top:auto!important;bottom:4px} .camb button{width:44px;height:44px}
   #left,#right{transform:none} #right{grid-area:chat} #core{overflow:hidden}
   #dock{display:contents} #dock::after{display:none} body:not(.busy) #f #stop{display:none}
   #dock .np,#f{background:var(--sheet);box-shadow:inset 0 0 0 1.2px rgba(223,240,255,.35);border-radius:24px}
@@ -178,7 +192,7 @@ body.private #mems,body.private #log,body.private .npt,body.private #next,body.p
   #bootTitle{font-size:22px;letter-spacing:.4em}#bootBar{width:70vw}
   .srow{grid-template-columns:1fr!important}
 }
-@media (prefers-reduced-motion:reduce){.panel,.m,.mem{animation-duration:.01s!important}.dot,.eq i,.caret,.convo #f #mic{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.panel,.m,.mem{animation-duration:.01s!important}.dot,.eq i,.caret,.convo #f #mic,#camFrame,#camFrame::after{animation:none!important}}
 </style></head>
 <body>
 <canvas id="floor"></canvas>
@@ -193,6 +207,7 @@ body.private #mems,body.private #log,body.private .npt,body.private #next,body.p
   <button type="button" class="chip" id="voiceChip" title="Toggle voice"><i class="dot" id="voiceDot"></i><span id="voiceLbl">Voice</span></button>
   <button type="button" class="chip" id="hfChip" title="Hands-free: say &quot;Jarvis ...&quot;"><i class="dot" id="hfDot"></i><span id="hfLbl">Hands-free off</span></button>
   <button type="button" class="chip" id="cvChip" aria-pressed="false" title="Conversation mode: talk back and forth, no button and no name needed. Say &quot;that's all&quot; to finish"><i class="dot" id="cvDot"></i><span id="cvLbl">Conversation</span></button>
+  <button type="button" class="chip" id="camChip" aria-pressed="false" title="Camera mode: show Jarvis things (say &quot;camera on&quot;)"><i class="dot" id="camDot"></i><span id="camLbl">Camera</span></button>
   <div class="chip" id="liveChip" hidden><i class="dot" style="background:#ff4d5e;box-shadow:0 0 10px #ff4d5e"></i><span>Live</span></div>
   <div class="chip" id="workChip" hidden><i class="dot warn" style="animation:blink 1s steps(1) infinite"></i><span>Working</span></div>
   <button type="button" class="chip" id="jobChip" title="Ongoing jobs: what Jarvis is looking after by himself"><i class="dot" id="jobDot"></i><span id="jobLbl">Jobs</span></button>
@@ -220,7 +235,7 @@ body.private #mems,body.private #log,body.private .npt,body.private #next,body.p
   </div>
 </section>
 
-<section id="core"><canvas id="reactor"></canvas><div id="stateLbl">Standing by</div></section>
+<section id="core"><div id="cam" hidden><div id="camFrame"><video id="camV" muted playsinline aria-label="What Jarvis can see"></video><div class="camb"><button type="button" id="camFlip" title="Switch camera" aria-label="Switch camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a8 8 0 0114-5l2 2M20 4v4h-4M20 13a8 8 0 01-14 5l-2-2M4 20v-4h4"/></svg></button><button type="button" id="camOff" title="Camera off" aria-label="Camera off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></div></div><canvas id="reactor"></canvas><div id="stateLbl">Standing by</div></section>
 
 <section id="right">
   <div class="panel grow" id="chat" style="--d:.45s">
@@ -279,4 +294,5 @@ body.private #mems,body.private #log,body.private .npt,body.private #next,body.p
 <script src="face.js"></script>
 <script src="convo.js"></script>
 <script src="hud.js"></script>
+<script src="camera.js"></script>
 </body></html>

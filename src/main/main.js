@@ -356,14 +356,35 @@ app.whenReady().then(() => {
   };
   const handsOn = () => readSet().hands !== false;   // Settings > Computer control
   const plan = text => handsOn() && instant.match(text, { apps: hands.apps, spotify: spotify.connected() });
-  ipcMain.handle('send', (_e, text, imgs) => {
+  // Camera mode lives in the HUD (renderer/camera.js), on the PC or the phone. cam says how it went with this message:
+  // 'look' = the one picture is a live camera still, 'on' = the camera is on but no picture was taken.
+  const CAMNOTE = { look: 'The picture is what his camera sees right now, taken as he spoke. Talk about it naturally', on: 'Camera mode is on. No picture came with this; if you need to see, run camera look' };
+  const camFile = path.join(claude.cwd || root, 'temp_screenshots', 'jarvis_camera.jpg'), camWait = new Map();
+  const camForget = () => fs.rm(camFile, { force: true }, () => {});
+  let onPhone = false;   // which device he last spoke from: that one's camera is used
+  camForget(); claude.on('done', camForget); app.on('will-quit', () => { try { fs.rmSync(camFile, { force: true }); } catch {} });
+  ipcMain.handle('camera:reply', (_e, id, r) => { camWait.get(id)?.(r); });
+  const camera = async what => {
+    const id = rem.newId();
+    const r = await new Promise((ok, fail) => {
+      const t = setTimeout(() => { camWait.delete(id); fail(new Error('the camera did not answer')); }, 25000);
+      camWait.set(id, x => { clearTimeout(t); camWait.delete(id); ok(x || {}); });
+      send('camera', { id, do: what, phone: onPhone });
+    });
+    if (r.error) throw new Error(r.error === 'the camera is off' ? 'the camera is off; run camera on if he asked you to look at something he is showing you' : r.error);
+    if (what === 'off') return 'camera off';
+    fs.mkdirSync(path.dirname(camFile), { recursive: true }); fs.writeFileSync(camFile, Buffer.from(String(r.img), 'base64'));
+    return 'camera is on. Picture saved: temp_screenshots/jarvis_camera.jpg (use the Read tool on it to look)';
+  };
+  ipcMain.handle('send', (e, text, imgs, cam) => {
     if (typeof text !== 'string' || !text.trim()) return;
     imgs = Array.isArray(imgs) ? imgs.filter(i => typeof i === 'string').slice(0, 5) : [];
-    db.addChat('user', imgs.length ? `${text}  [${imgs.length} image(s) attached]` : text);
+    onPhone = !e.sender;
+    db.addChat('user', imgs.length ? `${text}  [${cam === 'look' ? 'camera picture' : imgs.length + ' image(s) attached'}]` : text);
     if (convo && claude.busy && !usedTool) cutOff('');   // e.g. he spoke up just as Jarvis was about to
-    const steps = !imgs.length && !claude.busy && !claude.localBusy && plan(text);
+    const steps = (!imgs.length || cam === 'look') && !claude.busy && !claude.localBusy && plan(text);
     if (steps) return void instantly(text, steps);
-    toClaude(text, imgs);
+    toClaude(text, imgs, Object.hasOwn(CAMNOTE, cam) ? CAMNOTE[cam] : '');
   });
   ipcMain.handle('cancel', () => { hands.cancel(); claude.cancel(); speech.cancel(); sentences.reset(); });
   // Settings (non-secret, settings.json) + ElevenLabs key encrypted with Windows DPAPI via safeStorage (elevenlabs.key).
@@ -489,6 +510,7 @@ app.whenReady().then(() => {
     'app.restart': () => { setTimeout(restart, 200); return 'restarting'; },
     'app.update': () => updateNow(),
     'convo': on => { send('ui', on ? 'convo-on' : 'convo-off'); return on ? 'conversation mode is on' : 'conversation mode is off'; },
+    'camera': camera,
     'job': raw => jobs.command(raw), 'job.away': jobAway, 'job.touched': () => { jobTouched = Date.now(); return true; },
     'health': () => ({ spotify: spotify.connected(), twitch: twitch.connected(), nanoleaf: nanoleaf.connected(), calendar: calendar.connected(), voice: speech.engine() }),
   });
