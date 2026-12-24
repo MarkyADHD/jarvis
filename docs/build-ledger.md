@@ -192,3 +192,4 @@ Tested: npm test (1 new); the real Claude Code CLI with a scripted local API and
 - An open Start menu or search box is shut with Esc before switching windows.
 - An invisible helper window of an app in front (seen once in the Windows test, 100 s of failed clicks) is no longer taken for the app: its real window is used.
 Tested: npm test and the Windows desktop job. NOT tested on Marky's PC.
+- 2026-12-24: computer control asks again (up to 3 times, 100 ms apart) when Windows gives a passing error while listing the buttons of an app that is still drawing itself; seen once in 135 folder windows ("Unrecognized error"). The folder test now does 40 goes per run instead of 15.

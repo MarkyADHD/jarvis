@@ -59,7 +59,7 @@ async function run(name, n, f, before = () => {}) {
   await run('switch windows while the Start menu is open', 10, async () => { await h.step('focus ' + T); assert.match((await h.step('read')).split('\n')[0], /JarvisTarget/); await h.step('click Apply'); await sees('button Apply'); },
     async i => { await wait(700); await h.ask('focus', T); await clear(); await wait(700); await h.ask('combo', [0x5B]); await wait(1200); if (i < 2) console.log('    in front with Start open:', await h.ask('infront')); });
   fs.mkdirSync(path.join(dir, 'Holiday pics'));
-  await run('File Explorer: open a folder by name, close', 15, async () => {
+  await run('File Explorer: open a folder by name, close', 40, async () => {
     spawn('explorer.exe', [dir], { detached: true }).unref();
     await h.steps(`wait ${path.basename(dir)} ;; focus ${path.basename(dir)} ;; click Holiday pics ;; wait 700`);
     assert.match(await h.ask('windows'), /Holiday pics/); await h.step('close'); await wait(500);
