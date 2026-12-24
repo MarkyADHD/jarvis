@@ -69,7 +69,7 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 - **Pick his brain:** Claude, or a free AI model on your own PC with no account at all. See [No Claude?](#no-claude-no-problem)
 - **Builds his own tools:** ask for something he can't do and he says so, then asks "would you like me to build that into me?" Say yes and
   he writes the tool, tries it for real, does the job you asked for and can do it from then on. If it needs a password or key, a box
-  opens for you to paste it in, so it never goes through the chat. Works with Claude or a local model (bigger ones build better).
+  opens for you to paste it in, so it never goes through the chat. Works with Claude or a local model (for building, use a 9b model or bigger; smaller ones can use his tools but struggle to write them).
   "What tools have you built?" lists them, "remove the ... tool" drops one. App updates leave them alone.
 - **Works on himself:** ask him to fix or add something and he edits his own code, checks it and tells you what changed.
 - **Updates himself:** new versions install on their own while you're away from the PC, or say "update yourself".

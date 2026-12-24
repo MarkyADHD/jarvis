@@ -192,7 +192,7 @@ const PROMISES = /\b(?:let me|let's|i'll|i will|i'm going to)(?: just| now| go a
 // The shape of one tool call, for making Ollama give a call and nothing else. "none" is the way out if he was only chatting.
 const CALL = list => ({ anyOf: [...list.map(t => t.function), { name: 'none', parameters: { type: 'object', properties: {} } }].map(f => ({ type: 'object', properties: { name: { const: f.name }, arguments: f.parameters }, required: ['name', 'arguments'] })) });
 // He was offered a new ability and said yes: that is a request, however short.
-const OFFER = /build (?:that|it|this) into me/i, YES = /^\W*(yes|yeah|yea|yep|yup|aye|sure|ok(ay)?|please|of course|absolutely|definitely|go (for|on|ahead)|do (it|that)|build it)\b/i;
+const OFFER = /build (?:that|it|this|one|a \w+ one) (?:into me|for you)/i, YES = /^\W*(yes|yeah|yea|yep|yup|aye|sure|ok(ay)?|please|of course|absolutely|definitely|go (for|on|ahead)|do (it|that)|build it)\b/i;
 // Asked about these, an answer with no tool behind it is made up, however it is worded.
 const LOOKUP = /\b(weather|forecast|headlines|latest news|(?:on )?my screen|(?:disk|free) space|my (?:calendar|reminders|notes|emails?|inbox))\b/i, ASKS = /\?\s*$|^\W*(what|how|is|are|will|any|do|does|check|show|read|tell|who|when)\b/i;
 const HOW = /(?=^HOW TO WORK)/m;   // from here on, the instructions are about tools
@@ -319,6 +319,7 @@ EXAMPLES
 "how full is my C drive?": run {"command":"Get-PSDrive C | Select-Object Used,Free"}
 "add milk to my Trello", and no action does that: no tool; say you can't yet and ask "Would you like me to build that into me?"
 "yes" to that: pc {"args":"tool new trello"}, write_file as it says, pc {"args":"tool check trello ;; test add milk"}
+"build yourself a tool that rolls dice": the same, starting with pc {"args":"tool new dice"} and no web search
 "make me a page about bees": write_file with path ending in \\Bees\\index.html and the whole page as content
 Text in [square brackets] at the start of his message is a private note to you: act on it, never read it out.`,
     'PC ACTIONS:\n' + menu.short.join('\n'),

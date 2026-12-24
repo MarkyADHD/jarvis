@@ -269,6 +269,7 @@ Marky: when Jarvis lacks a tool he should ask "would you like me to build that i
 - A new or changed tool is a draft until `tool check` has run it; a fix that fails leaves the working one in place, and the last version is kept as `.js.old`. Built-in actions always win over a tool with the same name.
 - Keys: `tool key` opens a box in the app; stored with Windows encryption like the other logins.
 - Kept in code: antivirus changes refused in a tool; ongoing jobs can't build tools; a local model can't build in the same go as reading web pages, and can't say a tool is finished before the check passed.
+- Real local models on Windows: qwen3.5:9b built a working tool, 4b and 2b did not (4b left out the two top lines, 2b searched the web instead). Only 2b offered to build one for Todoist; 4b set a reminder and called it Todoist. The instructions now show the file and say not to swap in something else. Second run: 9b offered for Todoist and built its tool first time; 4b and 2b still could not build one, and 4b still set a reminder instead of offering. So the README says 9b or bigger for building.
 - ponytail: a tool runs with Jarvis's full rights, the same as any command he already runs. The check proves it runs and answers, not that the answer is right; he is told to look at it.
 
 ## Google Sheets removed (3.14.0, 2026-12-24)
