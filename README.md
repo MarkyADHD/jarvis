@@ -26,8 +26,7 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 - **He updates himself.** New versions install while you're away from the PC. More [below](#staying-up-to-date).
 - **Your choice of memory folder.** It's on your C: drive unless you pick somewhere else in **Settings > General > Memory folder**.
 
-> **Updating, and your memories were on an E: drive?** Jarvis will look like he has forgotten everything. He hasn't: go to
-> **Settings > General > Memory folder > Change** and pick your E: drive (or its `JarvisMemory` folder).
+Memories missing after an update? Pick your old folder in **Settings > General > Memory folder**.
 
 Computer control was tested on a Windows PC with one screen. Not tested yet: clicking across two screens with different
 scaling, acting the moment you pause while speaking, and the new look on a 4K screen or with a phone keyboard open.
