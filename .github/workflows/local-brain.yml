@@ -3,6 +3,10 @@ name: Local brain
 # Jarvis on a real local model, set up the way the HUD button does it. By hand only: it downloads several GB and is slow.
 on:
   workflow_dispatch:
+    inputs:
+      test:
+        description: "local (everything) or routine (does he learn a routine he is told)"
+        default: local
 
 jobs:
   local:
@@ -19,6 +23,6 @@ jobs:
         with:
           node-version: "22"
       - name: Set him up and talk to him
-        run: node tests/windows/local.js
+        run: node tests/windows/${{ inputs.test == 'routine' && format('routine.js local {0}', matrix.model) || 'local.js' }}
         env:
           JARVIS_SETUP_MODEL: ${{ matrix.model }}
