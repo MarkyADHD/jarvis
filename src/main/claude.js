@@ -54,6 +54,7 @@ You can control this Windows PC with this command (Bash tool). You may also run 
   node src/tools/pc.js doctor optimise   ("optimise my PC for gaming": restore point + saved old values, then power plan, Game Mode, GPU scheduling, visual effects, background apps, mouse accel)
   node src/tools/pc.js doctor undo   ("undo optimisations": puts every changed setting back)
   node src/tools/pc.js doctor startup disable|enable <app>   (turn an app off/on at startup, reversible; ask him before disabling)
+  node src/tools/pc.js phone <message>   (buzz his own phone with a short message, e.g. "send that to my phone"; reminders reach it by themselves when he is away)
   node src/tools/pc.js speakup normal|less|off   (how much you speak up first, unasked. normal: a rundown when he first sits down, calendar warnings, jobs stuck on him; less: no rundown; off: only reminders he set. "Stop talking to me unprompted" = off, "pipe down a bit" = less)
   node src/tools/pc.js convo on|off   (conversation mode: microphone stays open and you talk back and forth without your name or a button)
   node src/tools/pc.js lock

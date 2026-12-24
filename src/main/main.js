@@ -20,6 +20,7 @@ const { Hands } = require('./hands');
 const instant = require('./instant');
 const { Jobs } = require('./jobs');
 const { SpeakUp, LEVELS } = require('./speakup');
+const { Push } = require('./push');
 
 // Dev: JARVIS_USER_DATA=<dir> runs a second, separate copy (own settings and lock) beside the live one, e.g. to measure the HUD.
 if (process.env.JARVIS_USER_DATA) app.setPath('userData', process.env.JARVIS_USER_DATA);
@@ -200,6 +201,7 @@ app.whenReady().then(() => {
         if (!readRems().some(x => x.id === r.id)) return timers.delete(r.id);   // cancelled meanwhile (pc.js remind cancel)
         settle(r); const text = rem.fill(r.text);
         new Notification({ title: 'Jarvis reminder', body: text }).show(); say('Reminder, sir: ' + text); send('reminder', { ...r, text });
+        phoneIfAway('Reminder', text);
       }, ms);
     }
     if (!missed.length) return;
@@ -446,12 +448,21 @@ app.whenReady().then(() => {
     try { if (twitch.connected()) return (await twitch.status()).startsWith('LIVE'); } catch {}
     return /\b(OBS|Streamlabs|XSplit|Twitch Studio)\b/i.test(await hands.ask('windows', '', 20000));   // can't tell: streaming software open counts as live
   };
+  const quietNow = async () => { try { return await hands.ask('gaming', '', 20000) || await streaming(); } catch { return true; } };   // unknown = keep quiet
+  // His phone (push.js): only when he can't be told at the PC. What was sent is in the chat when he taps it, and Claude knows about it.
+  const pushFile = path.join(dataDir, 'push.secret');
+  const push = new Push(() => loadSecret(pushFile), s => saveSecret(pushFile, s), { log: m => console.error('[jarvis] phone:', m) });
+  const phoneIfAway = async (title, text) => { if (push.on && (jobAway() || await quietNow())) await push.send(title, text); };
+  ipcMain.handle('push:key', () => ({ key: push.key() }));
+  ipcMain.handle('push:add', async (_e, sub) => { try { await push.add(sub); return { ok: true }; } catch (e) { return { error: e.message }; } });
+  ipcMain.handle('push:remove', (_e, endpoint) => { push.remove(endpoint); });
   const speakLevel = () => LEVELS.includes(readSet().speakUp) ? readSet().speakUp : 'normal';
   const setSpeakLevel = l => { fs.writeFileSync(setFile, JSON.stringify({ ...readSet(), speakUp: l }, null, 2)); return l; };
   const speakUp = new SpeakUp(path.join(dataDir, 'speakup.json'), {
     level: speakLevel, present: () => !jobAway(),
     busy: () => convo || claude.busy || claude.localBusy || Date.now() - lastTalk < 30000,
-    quiet: async () => { try { return await hands.ask('gaming', '', 20000) || await streaming(); } catch { return true; } },   // unknown = keep quiet
+    quiet: quietNow,
+    phone: async text => { if (!push.on || !await push.send('Jarvis', text)) return; db.addChat('jarvis', text); send('job', { text }); tell('You sent this to his phone', text); },
     events: async () => { await Promise.race([refreshCal(), new Promise(r => setTimeout(r, 15000))]); return calCache; },
     reminders: nextRems, weather: () => runPc('weather').catch(() => ''),
     say: text => { db.addChat('jarvis', text); send('job', { text }); say(text); tell('You spoke up first and told him', text); },
@@ -534,6 +545,10 @@ app.whenReady().then(() => {
     'app.update': () => updateNow(),
     'convo': on => { send('ui', on ? 'convo-on' : 'convo-off'); return on ? 'conversation mode is on' : 'conversation mode is off'; },
     'camera': camera,
+    'phone': async text => {
+      if (!push.on) throw new Error('no phone is hooked up yet. He opens Jarvis on his phone, then Settings > Buzz this phone');
+      if (!await push.send('Jarvis', text)) throw new Error('his phone could not be reached'); return 'sent to his phone';
+    },
     'speakup': l => { if (!LEVELS.includes(l)) throw new Error('speakup normal | less | off'); return 'speaking up first is now: ' + setSpeakLevel(l); },
     'job': raw => jobs.command(raw), 'job.away': jobAway, 'job.touched': () => { jobTouched = Date.now(); return true; },
     'health': () => ({ spotify: spotify.connected(), twitch: twitch.connected(), nanoleaf: nanoleaf.connected(), calendar: calendar.connected(), voice: speech.engine() }),

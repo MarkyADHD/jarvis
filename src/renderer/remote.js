@@ -25,10 +25,28 @@
     } catch {}
     setTimeout(listen, 2000);   // reconnect after sleep / network change
   })();
+  // Buzz this phone (sw.js shows it, src/main/push.js sends it). buzz() = is it on; buzz(true/false) = switch; answers { on, msg }.
+  const key = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const buzz = async want => {
+    if (!isSecureContext) return { on: false, msg: 'Open Jarvis by its https address first (the one ending in ts.net).' };
+    if (!('PushManager' in window)) return { on: false, msg: /iPhone|iPad|Mac/.test(navigator.userAgent) ? 'On an iPhone: tap Share, then Add to Home Screen, open Jarvis from there and try again.' : 'This browser can\'t do notifications. Try Chrome.' };
+    // Asked before anything else is waited for: iPhones only allow it straight from the tap.
+    if (want && await Notification.requestPermission() !== 'granted') return { on: false, msg: 'Notifications are blocked for Jarvis. Allow them in your phone\'s settings, then try again.' };
+    const reg = await navigator.serviceWorker.register('sw.js'), old = await reg.pushManager.getSubscription();
+    if (want === undefined) return { on: !!old && Notification.permission === 'granted' };
+    if (old) { await call('push:remove')(old.endpoint); await old.unsubscribe(); }   // also when switching on: the PC may have a new key
+    if (!want) return { on: false, msg: 'This phone won\'t buzz any more.' };
+    await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key((await call('push:key')()).key) });
+    const r = await call('push:add')(sub.toJSON());
+    if (r?.error) { await sub.unsubscribe(); return { on: false, msg: r.error }; }
+    return { on: true, msg: 'Done. A test buzz is on its way.' };
+  };
   window.jarvis = {
+    buzz,
     status: call('status'), history: call('history'), send: call('send'), cancel: call('cancel'), stats: call('stats'),
     memories: call('memories'), agenda: call('agenda'), voice: call('voice'), say: call('say'), transcribe: call('transcribe'), peek: call('peek'),
-    getSettings: call('settings:get'), setSettings: call('settings:set'), connect: w => call('connect:' + w)(),
+    getSettings: call('settings:get'), localModels: call('local:models'), setSettings: call('settings:set'), connect: w => call('connect:' + w)(),
     jobs: call('jobs'), jobDo: call('jobs:do'), onJob: on('job'), onJobs: on('jobs'),
     quick: call('pc:quick'), core: () => {},
     onAudio: on('audio'), onTool: on('tool'), onReminder: on('reminder'), onUi: on('ui'), onNowPlaying: on('nowplaying'),

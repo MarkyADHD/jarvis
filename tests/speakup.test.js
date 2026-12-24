@@ -5,9 +5,9 @@ const at = t => new Date(`2026-12-24T${t}:00`).getTime(), iso = t => new Date(at
 const SKY = 'Hull: now 6°C (feels 2°C), Overcast, wind 14 km/h, humidity 80%. Today 3 to 8°C, 60% rain. Tomorrow 1 to 5°C, fog, 0% rain.';
 function rig(o = {}) {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'jspeak-')), 's.json'), said = [];
-  const x = { level: 'normal', here: true, busy: false, quiet: false, events: [], rems: [], asked: 0, said, file, ...o };
+  const x = { level: 'normal', here: true, busy: false, quiet: false, events: [], rems: [], asked: 0, phone: [], said, file, ...o };
   const make = () => new SpeakUp(file, { level: () => x.level, present: () => x.here, busy: () => x.busy, quiet: async () => { x.asked++; return x.quiet; },
-    events: async () => x.events, reminders: () => x.rems, weather: async () => SKY, say: t => said.push(t) });
+    events: async () => x.events, reminders: () => x.rems, weather: async () => SKY, say: t => said.push(t), phone: async t => { x.phone.push(t); } });
   x.up = make(); x.restart = () => { x.up = make(); }; x.go = t => x.up.tick(at(t)); return x;
 }
 const dentist = { title: 'Dentist', start: iso('15:00'), allDay: false };
@@ -42,6 +42,12 @@ test('jobs stuck on him wait for a free moment and for the morning', async () =>
   const x = rig({ level: 'less', busy: true }); x.up.job({ name: 'Shop', needs: 'a price for the mugs.' });
   await x.go('21:00'); x.busy = false; await x.go('23:30'); assert.deepEqual(x.said, []);
   await x.go('22:00'); await x.go('22:01'); assert.deepEqual(x.said, ['Your Shop job is stuck on you, sir: a price for the mugs.']);
+});
+test('away or in a game: his phone gets it, once', async () => {
+  const x = rig({ level: 'less', events: [dentist], here: false }); await x.go('14:51'); await x.go('14:52');
+  assert.deepEqual(x.phone, ['Heads up, sir: Dentist in 9 minutes.']); assert.deepEqual(x.said, []);
+  const y = rig({ level: 'less', quiet: true }); y.up.job({ name: 'Shop', needs: 'a price' });
+  await y.go('03:00'); assert.deepEqual(y.phone, []); await y.go('09:00'); await y.go('09:01'); assert.equal(y.phone.length, 1);
 });
 test('off means off, and forgets what was waiting', async () => {
   const x = rig({ level: 'less', quiet: true, events: [dentist] }); x.up.job({ name: 'Shop', needs: 'a price' }); await x.go('14:51');

@@ -185,3 +185,10 @@ Tested: npm test; interrupt against the real Claude Code CLI with a scripted loc
 - Quiet while a full-screen game or film is in front, while live (OBS, then Twitch; if neither can say, an open OBS or Streamlabs window counts as live), in conversation mode, while Claude is working, and when he is away. If Windows can't say, he stays quiet. An event missed because of a game is still mentioned up to 15 minutes after it started.
 - Settings > Speaks up first: Everything / Only what matters (no rundown) / Off; by voice through `pc.js speakup normal|less|off`. Reminders he set himself are not affected.
 Tested: npm test (8 new); the whole app on Linux (Settings choice and the pc.js command change it); `tests/windows/app.js` waits for him to speak up about a stuck job on GitHub's Windows machine. NOT tested: Marky's real calendar, a real stream, his voice saying it.
+
+## Messages to the phone (2026-12-24)
+`src/main/push.js` sends Web Push straight from the PC (Node's own crypto, no new package), `src/renderer/sw.js` shows it on the phone with the page closed. Free, no account; Apple, Google or Mozilla carry it encrypted. Works with any brain.
+- Switched on per phone: phone page > Settings > Buzz this phone. A test buzz follows at once. iPhone: iOS 16.4 or later, and the page must first be added to the Home Screen. Needs the https (ts.net) address.
+- Sent when he is away from the PC, in a full-screen game or live: reminders, calendar warnings and stuck jobs (jobs not between 11pm and 8am). "Send that to my phone" = `pc.js phone <message>`. Tapping opens the HUD with the message in the chat; that part needs Tailscale on.
+- Keys and phones are kept encrypted in data/push.secret. Messages only ever go to the known push services.
+Tested: npm test; the encryption against the separate http_ece library; the phone page in a phone-sized browser with a stand-in push service (switch on, test buzz, worker shows it, switch off). NOT tested: a real phone, real Apple or Google delivery.

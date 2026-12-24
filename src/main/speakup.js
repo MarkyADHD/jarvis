@@ -31,7 +31,7 @@ function warning(e, now) {
 }
 const waiting = js => js.length === 1 ? `Your ${cut(js[0].name, 60)} job is stuck on you, sir: ${cut(js[0].needs, 200)}.` : `${js.length} jobs are stuck on you, sir: ${list(js.map(j => cut(j.name, 60)))}. The details are in the chat.`;
 
-// d: level(), present() (at the PC), busy() (mid-conversation), quiet() (game or stream, async), events(), reminders(), weather() (async), say(text)
+// d: level(), present() (at the PC), busy() (mid-conversation), quiet() (game or stream, async), events(), reminders(), weather() (async), say(text), phone(text)
 class SpeakUp {
   constructor(file, d) {
     this.file = file; this.d = d; this.jobs = []; this.due = new Map(); this.running = false;
@@ -39,6 +39,7 @@ class SpeakUp {
     try { Object.assign(this.s, JSON.parse(fs.readFileSync(file, 'utf8'))); } catch {}
   }
   save() { this.saved = this.s.active; try { fs.writeFileSync(this.file, JSON.stringify(this.s)); } catch {} }
+  hold() { for (const x of this.due.values()) x.held = true; }
   job(r) { if (this.d.level() !== 'off') this.jobs = [...this.jobs.filter(j => j.name !== r.name), { name: r.name, needs: r.needs }]; }
   async tick(now = Date.now()) {
     if (this.running) return; this.running = true;
@@ -60,8 +61,15 @@ class SpeakUp {
     for (const [k, x] of this.due) if (now - new Date(x.e.start) > (x.held ? LATE : 0)) this.due.delete(k);
     const morning = level === 'normal' && s.sat === day && s.done !== day && h >= 5 && h < 15;
     const jobs = morning || (h >= 8 && h < 23) ? this.jobs : [];   // nothing about jobs late at night
-    if (!here || !(morning || this.due.size || jobs.length)) return;
-    if (d.busy() || await d.quiet()) { for (const x of this.due.values()) x.held = true; return; }
+    if (!(morning || this.due.size || jobs.length)) return;
+    if (here && d.busy()) { this.hold(); return; }
+    if (!here || await d.quiet()) {   // can't be told out loud: his phone, once each. Still said later if he comes back in time
+      if (here) this.hold();
+      const due = [...this.due.values()].filter(x => !x.sent), js = jobs.filter(j => !j.sent); for (const x of [...due, ...js]) x.sent = true;
+      const text = [...due.map(x => warning(x.e, now)), js.length && waiting(js)].filter(Boolean).join(' ');
+      if (text) await d.phone(text);
+      return;
+    }
     const due = [...this.due], text = [morning && rundown(now, { events: events.filter(e => !this.due.has(e.title + e.start)), reminders: d.reminders(), weather: await d.weather() }),
       ...due.map(([, x]) => warning(x.e, now)), jobs.length && waiting(jobs)].filter(Boolean).join(' ');
     if (d.busy()) return;   // he started talking while the weather was being fetched: next minute will do

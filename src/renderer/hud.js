@@ -888,6 +888,7 @@ const Settings = (() => {
     $('sJump').textContent = jumpIn ? 'On' : 'Off';
     $('sHands').textContent = s.hands ? 'On' : 'Off';
     $('sSpeak').value = s.speakUp;
+    if (jarvis.buzz) { $('buzzRow').hidden = false; $('sBuzz').textContent = (await jarvis.buzz().catch(() => ({}))).on ? 'On' : 'Off'; }
     $('sPtt').textContent = s.ptt ? 'On' : 'Off'; $('sPttKey').value = s.pttKey;
     $('sStt').value = s.stt; $('sSttState').textContent = s.sttEngine === 'loading' ? 'loading (first time downloads the model)…' : s.sttEngine;
     $('sVoice').textContent = voiceOn ? 'On' : 'Off'; $('sHf').textContent = HandsFree.active() ? 'On' : 'Off';
@@ -930,6 +931,10 @@ const Settings = (() => {
   $('sHf').onclick = async () => { await HandsFree.toggle(); refresh(); };
   $('sJump').onclick = () => { jumpIn = !jumpIn; try { localStorage.setItem('jarvis.jump', jumpIn ? 'on' : 'off'); } catch {} $('sJump').textContent = jumpIn ? 'On' : 'Off'; };
   $('sSpeak').onchange = () => jarvis.setSettings({ speakUp: $('sSpeak').value });
+  $('sBuzz').onclick = async () => {
+    $('sBuzzMsg').textContent = 'One second...'; const r = await jarvis.buzz($('sBuzz').textContent !== 'On').catch(e => ({ on: false, msg: 'That didn\'t work: ' + e.message }));
+    $('sBuzz').textContent = r.on ? 'On' : 'Off'; $('sBuzzMsg').textContent = r.msg;
+  };
   $('sHands').onclick = async () => { await jarvis.setSettings({ hands: $('sHands').textContent !== 'On' }); refresh(); };
   $('sPtt').onclick = async () => { await jarvis.setSettings({ ptt: $('sPtt').textContent !== 'On', pttKey: $('sPttKey').value || 'Home' }); refresh(); };
   $('sPttKey').onkeydown = async e => {   // capture a key as an Electron accelerator
