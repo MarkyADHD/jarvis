@@ -178,3 +178,11 @@ Marky's ask: talk back and forth like mates and cut each other off. "Let's have 
 - Works with camera mode: heard words go through `send()` like typed ones, and messages leave in the order they were said, so a picture (which takes a second) is never overtaken by the next sentence.
 - Tuning: how long a pause means "your turn" is `patience` in convo.js.
 Tested: npm test; interrupt against the real Claude Code CLI with a scripted local API (about 15 ms, same process); the whole app with a pretend microphone (`tests/windows/convo.js`). NOT tested: Marky's own voice, his GoXLR, his speakers (echo), real game sound, real Claude and ElevenLabs reply times.
+
+## Google Sheets (2026-12-24)
+Marky asked Jarvis to keep his 3D printing sales sheet up to date and was refused: Claude Code already brought along the Google connectors from his claude.ai account, but Jarvis allowed none of their tools, and ongoing jobs switched connectors off entirely.
+- Jarvis may now find, read and fill in Google Sheets (`SHEETS` in claude.js). No Google key or token is stored by Jarvis. Tools that delete rows, tabs or whole ranges, or share files, are left out, so they are refused.
+- Ongoing jobs need `sheets` in their "may" list ("everything" includes it); without it connectors stay off.
+- `SHEETS_HOW` tells him to copy how the last rows were filled, leave formula columns alone and never overwrite. Not overwriting is an instruction, not a lock.
+- Needs Claude, with Google Drive and Google Sheets connected on claude.ai. The local brain says it can't.
+Tested: npm test (1 new); the real Claude Code CLI with a scripted local API and a stand-in Google server: refused before, reading and writing allowed now, delete tools still refused, in chat and in a job. NOT tested: Marky's own Claude sign-in and real sheet from inside Jarvis.
