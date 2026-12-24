@@ -96,7 +96,7 @@ test('a long chat is trimmed to the model\'s room and keeps what he just said', 
 
 test('pictures: a model that sees gets them, one that cannot is told so, one without tools gets none', async () => {
   const img = ['abc']; let s = await server(['A cat, sir.'], { caps: ['tools', 'vision'] }); await run(s, 'what is this', { imgs: img }); assert.deepEqual(s.asked[0].messages.at(-1).images, img);
-  s = await server(['I cannot see it.']); await run(s, 'what is this', { imgs: img }); assert.equal(s.asked[0].messages.at(-1).images, undefined); assert.match(s.asked[0].messages.at(-1).content, /cannot see pictures/);
+  s = await server(['A dog.']); assert.match((await run(s, 'what is this', { imgs: img })).out, /can't see pictures/); assert.equal(s.asked.length, 0);
   s = await server(['Hi.'], { caps: ['completion'] }); await run(s, 'hi'); assert.equal(s.asked[0].tools, undefined); assert.match(s.asked[0].messages[0].content, /cannot use tools/);
 });
 
@@ -121,6 +121,14 @@ test('an ongoing job runs on the local model, kept to its own folder when nothin
     assert.equal(r.report, 'Made a plan, sir.'); assert.equal(r.needs, 'a budget'); assert.deepEqual(r.did, ['wrote notes.md', 'tried, but it failed: wrote outside.txt', 'tried, but it failed: ran echo hi']);
     assert.equal(fs.readFileSync(path.join(dir, 'work', 'Shop', 'notes.md'), 'utf8'), 'PLAN'); assert.ok(!fs.existsSync(out));
     assert.ok(!s.asked[0].tools.some(t => ['run', 'pc'].includes(t.function.name))); assert.doesNotMatch(s.asked[0].messages[1].content, /Claude allowance/);
+  } finally { s.close(); }
+});
+
+test('a job allowed only his sheets gets the sheet actions and no others', async () => {
+  await assert.rejects(T.use('pc', { args: 'power sleep' }, { root, cwd: '.', only: ['sheet'] }), /may only use: sheet/);
+  const dir = tmp(), s = await server(['Nothing to add, sir.']), jobs = new Jobs(path.join(dir, 'data'), path.join(dir, 'work'), { local: () => true });
+  try { const d = new Promise(r => jobs.once('report', r)); jobs.command('add Books ;; daily 9am ;; Fill it in ;; may sheets'); await d;
+    assert.ok(s.asked[0].tools.some(t => t.function.name === 'pc') && !s.asked[0].tools.some(t => t.function.name === 'run')); assert.match(s.asked[0].messages[1].content, /sheet read <tab>/); assert.doesNotMatch(s.asked[0].messages[1].content, /ToolSearch/);
   } finally { s.close(); }
 });
 

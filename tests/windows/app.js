@@ -2,6 +2,7 @@
 // node tests/windows/app.js   (needs npm install; Claude is not signed in on CI, so only instant commands are checked)
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 const { Hands } = require('../../src/main/hands');
+const night = new Date().getHours() < 8 || new Date().getHours() >= 20;   // then the app is told it is on the other side of the world, so what waits for daytime can still be checked
 const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirname, '..', '..');
 (async () => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'japp-'));
@@ -9,7 +10,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   const stub = path.join(data, 'claude.cmd'); fs.mkdirSync(path.join(data, 'data'));
   fs.writeFileSync(path.join(data, 'out.json'), JSON.stringify({ type: 'result', result: 'Checked the shop.\nNEEDS YOU: a price' }) + '\n'); fs.writeFileSync(stub, '@type "%~dp0out.json"\r\n');
   fs.writeFileSync(path.join(data, 'data', 'jobs.json'), JSON.stringify({ jobs: [{ id: 'j1', name: 'CI shop', when: 'daily 9am', brief: 'Look after "my" shop', may: [], nextAt: '2099-01-01T00:00:00Z' }] }));
-  const app = spawn(require('electron'), ['.', '--remote-debugging-port=9333'], { cwd: root, env: { ...process.env, JARVIS_USER_DATA: data, JARVIS_NO_ELEVENLABS: '1', JARVIS_CLAUDE_BIN: stub } });
+  const app = spawn(require('electron'), ['.', '--remote-debugging-port=9333'], { cwd: root, env: { ...process.env, JARVIS_USER_DATA: data, JARVIS_NO_ELEVENLABS: '1', JARVIS_CLAUDE_BIN: stub, ...(night && { TZ: 'Etc/GMT-12' }) } });
   app.stdout.on('data', d => process.stdout.write(d)); app.stderr.on('data', d => process.stderr.write(d));
   let page; for (let i = 0; i < 60 && !page; i++) { await wait(1000); page = await fetch('http://127.0.0.1:9333/json').then(r => r.json()).then(l => l.find(p => /hud\.html/.test(p.url))).catch(() => null); }
   assert.ok(page, 'the HUD never opened');
@@ -27,9 +28,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   await check('Close Notepad', async r => acked(r));
   await check('minimise everything', acked);
   await check('Open Notepad', async r => acked(r) && /notepad/i.test(await wins()));
+  await js(`window.told = []; jarvis.onJob(r => told.push(r.text)); 1`);
   await js(`jarvis.jobDo('run', 'j1')`); await wait(6000);
   const job = JSON.parse(await js(`jarvis.jobs().then(v => JSON.stringify(v.jobs[0]))`)), jobOk = job.log[0]?.report === 'Checked the shop.' && job.log[0].needs === 'a price';
   if (!jobOk) bad++; console.log(`${jobOk ? 'ok    ' : 'FAILED'} an ongoing job runs and reports ${JSON.stringify(job)}`);
+  // He speaks up about it by himself once he is free (speakup.js looks once a minute; job news waits between 11pm and 8am).
+  let up; for (let i = 0; i < 50 && !up; i++) { await wait(2000); if (i % 15 === 0) await eyes.ask('keys', [0x10]).catch(() => {}); up = await js(`told.find(t => /stuck on you, sir: a price/.test(t))`); }
+  if (!up) bad++; console.log(`${up ? 'ok    ' : 'FAILED'} he speaks up about a job that is stuck on him ${up || ''}`);
   // Ongoing jobs wait for full-screen games: an ordinary desktop must not look like one, a borderless full-screen window must.
   const game = () => eyes.ask('gaming', '', 20000);
   await eyes.ask('focus', 'notepad'); const calm = await game();

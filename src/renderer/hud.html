@@ -260,6 +260,8 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
   <div class="srow"><label>Voice</label><button type="button" id="sVoice"></button><small id="sEngine"></small></div>
   <div class="srow"><label>Hands-free</label><button type="button" id="sHf"></button><small>say "Jarvis ..."</small></div>
   <div class="srow"><label>Let him jump in</label><button type="button" id="sJump"></button><small>conversation mode: speaks up when it goes quiet or you ramble</small></div>
+  <div class="srow"><label>Speaks up first</label><select id="sSpeak"><option value="normal">Everything</option><option value="less">Only what matters</option><option value="off">Off</option></select><small>rundown when you sit down, calendar warnings, jobs stuck on you; "only what matters" skips the rundown. Never over a game or stream</small></div>
+  <div class="srow" id="buzzRow" hidden><label>Buzz this phone</label><button type="button" id="sBuzz"></button><small id="sBuzzMsg" role="status">reminders, and when he needs you while you're away from the PC or in a game</small></div>
   <div class="srow"><label>Computer control</label><button type="button" id="sHands"></button><small>clicks, types and opens things in your apps when you ask</small></div>
   <div class="srow" style="grid-template-columns:170px 1fr 130px auto"><label>Push-to-talk</label><button type="button" id="sPtt"></button><input id="sPttKey" placeholder="Home" title="Click, then press a key"><small>hold to talk, release to send</small></div>
   <div class="srow"><label>Speech recognition</label><select id="sStt"><option value="cpu">CPU (fastest on most PCs)</option><option value="gpu">GPU (falls back to CPU)</option></select><small id="sSttState"></small></div>
@@ -281,6 +283,17 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
   <div class="srow"><label>Key Light</label><small>finds every Elgato Key Light on your network</small><button type="button" id="sKlPair">Pair Key Light</button></div>
   <div class="srow"><label>iCloud calendar</label><input id="sCalMail" placeholder="Apple ID email"><input id="sCalPw" type="password" autocomplete="off" placeholder="app-specific password"></div>
   <div class="srow"><label></label><small id="sCalState"></small><button type="button" id="sCalConn">Connect calendar</button></div>
+  <div class="srow"><label>Google Sheet</label><input id="sShUrl" placeholder="web app address, ends in /exec"><button type="button" id="sShConn">Connect sheet</button></div>
+  <div class="srow"><label></label><small id="sShState"></small><button type="button" id="sShCopy">Copy script</button></div>
+  <div class="srow" id="sShHow" hidden><label></label><ol>
+    <li>Open your sheet on Google and pick Extensions, then Apps Script.</li>
+    <li>Delete what is there, paste the script, and press the save icon.</li>
+    <li>Press Deploy, New deployment, the cog, then Web app.</li>
+    <li>Set "Execute as" to Me and "Who has access" to Anyone. Press Deploy.</li>
+    <li>Allow access. If Google says it hasn't verified the app, press Advanced, then Go to the project. It is your own script and only reaches this one sheet.</li>
+    <li>Copy the web app address, paste it above, and press Connect sheet.</li></ol></div>
+  <div class="srow"><label>Email</label><input id="sMail" aria-label="Email address" placeholder="you@gmail.com"><input id="sMailPw" type="password" autocomplete="off" aria-label="App password" placeholder="app password"></div>
+  <div class="srow"><label></label><small id="sMailState"></small><button type="button" id="sMailConn"></button></div>
   <div class="srow"><label>Discord keybinds</label><input id="sDcMute" placeholder="mute e.g. ctrl+shift+m"><input id="sDcDeaf" placeholder="deafen e.g. ctrl+shift+d"></div>
   <div class="srow"><label></label><input id="sDcLeave" placeholder="leave call e.g. ctrl+shift+l"><small>set the same in Discord > Keybinds</small></div>
   <div class="srow"><label>Shortcuts</label><small>Ctrl+Shift+Space talk · Enter send · Esc stop</small></div>

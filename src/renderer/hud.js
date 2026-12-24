@@ -755,7 +755,7 @@ const JobsUI = (() => {
     b.append(act('Run now', 'run', j.id), act(j.paused ? 'Resume' : 'Pause', j.paused ? 'resume' : 'pause', j.id), ...(window.PHONE ? [] : [act('Open folder', 'open', j.id)]), rm);
     d.append(b); return d;
   }
-  const open = new Set(), MAY = { edit: 'edit your website files', commands: 'use this PC', publish: 'publish things', message: 'message people', delete: 'delete files', spend: 'spend money' };
+  const open = new Set(), MAY = { edit: 'edit your website files', sheets: 'update your Google Sheets', commands: 'use this PC', publish: 'publish things', message: 'message people', delete: 'delete files', spend: 'spend money' };
   async function refresh() {
     const v = await jarvis.jobs?.().catch(() => null); if (!v?.jobs) return;   // phone talking to an older app
     const needs = v.jobs.some(j => j.log[0]?.needs), busy = v.jobs.some(j => /^working/.test(j.state));
@@ -913,10 +913,14 @@ const Settings = (() => {
     $('sTwState').textContent = s.twitchConnected ? 'Twitch connected' : s.twitchHasSecret ? 'secret saved; hit Connect to log in' : 'not connected';
     $('sNlIp').value = s.nanoleafIp; $('sNlState').textContent = s.nanoleafPaired ? 'Nanoleaf paired' : 'hold the Nanoleaf power button 5-7s until it flashes, then Pair within 30s';
     $('sCalState').textContent = s.calendarConnected ? 'iCloud calendar connected' : 'not connected. The password is an app-specific one from account.apple.com, not your normal Apple password.'; $('sCalPw').value = '';
+    $('sShState').textContent = s.sheets?.length ? 'connected: ' + s.sheets.join(', ') : 'not connected. Press Copy script and follow the steps, about 3 minutes, free, works with any brain.'; $('sShUrl').value = '';
+    $('sMailState').textContent = s.mail ? `connected as ${s.mail}. He can read and write drafts, never send` : 'needs an app password, not your normal one. Gmail: myaccount.google.com/apppasswords. iCloud: account.apple.com. Outlook and Hotmail don\'t work'; $('sMailPw').value = ''; $('sMailConn').textContent = s.mail ? 'Disconnect' : 'Connect email';
     $('sDcMute').value = s.discord.mute || ''; $('sDcDeaf').value = s.discord.deafen || ''; $('sDcLeave').value = s.discord.leave || '';
     $('sEngine').textContent = s.engine === 'elevenlabs' ? 'using ElevenLabs' : s.engine === 'piper' ? 'using local voice' : 'no voice available';
     $('sJump').textContent = jumpIn ? 'On' : 'Off';
     $('sHands').textContent = s.hands ? 'On' : 'Off';
+    $('sSpeak').value = s.speakUp;
+    if (jarvis.buzz) { $('buzzRow').hidden = false; $('sBuzz').textContent = (await jarvis.buzz().catch(() => ({}))).on ? 'On' : 'Off'; }
     $('sPtt').textContent = s.ptt ? 'On' : 'Off'; $('sPttKey').value = s.pttKey;
     $('sStt').value = s.stt; $('sSttState').textContent = s.sttEngine === 'loading' ? 'loading (first time downloads the model)…' : s.sttEngine;
     $('sVoice').textContent = voiceOn ? 'On' : 'Off'; $('sHf').textContent = HandsFree.active() ? 'On' : 'Off';
@@ -958,6 +962,11 @@ const Settings = (() => {
   $('sVoice').onclick = async () => { $('voiceChip').click(); setTimeout(refresh, 200); };
   $('sHf').onclick = async () => { await HandsFree.toggle(); refresh(); };
   $('sJump').onclick = () => { jumpIn = !jumpIn; try { localStorage.setItem('jarvis.jump', jumpIn ? 'on' : 'off'); } catch {} $('sJump').textContent = jumpIn ? 'On' : 'Off'; };
+  $('sSpeak').onchange = () => jarvis.setSettings({ speakUp: $('sSpeak').value });
+  $('sBuzz').onclick = async () => {
+    $('sBuzzMsg').textContent = 'One second...'; const r = await jarvis.buzz($('sBuzz').textContent !== 'On').catch(e => ({ on: false, msg: 'That didn\'t work: ' + e.message }));
+    $('sBuzz').textContent = r.on ? 'On' : 'Off'; $('sBuzzMsg').textContent = r.msg;
+  };
   $('sHands').onclick = async () => { await jarvis.setSettings({ hands: $('sHands').textContent !== 'On' }); refresh(); };
   $('sPtt').onclick = async () => { await jarvis.setSettings({ ptt: $('sPtt').textContent !== 'On', pttKey: $('sPttKey').value || 'Home' }); refresh(); };
   $('sPttKey').onkeydown = async e => {   // capture a key as an Electron accelerator
@@ -982,10 +991,26 @@ const Settings = (() => {
     msg('Pick a folder…'); const r = await jarvis.chooseMemory();
     r.error ? msg(r.error, true) : msg(r.msg || ''); refresh();
   };
+  $('sMailConn').onclick = async () => {
+    if (!jarvis.mailConnect) return msg('Connect your email on the PC, not from the phone.', true);
+    const off = $('sMailConn').textContent === 'Disconnect'; msg(off ? 'Disconnecting...' : 'Signing in to your email...');
+    const r = await (off ? jarvis.mailConnect(false) : jarvis.mailConnect($('sMail').value, $('sMailPw').value)); msg(r.error || r.msg, !!r.error); if (!r.error) refresh();
+  };
   $('sCalConn').onclick = async () => {
     if (!jarvis.calendarConnect) return msg('Connect the calendar from the PC, not the phone.', true);
     msg('Signing in to iCloud…'); const r = await jarvis.calendarConnect($('sCalMail').value, $('sCalPw').value);
     r.error ? msg(r.error, true) : msg(r.msg); refresh(); agenda();
+  };
+  const shSay = t => { $('sShState').textContent = t; };   // said next to the button: the general message line is off screen down here
+  $('sShCopy').onclick = async () => {
+    if (!jarvis.sheetScript) return shSay('Connect a sheet from the PC, not the phone.');
+    const r = await jarvis.sheetScript(); shSay(r.error || r.msg); $('sShHow').hidden = !!r.error;
+  };
+  $('sShConn').onclick = async () => {
+    if (!jarvis.sheetConnect) return shSay('Connect a sheet from the PC, not the phone.');
+    shSay('Asking Google…'); const r = await jarvis.sheetConnect($('sShUrl').value);
+    if (!r.error) { $('sShHow').hidden = true; await refresh(); }
+    shSay(r.error || r.msg);
   };
   return { refresh };
 })();

@@ -40,7 +40,8 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   **Microphone on**. PC only for now, and it uses more of your Claude plan and ElevenLabs credit than typing does.
 - **Camera mode:** say "camera on" (or click **Camera**) and show him things: "what's this?", "read this label", "does this look
   right?". Uses your webcam, or your phone's own camera on the phone page. He takes one picture when you ask about something,
-  not a constant feed. Those pictures go to Claude like any image you attach (or stay on your PC with a local model). It switches off when you say "camera off", hide
+  not a constant feed. With a local model they stay on your PC, and he needs one that can see pictures (such as `qwen2.5vl:7b` in Ollama); if yours
+  can't, he says so instead of guessing. With Claude, those pictures go to Claude like any image you attach. It switches off when you say "camera off", hide
   Jarvis, or leave it five minutes.
 - **Use your apps:** "open Notepad and type hello", "click Save", "switch to Spotify", "scroll down". He finds buttons by
   their names, and won't touch the Windows Security window.
@@ -49,9 +50,17 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 - **Music and streaming:** Spotify playback (songs, artists, playlists), Twitch (live status, ads,
   title/category), OBS Studio (scenes, recording, replay buffer, mute a source, start/stop the stream after he checks
   with you), Discord (mute/deafen/leave via your keybinds, server jumps), Elgato Key Light.
+- **Speaks up first:** a rundown when you sit down for the day, a warning ten minutes before calendar events, and jobs that are stuck on you. Quiet during full-screen games and streams; turn it down or off in Settings, or just tell him.
+- **Buzzes your phone:** reminders and anything that needs you, when you're away from the PC or in a game. Free, no extra app: open the phone page, then Settings > Buzz this phone.
+- **Remembers your chats:** ask "what did we say about the mugs last week?" and he finds it, exact words not needed. He also saves the lasting bits after a chat without being told. All kept on your PC.
+- **Email:** "anything important in my email?", "what did the printer shop want?", "write them a reply". Gmail, iCloud, Yahoo and most others, with an app password in Settings. He leaves drafts for you to send; he can't send.
 - **Everyday stuff:** weather, world time, dictionary, maps, reminders (repeating, countdowns, cancel by voice),
   your iCloud calendar ("what's on today?", "add ... on Friday at 7"), notes, a daily briefing,
   screen awareness ("what's on my screen?"), Steam game launching, memory of what matters to you.
+- **Google Sheets:** "I sold two card sleeves on Vinted for £4 each" and he fills in the row in your sales sheet, or ask him
+  how the month is going. Works with any brain: **Settings > Google Sheet** gives you a small script
+  to paste into your sheet (free, no Google sign-in in Jarvis, reaches that one sheet only). If your Claude account already has
+  Google Drive and Google Sheets connected, he can use that instead.
 - **Works on his own:** "look after my business, check on it every weekday morning" and he plans it, keeps going on a
   schedule, keeps notes and reports back. You choose what each job may do without you; by default that's only research
   and drafts. Click **Jobs** in the top bar to see everything he did, or to pause him. With Claude it uses your plan, so he

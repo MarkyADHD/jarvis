@@ -138,12 +138,14 @@ async function use(name, a, ctx, signal) {
     case 'pc': {
       const args = String(a.args || '').trim().replace(/^node\s+src[\\/]tools[\\/]pc\.js\s*/, ''), argv = split(args), act = (argv[0] || '').toLowerCase();
       if (!act || act === 'help') return { text: (argv[1] && ctx.actions?.help(argv[1])) || ctx.actions?.short.join('\n') || 'no help here' };
+      if (ctx.only && !ctx.only.includes(act.replace(/s$/, ''))) throw new Error('this job may only use: ' + ctx.only.join(', '));
       // Shutting down or going live: he has to have been asked, in his previous message, whatever the model makes of the rules.
       const big = /^(power (?:shutdown|restart)(?!-app)|obs stream (?:start|stop))\b/i.exec(args)?.[1].toLowerCase();
       if (big && ctx.asked && ctx.asked[big] !== ctx.turn - 1) { ctx.asked[big] = ctx.turn; throw new Error(`not done yet: ask him if he is sure about "${big}", and do it when he says yes`); }
       if (ctx.web && /^(ui|power|job|jobs|update|hands|clipboard)$/.test(act)) throw new Error(FROM_WEB);
       const r = await exec(process.execPath, [path.join(ctx.root, 'src', 'tools', 'pc.js'), ...argv], { cwd: ctx.root, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ...(ctx.job && { JARVIS_JOB: ctx.job }) } }, signal);
       if (!r.ok) throw new Error(r.text.slice(0, 600) + (ctx.actions?.help(act) ? '\nHow it works: ' + ctx.actions.help(act) : `\nThere may be no such action. "help" lists them all.`));
+      if (act === 'mail') ctx.web = true;   // written by strangers too
       const pic = /temp_screenshots[\\/][\w.-]+\.(?:png|jpg)/.exec(r.text);   // screen, ui look, camera look: show him the picture straight away
       return { text: r.text.replace(/ ?\(use the Read tool on it to look\)/, ''), image: pic && path.join(ctx.root, pic[0]) };
     }

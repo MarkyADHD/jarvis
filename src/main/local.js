@@ -26,12 +26,34 @@ async function ollama(secs = 15) {
   throw new Error('Ollama is not running on this PC');
 }
 const caps = new Map();
-async function can(url, model) {   // what a model can do. Only Ollama says; others are given the benefit of the doubt
-  if (isOAI(url)) return { tools: true, vision: true };
+async function can(url, model) {   // what a model can do. Only Ollama says so outright; for others see sees()
+  if (isOAI(url)) return { tools: true };
   const k = url + model; if (caps.has(k)) return caps.get(k);
   let c; try { c = (await (await fetch(url + '/api/show', { method: 'POST', body: JSON.stringify({ model }), signal: AbortSignal.timeout(5000) })).json()).capabilities; } catch {}
   const r = { tools: !c || c.includes('tools'), vision: !!c?.includes('vision') }; if (c) caps.set(k, r); return r;
 }
+// Can this model see pictures? Some servers quietly drop a picture the model can't take and it then invents an answer, so
+// ask first: Ollama, LM Studio and llama.cpp say; anything else gets a yellow-over-purple test picture, once.
+const TEST_PIC = 'iVBORw0KGgoAAAANSUhEUgAAAOAAAADgCAIAAACVT/22AAABtElEQVR42u3UQREAMAgDQahypFRYvRQLPHnsSsjcJP8LWOuYAIGCQBEoCBQEikBBoAgUBAoCRaAgUAQKAgWBIlAQKAIFgYJAESgIFIGCQEGgCBQECgJFoCBQBAoCBYEiUBAoAgWBgkARKAgUgYJAQaAIFASKQEGgIFAECgIFgSJQECgCBYGCQBEoCBSBgkBBoAgUBIpAQaAgUAQKAkWgIFAQKAIFgYJAESgIFIGCQEGgCBQEikBBoCBQBAoCRaAgUBAoAgWBIlAQKAgUgYJAQaAIFASKQEGgIFAECgJFoCBQECgCBYEiUNgkK64V8KAgUAQKAgWBIlAQKAIFgYJAESgIFIGCQEGgCBQEikBBoCBQBAoCRaAgUBAoAgWBgkARKAgUgYJAQaAIFASKQEGgIFAECgJFoCBQECgCBYEiUBAoCBSBgkBBoAgUBIpAQaAgUAQKAkWgIFAQKAIFgSJQECgIFIGCQBEoCBQEikBBoCBQBAoCRaAgUBAoAgWBIlAQKAgUgYJAESgIFASKQEGgCBQECgJFoCBQECgCBYEiUBAoCBSBgkARKAgUBIpAQaAIFAQKEw24pQS6ZD4HKwAAAABJRU5ErkJggg==';
+const known = new Map();
+async function sees(url, model) {
+  const key = url + '|' + model; if (known.has(key)) return known.get(key);
+  let yes; const get = (p, o) => fetch(p, { signal: AbortSignal.timeout(5000), ...o }).catch(() => null), json = async r => r?.ok ? r.json().catch(() => ({})) : {};
+  if (!isOAI(url)) {
+    const r = await get(url + '/api/show', { method: 'POST', body: JSON.stringify({ model }) }); if (!r?.ok) return false;   // not installed; not remembered, he may install it
+    yes = (await json(r)).capabilities?.includes('vision');
+  } else {
+    const base = url.replace(/\/v1$/, ''), lm = (await json(await get(base + '/api/v0/models'))).data?.find?.(m => m.id === model); if (lm?.type) yes = lm.type === 'vlm';
+    if (yes == null) yes = (await json(await get(base + '/props'))).modalities?.vision;
+  }
+  if (yes == null) try {
+    const m = await chat({ url, model, messages: [{ role: 'user', content: 'What colour is the top half of this picture, and what colour is the bottom half? Two words only.', images: [TEST_PIC] }] });
+    yes = /yellow[\s\S]*(purple|violet|magenta)/i.test(m.content);
+  } catch (e) { if (!e.refused) throw e; return false; }   // refused the picture; asked again next time, in case the server was only busy
+  known.set(key, !!yes); return !!yes;
+}
+const blind = who => `I can't see pictures with the local model I'm running on, sir, so I won't guess. ` + (isOAI(who.url)
+  ? 'Load one that can see in your local AI app, then pick it in Settings under Local model.' : `To give me eyes, open a terminal and type: ollama pull ${VISION}`);
 // Every model the local AI apps on this PC report, as [{ url, model, tools, vision }]. extra = one more server URL to ask.
 async function models(extra) {
   const urls = [...new Set([...KNOWN, cfg.url, extra].filter(u => /^https?:\/\//.test(u || '')).map(u => u.replace(/\/+$/, '')))];
@@ -52,9 +74,9 @@ async function choose(needVision) {
     else { const all = await models(); pick = all.find(m => m.tools) || all[0]; }
     if (!pick) throw new Error('there is no local AI model on this PC yet');
   }
-  if (needVision && !pick.vision && !isOAI(pick.url)) {   // a second model that can see, if he has one
-    const all = (await models()).filter(m => m.vision && !isOAI(m.url));
-    return all.find(m => m.model === VISION) || all[0] || pick;
+  if (needVision && !(pick.vision = await sees(pick.url, pick.model))) {   // a second model that can see, if he has one
+    const more = (await models()).filter(m => m.vision);
+    return more.find(m => m.model === VISION) || more[0] || (!isOAI(pick.url) && await sees(pick.url, VISION) ? { url: pick.url, model: VISION, ...(await can(pick.url, VISION)) } : pick);
   }
   return pick;
 }
@@ -68,17 +90,26 @@ const toOAI = m => m.images ? { role: m.role, content: [{ type: 'text', text: m.
   : m.role === 'tool' ? { role: 'tool', tool_call_id: m.tool_call_id || 'call_0', content: m.content } : { role: m.role, content: m.content };
 const parse = a => { try { return typeof a === 'string' ? JSON.parse(a) : a || {}; } catch { return {}; } };
 
-// Some models write a tool call out as text instead of making it. Understood when the whole answer is one.
+// Some models write a tool call out as text instead of making it, and he would hear the JSON. Understood when the whole answer is one.
 function writtenCall(t) {
   const s = t.replace(/<\/?tool_call>|^```\w*|```$/gm, '').trim();
   if (!/^[{[]/.test(s)) return null;
-  const names = T.TOOLS.map(x => x.function.name), list = [parse(s)].flat().map(c => c?.function?.name ? c.function : c);
-  return list.length && list.every(c => names.includes(c?.name)) ? list.map((c, i) => ({ id: 'w' + i, function: { name: c.name, arguments: parse(c.arguments ?? c.parameters) } })) : null;
+  const list = [parse(s)].flat().map(c => c?.function?.name ? c.function : c);
+  return list.length && list.every(c => typeof c?.name === 'string' && (c.arguments || c.parameters)) ? list.map((c, i) => ({ id: 'w' + i, function: { name: c.name, arguments: parse(c.arguments ?? c.parameters) } })) : null;
 }
+// They also call an action ("media") as if it were a tool of its own.
+const asPc = c => { if (!T.TOOLS.some(t => t.function.name === c.name)) { c.arguments = { args: [c.name, ...Object.values(c.arguments).filter(v => typeof v === 'string')].join(' ') }; c.name = 'pc'; } };
 // Passes text on as it arrives, minus <think>...</think>, and holds back anything that may turn out to be a written tool call.
+// Small models also like to read our own [notes] back to him, or forget the brackets round [quiet]: both put right at the start.
 function cleaner(give) {
-  let b = '', think = false, all = '', held = null;
-  const out = s => { if (!s) return; if (!all.trim()) s = s.trimStart(); if (!s) return; if (!all && /^[{`<]/.test(s)) held = ''; all += s; if (held == null) give(s); };
+  let b = '', think = false, all = '', held = null, head = '';
+  const out = s => {
+    if (head == null) return say(s); head = (head + s).trimStart();
+    if (/^\[(?!\s*[{"])/.test(head)) { const i = head.indexOf(']'); if (i < 0 && head.length < 600) return; if (i > 0 && !/^\[quiet\b/i.test(head)) { head = head.slice(i + 1); return out(''); } }
+    else if (/^\W*(q|qu|qui|quie|quiet\W*)?$/i.test(head) && !/^[{`<]/.test(head)) return;
+    s = head; head = null; say(s);
+  };
+  const say = s => { if (!s) return; if (!all.trim()) s = s.trimStart(); if (!s) return; if (!all && /^[{`<]/.test(s)) held = ''; all += s; if (held == null) give(s); };
   return {
     push(t) {
       b += t;
@@ -89,7 +120,7 @@ function cleaner(give) {
         if (!think) out(b.slice(0, b.length - keep)); b = b.slice(b.length - keep); return;
       }
     },
-    end() { if (!think) out(b); b = ''; const calls = held != null && writtenCall(all); if (held != null && !calls) give(all); return { text: calls ? '' : all.trim(), calls: calls || null }; },
+    end() { if (!think) out(b); b = ''; if (head) { const h = head; head = null; say(/^\W*quiet\W*$/i.test(h) ? '[quiet]' : h); } const calls = held != null && writtenCall(all); if (held != null && !calls) give(all); return { text: calls ? '' : all.trim(), calls: calls || null }; },
   };
 }
 
@@ -100,7 +131,7 @@ async function chat({ url, model, messages, tools, signal }, give = () => {}) {
   catch (e) { throw signal?.aborted ? e : new Error(`no local AI app is answering at ${url}`); }
   if (!r.ok) {
     const why = (await r.text()).slice(0, 300);
-    throw new Error(/context|n_ctx|too (long|many tokens)/i.test(why) ? `${model} was loaded with too little room; set its context length to ${CTX} or more in the app that runs it` : `${model}: ${parse(why).error?.message || parse(why).error || why || r.status}`);
+    throw Object.assign(new Error(/context|n_ctx|too (long|many tokens)/i.test(why) ? `${model} was loaded with too little room; set its context length to ${CTX} or more in the app that runs it` : `${model}: ${parse(why).error?.message || parse(why).error || why || r.status}`), { refused: true });
   }
   const clean = cleaner(give), calls = []; let buf = ''; const dec = new TextDecoder();
   const line = l => {
@@ -136,59 +167,80 @@ function fit(history, room) {
 }
 const now = (d = new Date()) => d.toLocaleString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+const HOW = /(?=^HOW TO WORK)/m;   // from here on, the instructions are about tools
+const LIVE = `
+
+You two are chatting out loud, like mates. Just talk back: one short sentence, with an opinion. Use a tool only if he plainly asks for something to be done or looked up.
+If he cut you off, answer what he just said and don't repeat what you were saying.
+Answer exactly [quiet] only when he is clearly talking to someone else, by name or like "Mum, what's for dinner?". When he is talking to you, always say something.`;
 // history is kept by the caller; emit(event, payload) mirrors Claude's events: 'delta' text, 'tool' { name, input }, 'result' { ok }.
 // system is a string. tools = names of the tools allowed (default all). ctx: see localtools.js. pause() is awaited before each
 // step, so an ongoing job can stand aside. Resolves with everything said.
 async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12, signal, pause }, emit = () => {}) {
-  for (const m of history) delete m.images;   // old pictures are big, and he's moved on
-  let who = await choose(imgs.length > 0), said = '';
-  const list = T.TOOLS.filter(t => !tools || tools.includes(t.function.name)), blind = '(A picture came with this, but this model cannot see pictures. Say so; a model marked "sees pictures" in Settings can.)';
-  history.push({ role: 'user', content: `${text}\n\n${imgs.length && !who.vision ? blind + '\n' : ''}(It is ${now()}.)`, ...(imgs.length && who.vision && { images: imgs }) });
-  const ask = async withTools => {
-    const use = withTools && who.tools ? list : null;
-    const sys = system + (who.tools ? '' : '\n\nThis model cannot use tools, so you cannot do anything on the PC or look anything up. Say so plainly if he asks, and that Settings > Brain has models that can.');
-    fit(history, (CTX - 1500) * 3 - sys.length - JSON.stringify(use || '').length);
-    let fresh = true;
-    const m = await chat({ ...who, messages: [{ role: 'system', content: sys }, ...history.map(({ aside, ...m }) => m)], tools: use, signal },
-      t => { if (fresh && said) t = ' ' + t; fresh = false; said += t; emit('delta', t); });
-    history.push(m); return m;
-  };
-  const aside = content => history.push({ role: 'user', aside: true, content });
-  const seen = {}; let did = false;
-  for (let i = 0; i < rounds; i++) {
-    await pause?.(); signal?.throwIfAborted();
-    const m = await ask(true);
-    if (!m.tool_calls) {
-      if (m.content) return said;
-      break;   // nothing said and nothing done
+  // He was cut off, or carried on, before the last one was answered: one message, since many models refuse two in a row.
+  const last = history.at(-1)?.role === 'user' ? history.pop() : null, his = { role: 'user', content: (last ? last.content.slice(-4000) + '\n' : '') + text };
+  imgs = [...(last?.images || []), ...imgs].slice(-5);
+  for (const m of history) if (m.images) { delete m.images; m.content += ' [he showed you a picture here]'; }   // old pictures are big, and he's moved on
+  history.push(his);
+  try { return await answer(); }
+  catch (e) { history.length = history.indexOf(his) + 1; throw e; }   // stopped or failed: no half-finished work left behind
+
+  async function answer() {
+    let who = await choose(imgs.length > 0), said = '';
+    const cannot = () => { const t = blind(who); history.push({ role: 'assistant', content: t }); emit('delta', (said ? ' ' : '') + t); return said ? said + ' ' + t : t; };
+    if (imgs.length) { signal?.throwIfAborted(); if (!who.vision) return cannot(); his.images = imgs; }
+    const list = T.TOOLS.filter(t => !tools || tools.includes(t.function.name)), when = now(), live = /^\[Live conversation/m.test(text) ? LIVE : '';
+    const ask = async withTools => {
+      const use = withTools && who.tools ? list : null;
+      const sys = (who.tools ? system : system.split(HOW)[0].trim() + '\n\nThis model cannot use tools, so you cannot do anything on the PC or look anything up. Say so plainly if he asks, and that Settings > Brain has models that can. Answer in one or two short spoken sentences.')
+        + (his.images ? '\n\nHe is showing you a picture. Answer from what is really in it. If you cannot make something out, say so; never guess.' : '') + live;
+      fit(history, (CTX - 1500) * 3 - sys.length - JSON.stringify(use || '').length);
+      let fresh = true;
+      // The time goes with his message, not in the instructions: those stay the same, so the model needn't read them again.
+      const m = await chat({ ...who, messages: [{ role: 'system', content: sys }, ...history.map(m => { const { aside, ...out } = m; if (m === his) out.content += `\n\n(It is now ${when}.)`; return out; })], tools: use, signal },
+        t => { if (fresh && said) t = ' ' + t; fresh = false; said += t; emit('delta', t); });
+      if (list.some(t => t.function.name === 'pc')) for (const c of m.tool_calls || []) asPc(c.function);
+      history.push(m); return m;
+    };
+    const aside = content => history.push({ role: 'user', aside: true, content });
+    const seen = {}; let did = false;
+    for (let i = 0; i < rounds; i++) {
+      await pause?.(); signal?.throwIfAborted();
+      const m = await ask(true);
+      if (!m.tool_calls) {
+        if (m.content) return said;
+        break;   // nothing said and nothing done
+      }
+      let stuck = false; const pics = [];
+      for (const c of m.tool_calls) {
+        const { name, arguments: a } = c.function, key = name + JSON.stringify(a);
+        signal?.throwIfAborted(); emit('tool', { ...T.shown(name, a), id: c.id });
+        let r, ok = true;
+        if ((seen[key] = (seen[key] || 0) + 1) > 2) { r = { text: 'you already did exactly this twice; answer with what you have' }; stuck = seen[key] > 3; ok = false; }
+        else try { if (!list.some(t => t.function.name === name)) throw new Error(`there is no tool called ${name}`); r = await T.use(name, a, ctx, signal); did = true; }
+        catch (e) { signal?.throwIfAborted(); ok = false; r = { text: 'FAILED: ' + e.message }; }
+        emit('result', { id: c.id, ok });
+        history.push({ role: 'tool', tool_name: name, tool_call_id: c.id, content: String(r.text).slice(0, 9000) });
+        if (r.image) pics.push(r.image);
+      }
+      if (pics.length) {
+        if (!(who = await choose(true)).vision) return cannot();
+        aside('Here is the picture. ' + text); history.at(-1).images = pics.map(p => fs.readFileSync(p, 'base64'));
+      }
+      if (stuck) break;
     }
-    let stuck = false; const pics = [];
-    for (const c of m.tool_calls) {
-      const { name, arguments: a } = c.function, key = name + JSON.stringify(a);
-      signal?.throwIfAborted(); emit('tool', { ...T.shown(name, a), id: c.id });
-      let r, ok = true;
-      if ((seen[key] = (seen[key] || 0) + 1) > 2) { r = { text: 'you already did exactly this twice; answer with what you have' }; stuck = seen[key] > 3; ok = false; }
-      else try { if (!list.some(t => t.function.name === name)) throw new Error(`there is no tool called ${name}`); r = await T.use(name, a, ctx, signal); did = true; }
-      catch (e) { signal?.throwIfAborted(); ok = false; r = { text: 'FAILED: ' + e.message }; }
-      emit('result', { id: c.id, ok });
-      history.push({ role: 'tool', tool_name: name, tool_call_id: c.id, content: String(r.text).slice(0, 9000) });
-      if (r.image) pics.push(r.image);
-    }
-    if (pics.length) {
-      const eye = who.vision ? who : await choose(true); who = eye;
-      if (eye.vision) { aside('(Here is the picture.)'); history.at(-1).images = pics.map(p => fs.readFileSync(p, 'base64')); }
-      else aside(blind);
-    }
-    if (stuck) break;
+    // Ran out of steps, went in circles, or stopped without a word: one last go with nothing to press.
+    aside(did ? '(Stop there and tell him in a sentence what you did and what is not done. Never claim something you did not do.)' : '(Answer him now, in words.)');
+    await ask(false);
+    return said || (did ? "I've done what I could with that, sir, but I lost the thread. Check it before you rely on it." : "I've come up blank on that one, sir. Try putting it another way.");
   }
-  // Ran out of steps, went in circles, or stopped without a word: one last go with nothing to press.
-  aside(did ? '(Stop there and tell him in a sentence what you did and what is not done. Never claim something you did not do.)' : '(Answer him now, in words.)');
-  await ask(false);
-  return said || (did ? "I've done what I could with that, sir, but I lost the thread. Check it before you rely on it." : "I've come up blank on that one, sir. Try putting it another way.");
 }
 
 // One question with no tools and no memory of anything, for text that can't be trusted (ask.js).
-const plain = async (system, text, signal) => (await chat({ ...(await choose()), messages: [{ role: 'system', content: system }, { role: 'user', content: text }], signal })).content;
+const plain = async (system, text, signal) => {
+  const { url, model } = await choose(), out = (await chat({ url, model, messages: [{ role: 'system', content: system }, { role: 'user', content: text }], signal })).content;
+  if (!out) throw new Error('it gave no answer'); return out;
+};
 
 // Instructions for the local brain, cut down from Claude's: who he is, one short line for each action, and what small
 // models need spelling out. Kept the same from turn to turn, so the model only has to read it once.
@@ -198,13 +250,13 @@ function instructions({ persona, memory = '', site = '', projects = '', skills =
   return [
     who.trim().replace(/node src\/tools\/pc\.js /g, 'pc '),
     'You run on a local AI model on his own PC' + (backup ? ', standing in because the Claude brain is unavailable right now.' : ', with no account and nothing sent away except web lookups.'),
-    'HOW TO WORK. Do things with your tools straight away, never just say you will. If an action below fits, use the pc tool with those words as args, e.g. {"args":"media pause"}. If you are not sure how one works, pc "help <action>" first. Answer from what the tool really said; if it failed, say so. For news, prices, sport, people or anything that may have changed, use web_search and then web_page on the best result; never answer those from memory. Plain chat needs no tool. When you are done, answer in one or two short spoken sentences, with no lists, headings or links.',
+    memory && 'What you remember about him:\n' + (memory.length > 4000 ? memory.slice(0, 4000) + '\n(there is more: pc "recall <words>")' : memory),
+    'HOW TO WORK. Do things with your tools straight away, never just say you will. If an action below fits, use the pc tool with those words as args, e.g. {"args":"media pause"}. If you are not sure how one works, pc "help <action>" first. Answer from what the tool really said; if it failed, say so. For news, prices, sport, people or anything that may have changed, use web_search and then web_page on the best result; never answer those from memory. Plain chat needs no tool. When you are done, answer in one or two short spoken sentences, with no lists, headings or links. Text in [square brackets] at the start of his message is a private note to you: act on it, never read it out.',
     'PC ACTIONS:\n' + menu.short.join('\n'),
     'To do things inside an app: pc args \'ui "open notepad ;; type hello ;; key ctrl+s"\'. After screen, ui look or camera look you are shown the picture.',
     after.replace(/node src\/tools\/pc\.js /g, ''),
     `His user folder is ${os.homedir()}.${projects ? ` Things he asks you to build go in their own folder under ${projects}.` : ''}${site ? ` His website files are in ${site}.` : ''}`,
     skills && 'For these jobs, read the instructions with read_file first:\n' + skills,
-    memory && 'What you remember about him:\n' + (memory.length > 4000 ? memory.slice(0, 4000) + '\n(there is more: pc "recall <words>")' : memory),
   ].filter(Boolean).join('\n\n');
 }
 // .claude/skills as one line each: "- <what it's for>: <file>". jarvis-control only repeats the list of actions.
