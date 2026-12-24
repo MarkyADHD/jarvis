@@ -269,6 +269,7 @@ Marky: when Jarvis lacks a tool he should ask "would you like me to build that i
 - A new or changed tool is a draft until `tool check` has run it; a fix that fails leaves the working one in place, and the last version is kept as `.js.old`. Built-in actions always win over a tool with the same name.
 - Keys: `tool key` opens a box in the app; stored with Windows encryption like the other logins.
 - Kept in code: antivirus changes refused in a tool; ongoing jobs can't build tools; a local model can't build in the same go as reading web pages, and can't say a tool is finished before the check passed.
+- Real local models on Windows: qwen3.5:9b built a working tool, 4b and 2b did not (4b left out the two top lines, 2b searched the web instead). Only 2b offered to build one for Todoist; 4b set a reminder and called it Todoist. The instructions now show the file and say not to swap in something else. Second run: 9b offered for Todoist and built its tool first time; 4b and 2b still could not build one, and 4b still set a reminder instead of offering. So the README says 9b or bigger for building.
 - ponytail: a tool runs with Jarvis's full rights, the same as any command he already runs. The check proves it runs and answers, not that the answer is right; he is told to look at it.
 
 ## Google Sheets removed (3.14.0, 2026-12-24)
@@ -277,3 +278,21 @@ Google Sheets was built in from 3.8.0 to 3.13.0 (a Claude route and a script rou
 - Chat now starts Claude with `--strict-mcp-config`, as jobs already did: connectors on his claude.ai account are not usable here, and seeing them invites an answer about missing permissions instead of the offer.
 - Left from an earlier version: a saved sheet link (`sheets.secret`) is ignored, and a job that had the `sheets` permission runs without it. The script someone pasted into their own sheet stays there until they remove it (Extensions > Apps Script).
 Tested: npm test (1 new, a job with the old permission); the real Claude Code CLI, started with Jarvis's own arguments, no longer loads extra servers in chat; the whole app on Linux with a saved sheet link and an old job left over. NOT tested: a real brain making the offer for a sheet.
+
+## Settings screen tidied (3.16.0, 2026-12-24)
+
+Marky: "settings tab looks a bit messy, lets make it look cleaner". One list of about 30 rows became five sections (General, Voice, Behaviour, Brain, Connections), one shown at a time.
+- On/off settings are real switches (`role="switch"`, state in `aria-checked`). Each account is one line with Connected / Not connected and opens to its fields.
+- The message line and Save sit in a footer that is always in view; Save shows only once a field that needs it has been edited.
+- Fixed on the way: flipping a switch wiped anything typed but not saved; "Speaks up first" was squashed under its own description; "Buzz this phone" showed on the PC, where it does nothing.
+- Every setting is still there, and what is saved has not changed.
+Tested: npm test; the real page in Chromium with made-up settings, all five sections on desktop (both themes) and phone size, nothing cut off, typing kept when a switch is flipped, Save sends the same fields. NOT tested: the installed app on Windows, a real phone, connecting a real account.
+
+## Personalities (3.16.0, 2026-12-24)
+
+Marky: "Different personalities? For example jarvis that swears and is funny and says it how it is. Profesional jarvis etc", plus anything else worth adding to Settings.
+- Settings > Behaviour > Personality: Classic (the default, exactly the wording he had), Unfiltered, Professional, Deadpan, Hype man, Your own (400 characters). "What he calls you" replaces sir/boss, also in the app's built-in lines.
+- `style.js` swaps the tone lines in the persona, so Claude and local models both get it; no extra calls. By voice: `pc.js personality <name> | own <text> | call <name>`.
+- Claude reads his instructions only at start, so an idle one is restarted in the same conversation; one that is answering or has background work is left until it finishes. A note with the next message tells him to change now.
+- Built-in lines keep their wording in every personality; only the sir/boss part changes.
+Tested: npm test (6 new); the whole app on Linux with a stand-in Claude (Settings, `pc.js` in the middle of an answer, name in replies and spoken lines); Settings at desktop and phone size. NOT tested: how a real Claude or local model sounds in each one, the installed app on Windows.

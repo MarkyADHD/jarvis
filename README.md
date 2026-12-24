@@ -12,20 +12,22 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 **[Download the latest version](../../releases/latest)** or see [what you'll need](#what-youll-need) first.
 
+**[❤️ Support me](#support-me)** if you'd like to help keep Jarvis going.
+
 *Every picture here is the real interface showing made-up sample data.*
 
 ## New in 3.3: the end of year update
 
 - **A new look.** Floating glass panels around the arc reactor, and one bar at the bottom for music, lights, typing and talking.
 - **Hands.** Jarvis can use the apps on your PC: open, close and switch windows, press buttons and links by name, type,
-  save, scroll and press keys. It's on by default. Turn it off in **Settings > Computer control**.
+  save, scroll and press keys. It's on by default. Turn it off in **Settings > Behaviour > Computer control**.
 - **Instant commands.** Simple requests like "volume 40", "pause" or "open Notepad" happen straight away, without waiting
   for the AI. Anything unclear still goes to Claude.
 - **He updates himself.** New versions install while you're away from the PC. More [below](#staying-up-to-date).
-- **Your choice of memory folder.** It's on your C: drive unless you pick somewhere else in **Settings > Memory folder**.
+- **Your choice of memory folder.** It's on your C: drive unless you pick somewhere else in **Settings > General > Memory folder**.
 
 > **Updating, and your memories were on an E: drive?** Jarvis will look like he has forgotten everything. He hasn't: go to
-> **Settings > Memory folder > Change** and pick your E: drive (or its `JarvisMemory` folder).
+> **Settings > General > Memory folder > Change** and pick your E: drive (or its `JarvisMemory` folder).
 
 Computer control was tested on a Windows PC with one screen. Not tested yet: clicking across two screens with different
 scaling, acting the moment you pause while speaking, and the new look on a 4K screen or with a phone keyboard open.
@@ -37,7 +39,7 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 - **Talk to him:** type, push-to-talk (MIC or Ctrl+Shift+Space), or hands-free ("Jarvis, ...").
   Replies stream in and are spoken sentence by sentence (ElevenLabs, or a local offline voice).
 - **Have a proper chat:** say "let's have a chat" or click **Conversation**, and just talk. No button, no "Jarvis" first.
-  Talk over him and he shuts up and listens; go quiet or ramble on and he may jump in (**Settings > Let him jump in**).
+  Talk over him and he shuts up and listens; go quiet or ramble on and he may jump in (**Settings > Behaviour > Let him jump in**).
   Say "that's all" to finish. It also ends after 90 seconds of silence. The microphone is only open while the button says
   **Microphone on**. PC only for now. Works with Claude or a local model (`qwen3:8b`
   or bigger; tiny ones such as `llama3.2:3b` lose the thread and press buttons nobody asked for); with Claude and ElevenLabs it uses more of your
@@ -55,8 +57,9 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   title/category), OBS Studio (scenes, recording, replay buffer, mute a source, start/stop the stream after he checks
   with you), Discord (mute/deafen/leave via your keybinds, server jumps), Elgato Key Light, Nanoleaf
   (press Pair in Settings or say "pair my Nanoleaf", then hold the panels' power button until it flashes).
+- **Personalities:** Classic, Unfiltered (swears and says it how it is), Professional, Deadpan, Hype man, or describe your own, plus what he calls you. **Settings > Behaviour > Personality**, or just say "be professional" or "call me Dave". Works on every brain.
 - **Speaks up first:** a rundown when you sit down for the day, a warning ten minutes before calendar events, and jobs that are stuck on you. Quiet during full-screen games and streams; turn it down or off in Settings, or just tell him.
-- **Buzzes your phone:** reminders and anything that needs you, when you're away from the PC or in a game. Free, no extra app: open the phone page, then Settings > Buzz this phone.
+- **Buzzes your phone:** reminders and anything that needs you, when you're away from the PC or in a game. Free, no extra app: open the phone page, then Settings > Behaviour > Buzz this phone.
 - **Remembers your chats:** ask "what did we say about the mugs last week?" and he finds it, exact words not needed. He also saves the lasting bits after a chat without being told. All kept on your PC.
 - **Email:** "anything important in my email?", "what did the printer shop want?", "write them a reply". Gmail, iCloud, Yahoo and most others, with an app password in Settings. He leaves drafts for you to send; he can't send.
 - **Everyday stuff:** weather, world time, dictionary, maps, reminders (repeating, countdowns, cancel by voice),
@@ -69,7 +72,7 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 - **Pick his brain:** Claude, or a free AI model on your own PC with no account at all. See [No Claude?](#no-claude-no-problem)
 - **Builds his own tools:** ask for something he can't do and he says so, then asks "would you like me to build that into me?" Say yes and
   he writes the tool, tries it for real, does the job you asked for and can do it from then on. If it needs a password or key, a box
-  opens for you to paste it in, so it never goes through the chat. Works with Claude or a local model (bigger ones build better).
+  opens for you to paste it in, so it never goes through the chat. Works with Claude or a local model (for building, use a 9b model or bigger; smaller ones can use his tools but struggle to write them).
   "What tools have you built?" lists them, "remove the ... tool" drops one. App updates leave them alone.
 - **Works on himself:** ask him to fix or add something and he edits his own code, checks it and tells you what changed.
 - **Updates himself:** new versions install on their own while you're away from the PC, or say "update yourself".
@@ -107,13 +110,13 @@ Because small models are easier to fool, Jarvis holds them to rules in code as w
 wiping drives or your user folder, no commands or clicks in the same go as reading a web page, and shutting down needs your yes.
 While he's on a local model it shares your graphics card, and it lets go 10 minutes after you last talked to him.
 
-Already run your own models? **Settings > Local model** lists everything in Ollama, LM Studio, llama.cpp, Jan, KoboldCpp or any
+Already run your own models? **Settings > Brain > Local model** lists everything in Ollama, LM Studio, llama.cpp, Jan, KoboldCpp or any
 OpenAI-compatible server (address ending in `/v1`) and says which can do things and which can only chat. In those other apps, set
 the context length to 12288 or more. With Claude set up, the local model is his backup for when Claude stops answering.
 
 ### Pick a theme
 
-The default blue, or **Vice City**: change it in **Settings > Theme**.
+The default blue, or **Vice City**: change it in **Settings > General > Theme**.
 
 ![The Vice City theme: the same layout in pink and teal over a sunset](docs/images/vice-city.jpg)
 
@@ -185,17 +188,22 @@ DPAPI. Memory is a folder of plain text notes you can read yourself, in `C:\User
 
 Say "open the board" and Jarvis starts **[barehands](https://github.com/jaredrhod/barehands)** by **Jared Rhodenizer** (@jaredrhod): move glass cards, notes, images and 3D models around your webcam feed with your bare hands. Jarvis can put things on the board for you (`pc.js hands`), and its ring shows when Jarvis is thinking. It lives unmodified in `barehands/` as a separate program under its own license, **AGPL-3.0-or-later** (see `barehands/LICENSE`); the rest of Jarvis stays MIT. Needs Python 3 and Chrome with a webcam.
 
-## Credits & Support
+## Support me
+
+It costs a lot of money to keep running Jarvis and updating him, and Claude is expensive. If you'd like to support the project,
+you can do it here:
+
+**[❤️ streamelements.com/markyadhd/tip](https://streamelements.com/markyadhd/tip)**
+
+Entirely optional, always appreciated, never required.
+
+## Credits & Help
 
 Created by **MarkyADHD**. Tested by **TreeLoc**, right alongside him -- a huge amount of what works today
 only works because of that.
 
 Need help, found a bug, or just want to hang out with other people running Jarvis?
 **[discord.gg/marky](https://discord.gg/marky)**
-
-If Jarvis has been useful to you and you'd like to support the project,
-**[buymeacoffee.com/markyadhd](https://buymeacoffee.com/markyadhd)** -- entirely optional, always
-appreciated, never required.
 
 Jarvis's memory system was built drawing on ideas from Jared Rhodenizer's own open-source AI-assistant stack
 ([github.com/jaredrhod](https://github.com/jaredrhod)) -- credit where it's due.

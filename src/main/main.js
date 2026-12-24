@@ -20,6 +20,7 @@ const { Hands } = require('./hands');
 const instant = require('./instant');
 const { Jobs } = require('./jobs');
 const { SpeakUp, LEVELS } = require('./speakup');
+const style = require('./style'), { you } = style;
 const { Push } = require('./push');
 const { Mail } = require('./mail'), { ask } = require('./ask');
 
@@ -40,7 +41,7 @@ let win, tray, db;
 const recoverLog = why => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'data', 'hud-recovery.log'), new Date().toISOString() + ' ' + why + '\n'); } catch {} };
 // Every message to the HUD goes through here. At quit the window is destroyed before Claude's process exits, and its last
 // 'tasks' event then threw "Object has been destroyed" (five times in hud-recovery.log, Nov 2026).
-const send = (ch, a) => { if (win && !win.isDestroyed()) win.webContents.send(ch, a); };
+const send = (ch, a) => { if (ch === 'notice') a = you(a); if (win && !win.isDestroyed()) win.webContents.send(ch, a); };
 const claude = new Claude();
 // Phone access (src/main/phone.js) calls the same handlers the HUD uses, so remember them as they're registered.
 const handlers = {}; const ipcHandle = ipcMain.handle.bind(ipcMain);
@@ -169,7 +170,7 @@ app.whenReady().then(() => {
   const speech = new Speech(res, path.join(app.getPath('userData'), 'data'));
   let voiceOn = true, chain = Promise.resolve(), seq = 0;
   const say = s => {
-    if (!voiceOn) return;
+    if (!voiceOn) return; s = you(s);
     const job = speech.speak(s), n = ++seq, gen = speech.gen;
     chain = chain.then(() => job).then(r => { if (r && gen === speech.gen) send('audio', { n, engine: r.engine, buf: r.buf, text: s }); }).catch(() => {});
   };
@@ -299,7 +300,7 @@ app.whenReady().then(() => {
   const jobAway = () => { const idle = require('electron').powerMonitor.getSystemIdleTime(); return idle >= 120 || Date.now() - idle * 1000 <= jobTouched + 1500; };
   let reply = '';
   const quiet = new Quiet(t => { reply += t; sentences.push(t); send('delta', t); });
-  claude.on('delta', t => { if (!tidy) quiet.push(t); });
+  claude.on('delta', t => { if (!tidy) quiet.push(you(t)); });
   // Once a chat has gone quiet he is asked, silently, to save anything lasting Marky said, so nobody has to say "remember
   // that". One short turn on whichever brain is in use, at most four a day, never during a game or when the allowance is low.
   let tidy = false, tidied = 0, heard = [], tidyDay = '';
@@ -316,7 +317,7 @@ app.whenReady().then(() => {
     if (tidy) { tidy = false; reply = ''; refreshMem(); return send('done', { text: '', error: null, cut: !!r.cut }); }
     const hushed = quiet.end();
     if (r.error || r.cut) sentences.reset(); else sentences.flush();
-    const text = hushed ? '' : reply || r.text; reply = '';
+    const text = hushed ? '' : reply || you(r.text); reply = '';
     if (text) db.addChat('jarvis', text);
     send('done', { ...r, text });
   });
@@ -385,7 +386,7 @@ app.whenReady().then(() => {
   const instantly = async (text, steps) => {
     const t0 = Date.now();
     try {
-      const out = await hands.steps(steps), r = instant.reply(steps);
+      const out = await hands.steps(steps), r = instant.reply(steps); r.text = you(r.text);
       console.log(`[jarvis] instant: ${steps.map(s => s.split(' ')[0]).join(', ')} in ${Date.now() - t0} ms`);
       did.push(out.replace(/\n/g, '; ')); if (did.length > 5) did.shift();
       db.addChat('jarvis', r.text); if (r.speak) say(r.text); send('done', { text: r.text, error: null });
@@ -438,8 +439,10 @@ app.whenReady().then(() => {
     if (s.city) process.env.JARVIS_CITY = s.city;
     if (s.voiceId) { speech.eleven.voiceId = s.voiceId; speech.eleven.enabled = !process.env.JARVIS_NO_ELEVENLABS; }
     require('./local').configure({ url: s.localUrl, model: s.localModel }); claude.localOnly = s.brain === 'local' || (!s.brain && noClaude);
-    stt.setMode(s.stt);
+    stt.setMode(s.stt); style.configure(s); claude.style = s;
   };
+  // A new personality, or a new name for him, counts from the very next reply, in the same conversation.
+  const restyle = s => { style.configure(s); claude.style = s; const old = news.findIndex(n => n.startsWith('Your personality is now')); if (old >= 0) news.splice(old, 1); news.push(style.change(s)); claude.restyle(); };
   speech.eleven.keyStore = () => { try { return safeStorage.decryptString(fs.readFileSync(keyFile)); } catch { return ''; } };
   applySet(readSet());
   // Spotify + Twitch: tokens encrypted in dataDir; pc.js reaches them through the file bridge.
@@ -508,10 +511,10 @@ app.whenReady().then(() => {
     level: speakLevel, present: () => !jobAway(),
     busy: () => convo || claude.busy || claude.localBusy || Date.now() - lastTalk < 30000,
     quiet: quietNow,
-    phone: async text => { if (!push.on || !await push.send('Jarvis', text)) return; db.addChat('jarvis', text); send('job', { text }); tell('You sent this to his phone', text); },
+    phone: async text => { text = you(text); if (!push.on || !await push.send('Jarvis', text)) return; db.addChat('jarvis', text); send('job', { text }); tell('You sent this to his phone', text); },
     events: async () => { await Promise.race([refreshCal(), new Promise(r => setTimeout(r, 15000))]); return calCache; },
     reminders: nextRems, weather: () => runPc('weather').catch(() => ''),
-    say: text => { db.addChat('jarvis', text); send('job', { text }); say(text); tell('You spoke up first and told him', text); },
+    say: text => { text = you(text); db.addChat('jarvis', text); send('job', { text }); say(text); tell('You spoke up first and told him', text); },
   });
   setTimeout(() => setInterval(() => speakUp.tick().catch(e => console.error('[jarvis] speak up:', e.message)), 60000), 15000);   // not in the rush of starting up
   setInterval(() => tidyUp().catch(e => console.error('[jarvis] tidy:', e.message)), Math.min(60000, +process.env.JARVIS_TIDY_MS || 60000));
@@ -605,11 +608,12 @@ app.whenReady().then(() => {
     'convo': on => { send('ui', on ? 'convo-on' : 'convo-off'); return on ? 'conversation mode is on' : 'conversation mode is off'; },
     'camera': camera,
     'phone': async text => {
-      if (!push.on) throw new Error('no phone is hooked up yet. He opens Jarvis on his phone, then Settings > Buzz this phone');
+      if (!push.on) throw new Error('no phone is hooked up yet. He opens Jarvis on his phone, then Settings > Behaviour > Buzz this phone');
       if (!await push.send('Jarvis', text)) throw new Error('his phone could not be reached'); return 'sent to his phone';
     },
     'mail': raw => mail.run(raw),
     'speakup': l => { if (!LEVELS.includes(l)) throw new Error('speakup normal | less | off'); return 'speaking up first is now: ' + setSpeakLevel(l); },
+    'personality': raw => { const next = { ...readSet(), ...style.parse(raw) }; fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); restyle(next); return 'done: ' + style.change(next); },
     'job': raw => jobs.command(raw), 'job.away': jobAway, 'job.may': k => !!jobs.running?.job.may.includes(k), 'job.touched': () => { jobTouched = Date.now(); return true; },
     'health': async () => ({ brain: await brainState(), spotify: spotify.connected(), twitch: twitch.connected(), nanoleaf: nanoleaf.connected(), calendar: calendar.connected(), voice: speech.engine() }),
   });
@@ -628,6 +632,7 @@ app.whenReady().then(() => {
   ipcMain.handle('connect:twitch', async () => { try { return { msg: await twitch.connect(win) }; } catch (e) { return { error: e.message }; } });
   ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
+    personality: s.personality || 'classic', ownStyle: s.ownStyle || '', callMe: s.callMe || '', personalities: Object.entries(style.STYLES).map(([id, { name, blurb }]) => ({ id, name, blurb })),
     hands: handsOn(), speakUp: speakLevel(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
     calendarConnected: calendar.connected(), mail: mail.connected() ? mail.login().email : '', memoryDir: vault.root(), brain: s.brain || (noClaude ? 'local' : 'claude'), localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
   // Settings > Memory folder: pick a place, copy everything there, check it, and only then switch. The old folder is left alone.
@@ -653,13 +658,17 @@ app.whenReady().then(() => {
     }
     if (['claude', 'local'].includes(s.brain)) next.brain = s.brain;
     if (typeof s.hands === 'boolean') next.hands = s.hands;
+    const was = style.change(next);
+    if (typeof s.personality === 'string' && Object.hasOwn(style.STYLES, s.personality)) next.personality = s.personality;
+    if (typeof s.ownStyle === 'string') next.ownStyle = style.clean(s.ownStyle, 400);
+    if (typeof s.callMe === 'string') next.callMe = style.clean(s.callMe, 30);
     if (LEVELS.includes(s.speakUp)) next.speakUp = s.speakUp;
     if (['gpu', 'cpu'].includes(s.stt)) next.stt = s.stt;
     if (typeof s.localUrl === 'string') {   // '' = back to the default (Ollama, qwen3:8b)
       if (s.localUrl && !/^https?:\/\/\S{1,200}$/.test(s.localUrl.trim())) return { error: 'That server address should start with http://' };
       next.localUrl = s.localUrl.trim(); next.localModel = String(s.localModel || '').replace(/[\x00-\x1f]/g, '').slice(0, 200);
     }
-    fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); applySet(next);
+    fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); applySet(next); if (style.change(next) !== was) restyle(next);
     if (typeof s.key === 'string' && s.key.trim()) {
       if (!safeStorage.isEncryptionAvailable()) return { error: 'Windows encryption is unavailable.' };
       fs.writeFileSync(keyFile, safeStorage.encryptString(s.key.trim()));
@@ -706,7 +715,7 @@ app.whenReady().then(() => {
   };
   applyPtt(readSet());
   app.on('will-quit', () => globalShortcut.unregisterAll());
-  ipcMain.handle('say', (_e, text) => { if (typeof text === 'string') { say(text); } });
+  ipcMain.handle('say', (_e, text) => { if (typeof text === 'string') { say(text); return you(text); } });
 
   tray = new Tray(nativeImage.createFromPath(path.join(res, 'jarvis_icon.ico')));
   tray.setToolTip('Jarvis');

@@ -544,7 +544,7 @@ const Brain = (() => {
     busy = false; bar(null);
     if (p.error) { $('bGo').disabled = false; say('That did not work: ' + p.error, true); if (m.hidden) add('err', 'Setting up my local brain did not work: ' + p.error); return; }
     await again(); say('Done. He is ready.'); $('bPlan').textContent = `Set up with ${p.model}.`;
-    const t = S.status.brain.kind === 'local' ? 'My brain is in, sir. Ask me something.' : 'My local backup brain is ready, sir.'; add('jarvis', t); if (voiceOn) jarvis.say(t);
+    const t = S.status.brain.kind === 'local' ? 'My brain is in, sir. Ask me something.' : 'My local backup brain is ready, sir.'; jarvis.say(t).then(x => add('jarvis', x || t));
   });
   $('bCheck').onclick = async () => { say('Looking for Claude...'); const b = await again(); say(b.kind === 'claude' ? 'Claude is linked.' : 'No Claude Code on this PC yet. If you have just installed it, quit Jarvis from the tray and start him again.', b.kind !== 'claude'); };
   $('bClose').onclick = () => { m.hidden = true; }; m.onclick = e => { if (e.target === m) m.hidden = true; };
@@ -909,41 +909,55 @@ jarvis.onNowPlaying(n => {
 // ---------- settings ----------
 const Settings = (() => {
   const m = $('setModal');
+  const typed = new Set(), SAVED = ['sCity', 'sOwn', 'sCallMe', 'sVoiceId', 'sKey', 'sNlIp', 'sSpId', 'sTwId', 'sTwSecret', 'sDcMute', 'sDcDeaf', 'sDcLeave'];   // fields that wait for Save
+  const put = (id, v) => { if (!typed.has(id)) $(id).value = v || ''; };   // flipping a switch must not wipe what he's halfway through typing
+  const sw = (id, on) => $(id).setAttribute('aria-checked', !!on), isOn = id => $(id).getAttribute('aria-checked') === 'true';
+  const linked = (id, on) => { $(id).classList.toggle('linked', !!on); $(id).querySelector('em').textContent = on ? 'Connected' : 'Not connected'; };
+  const edited = () => { $('sSave').hidden = !typed.size; };
+  for (const id of SAVED) $(id).oninput = () => { typed.add(id); edited(); msg(''); };
+  $('setNav').onclick = e => {
+    const s = e.target.dataset.s; if (!s) return;
+    for (const b of $('setNav').children) b.dataset.s === s ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current');
+    for (const p of $('setBody').children) p.hidden = p.dataset.s !== s;
+    e.target.scrollIntoView({ inline: 'center', block: 'nearest' }); $('setBody').scrollTop = 0; msg('');
+  };
+  $('sClose').onclick = () => { m.hidden = true; };
   async function refresh() {
     const s = await jarvis.getSettings();
-    $('sCity').value = s.city || ''; $('sVoiceId').value = s.voiceId || ''; $('sKey').value = '';
-    $('sKeyState').textContent = s.hasKey ? 'key saved (encrypted)' : 'no key saved here';
-    $('sSpId').value = s.spotifyClientId; $('sTwId').value = s.twitchClientId; $('sTwSecret').value = '';
-    $('sSpState').textContent = s.spotifyConnected ? 'Spotify connected' : 'not connected. Save your client ID, then Connect (a Spotify login window opens).';
-    $('sTwState').textContent = s.twitchConnected ? 'Twitch connected' : s.twitchHasSecret ? 'secret saved; hit Connect to log in' : 'not connected';
-    $('sNlIp').value = s.nanoleafIp; $('sNlState').textContent = s.nanoleafPaired ? 'Nanoleaf paired' : 'press Pair, then hold the power button on your panels until it flashes';
-    $('sCalState').textContent = s.calendarConnected ? 'iCloud calendar connected' : 'not connected. The password is an app-specific one from account.apple.com, not your normal Apple password.'; $('sCalPw').value = '';
-    $('sMailState').textContent = s.mail ? `connected as ${s.mail}. He can read and write drafts, never send` : 'needs an app password, not your normal one. Gmail: myaccount.google.com/apppasswords. iCloud: account.apple.com. Outlook and Hotmail don\'t work'; $('sMailPw').value = ''; $('sMailConn').textContent = s.mail ? 'Disconnect' : 'Connect email';
-    $('sDcMute').value = s.discord.mute || ''; $('sDcDeaf').value = s.discord.deafen || ''; $('sDcLeave').value = s.discord.leave || '';
-    $('sEngine').textContent = s.engine === 'elevenlabs' ? 'using ElevenLabs' : s.engine === 'piper' ? 'using local voice' : 'no voice available';
-    $('sJump').textContent = jumpIn ? 'On' : 'Off';
-    $('sHands').textContent = s.hands ? 'On' : 'Off';
+    $('sStyle').replaceChildren(...s.personalities.map(p => opt(p.id, p.name))); $('sStyle').value = s.personality; styles = s.personalities; showStyle(); put('sOwn', s.ownStyle); put('sCallMe', s.callMe);
+    put('sCity', s.city); put('sVoiceId', s.voiceId); put('sKey', '');
+    $('sKeyState').textContent = s.hasKey ? 'Saved, encrypted' : 'No key saved'; $('sClearKey').hidden = !s.hasKey;
+    put('sSpId', s.spotifyClientId); put('sTwId', s.twitchClientId); put('sTwSecret', '');
+    linked('cSp', s.spotifyConnected); linked('cTw', s.twitchConnected); linked('cNl', s.nanoleafPaired); linked('cCal', s.calendarConnected); linked('cMail', s.mail);
+    $('sTwState').textContent = 'Paste your client ID and secret from dev.twitch.tv/console, then connect.' + (s.twitchHasSecret ? ' Your secret is saved; leave it empty to keep it.' : '');
+    put('sNlIp', s.nanoleafIp); $('sNlState').textContent = s.nanoleafPaired ? 'Paired. Press Pair to do it again.' : 'Press Pair, then hold the power button on your panels until it flashes.'; $('sCalPw').value = '';
+    $('sMailState').textContent = s.mail ? `Connected as ${s.mail}. He can read and write drafts, never send.` : 'Needs an app password, not your normal one. Gmail: myaccount.google.com/apppasswords. iCloud: account.apple.com. Outlook and Hotmail don\'t work.'; $('sMailPw').value = ''; $('sMailConn').textContent = s.mail ? 'Disconnect' : 'Connect';
+    put('sDcMute', s.discord.mute); put('sDcDeaf', s.discord.deafen); put('sDcLeave', s.discord.leave);
+    $('sEngine').textContent = s.engine === 'elevenlabs' ? 'Using ElevenLabs' : s.engine === 'piper' ? 'Using the voice on this PC' : 'No voice available';
+    sw('sJump', jumpIn);
+    sw('sHands', s.hands);
     $('sSpeak').value = s.speakUp;
-    if (jarvis.buzz) { $('buzzRow').hidden = false; $('sBuzz').textContent = (await jarvis.buzz().catch(() => ({}))).on ? 'On' : 'Off'; }
-    $('sPtt').textContent = s.ptt ? 'On' : 'Off'; $('sPttKey').value = s.pttKey;
-    $('sStt').value = s.stt; $('sSttState').textContent = s.sttEngine === 'loading' ? 'loading (first time downloads the model)…' : s.sttEngine;
-    $('sVoice').textContent = voiceOn ? 'On' : 'Off'; $('sHf').textContent = HandsFree.active() ? 'On' : 'Off';
+    if (jarvis.buzz) { $('buzzRow').hidden = false; sw('sBuzz', (await jarvis.buzz().catch(() => ({}))).on); }
+    sw('sPtt', s.ptt); $('sPttKey').value = s.pttKey;
+    $('sStt').value = s.stt; $('sSttState').textContent = s.sttEngine === 'loading' ? 'Loading (the first time downloads the model)…' : (s.sttEngine || '').replace(/^./, c => c.toUpperCase());
+    sw('sVoice', voiceOn); sw('sHf', HandsFree.active());
     $('sTheme').value = document.documentElement.classList.contains('vice') ? 'vice' : 'default';
     $('sFace').value = faceMode;
     $('sMemDir').textContent = s.memoryDir || '';
     $('sBrain').value = s.brain; $('sLocalUrl').value = s.localUrl; brain = s; scan();
   }
   // Local brain: list every model the local AI apps on this PC report; picking one saves it straight away.
-  let brain = {};
+  let brain = {}, styles = [];
+  const showStyle = () => { const id = $('sStyle').value; $('sStyleWhat').textContent = styles.find(p => p.id === id)?.blurb || ''; $('ownRow').hidden = id !== 'own'; };
   const opt = (value, text) => Object.assign(document.createElement('option'), { value, textContent: text });
   async function scan() {
-    $('sBrainState').textContent = 'scanning for local models…';
+    $('sBrainState').textContent = 'Looking for local models…';
     const found = await jarvis.localModels($('sLocalUrl').value), sel = $('sModel');
     sel.replaceChildren(opt('', 'Automatic (best one installed)'), ...found.map(f => opt(JSON.stringify(f), `${f.model}  ·  ${f.tools ? (f.vision ? 'does things, sees pictures' : 'does things') : 'chat only, cannot do things'}  ·  ${f.url}`)));
     const cur = found.find(f => f.model === brain.localModel && f.url === brain.localUrl);
     if (brain.localModel && !cur) sel.append(opt(JSON.stringify({ url: brain.localUrl, model: brain.localModel }), `${brain.localModel} (not running)`));
     sel.value = brain.localModel ? JSON.stringify(cur || { url: brain.localUrl, model: brain.localModel }) : '';
-    $('sBrainState').textContent = found.length ? `${found.length} local model(s) found` : 'no local AI app running; press Set up';
+    $('sBrainState').textContent = found.length ? `${found.length} found on this PC` : 'None running. Press Set up below';
   }
   $('sScan').onclick = scan; $('sSetup').onclick = () => { m.hidden = true; Brain.open(); };
   $('sTheme').onchange = () => {
@@ -960,40 +974,44 @@ const Settings = (() => {
     brain = { ...brain, localUrl: f.url, localModel: f.model }; $('sLocalUrl').value = f.url; Brain.again(); msg('Local model: ' + (f.model || 'automatic'));
   };
   const msg = (t, bad) => { $('sMsg').textContent = t; $('sMsg').style.color = bad ? 'var(--amber)' : 'var(--cyan)'; };
-  $('setChip').onclick = () => { m.hidden = false; msg(''); refresh(); };
+  $('setChip').onclick = () => { m.hidden = false; typed.clear(); edited(); msg(''); refresh(); };
   m.onclick = e => { if (e.target === m) m.hidden = true; };
   addEventListener('keydown', e => { if (e.key === 'Escape') m.hidden = true; });
   $('sVoice').onclick = async () => { $('voiceChip').click(); setTimeout(refresh, 200); };
   $('sHf').onclick = async () => { await HandsFree.toggle(); refresh(); };
-  $('sJump').onclick = () => { jumpIn = !jumpIn; try { localStorage.setItem('jarvis.jump', jumpIn ? 'on' : 'off'); } catch {} $('sJump').textContent = jumpIn ? 'On' : 'Off'; };
+  $('sJump').onclick = () => { jumpIn = !jumpIn; try { localStorage.setItem('jarvis.jump', jumpIn ? 'on' : 'off'); } catch {} sw('sJump', jumpIn); };
+  $('sStyle').onchange = async () => {
+    showStyle(); await jarvis.setSettings({ personality: $('sStyle').value });
+    if ($('sStyle').value === 'own' && !$('sOwn').value.trim()) { $('sOwn').focus(); msg('Describe him, then press Save.'); } else msg('He talks like that from his next reply.');
+  };
   $('sSpeak').onchange = () => jarvis.setSettings({ speakUp: $('sSpeak').value });
   $('sBuzz').onclick = async () => {
-    $('sBuzzMsg').textContent = 'One second...'; const r = await jarvis.buzz($('sBuzz').textContent !== 'On').catch(e => ({ on: false, msg: 'That didn\'t work: ' + e.message }));
-    $('sBuzz').textContent = r.on ? 'On' : 'Off'; $('sBuzzMsg').textContent = r.msg;
+    $('sBuzzMsg').textContent = 'One second...'; const r = await jarvis.buzz(!isOn('sBuzz')).catch(e => ({ on: false, msg: 'That didn\'t work: ' + e.message }));
+    sw('sBuzz', r.on); $('sBuzzMsg').textContent = r.msg;
   };
-  $('sHands').onclick = async () => { await jarvis.setSettings({ hands: $('sHands').textContent !== 'On' }); refresh(); };
-  $('sPtt').onclick = async () => { await jarvis.setSettings({ ptt: $('sPtt').textContent !== 'On', pttKey: $('sPttKey').value || 'Home' }); refresh(); };
+  $('sHands').onclick = async () => { await jarvis.setSettings({ hands: !isOn('sHands') }); refresh(); };
+  $('sPtt').onclick = async () => { await jarvis.setSettings({ ptt: !isOn('sPtt'), pttKey: $('sPttKey').value || 'Home' }); refresh(); };
   $('sPttKey').onkeydown = async e => {   // capture a key as an Electron accelerator
     e.preventDefault(); if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
     const k = e.code.replace(/^Key|^Digit|^Arrow/, ''), mods = [e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
     $('sPttKey').value = [...mods, k].join('+'); await jarvis.setSettings({ pttKey: $('sPttKey').value }); msg('Push-to-talk key: ' + $('sPttKey').value);
   };
   $('sSave').onclick = async () => {
-    const r = await jarvis.setSettings({ city: $('sCity').value, voiceId: $('sVoiceId').value, key: $('sKey').value,
+    const r = await jarvis.setSettings({ city: $('sCity').value, ownStyle: $('sOwn').value, callMe: $('sCallMe').value, voiceId: $('sVoiceId').value, key: $('sKey').value,
       nanoleafIp: $('sNlIp').value, spotifyClientId: $('sSpId').value, twitchClientId: $('sTwId').value, twitchSecret: $('sTwSecret').value,
       discord: { mute: $('sDcMute').value, deafen: $('sDcDeaf').value, leave: $('sDcLeave').value } });
     if (r.error) return msg(r.error, true);
-    msg('Saved.'); showEngine(r.engine); refresh();
+    typed.clear(); edited(); msg('Saved.'); showEngine(r.engine); refresh();
   };
   $('sClearKey').onclick = async () => { const r = await jarvis.setSettings({ clearKey: true }); msg('Key removed.'); showEngine(r.engine); refresh(); };
   for (const [btn, which] of [['sSpConn', 'spotify'], ['sTwConn', 'twitch'], ['sKlPair', 'keylight']]) $(btn).onclick = async () => {
     await $('sSave').onclick(); msg(which === 'keylight' ? 'Searching the network for Key Lights…' : 'Opening ' + which + ' login…');
     const r = await jarvis.connect(which); r.error ? msg(r.error, true) : msg(r.msg); refresh();
   };
-  $('sNlPair').onclick = async () => {   // said next to the button: the message line is off screen down here
+  $('sNlPair').onclick = async () => {
     const b = $('sNlPair'), say = t => { $('sNlState').textContent = t; }; b.disabled = true;
     try {
-      await jarvis.setSettings({ nanoleafIp: $('sNlIp').value }); say('Looking for your Nanoleaf. Now hold its power button for 5 to 7 seconds, until the light flashes...');
+      await jarvis.setSettings({ nanoleafIp: $('sNlIp').value }); typed.delete('sNlIp'); edited(); say('Looking for your Nanoleaf. Now hold its power button for 5 to 7 seconds, until the light flashes...');
       const r = await jarvis.connect('nanoleaf'); await refresh(); say(r.error || r.msg);
     } catch { say('Lost touch with Jarvis. Press Pair again.'); } finally { b.disabled = false; }
   };

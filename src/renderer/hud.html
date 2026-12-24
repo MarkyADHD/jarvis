@@ -167,12 +167,31 @@ input,select{border-radius:10px;background:rgba(var(--dark-rgb),.8);color:var(--
 .cap input.t{color:var(--muted)} .cap button{padding:0;height:auto;font-size:13px}
 .bar{height:6px;background:rgba(var(--c-rgb),.12);position:relative}.bar i{position:absolute;inset:0;width:0;background:var(--cyan);box-shadow:0 0 10px var(--cyan);transition:width .2s}
 .setp{background:var(--sheet)!important;max-height:90vh;overflow-y:auto;overflow-x:hidden;width:min(760px,94vw);opacity:1;transform:none;filter:none;animation:rise .35s forwards}
-.srow{display:grid;grid-template-columns:170px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.12)}
-.srow label{font:13px var(--mono);color:var(--muted)}
-.srow small{font:13px var(--mono);color:var(--muted);}
-.srow input,.srow select{background:rgba(var(--dark-rgb),.8);color:var(--text);border:1px solid var(--line);padding:9px 10px;font:13px var(--disp);outline:none}
-.srow input:focus{border-color:var(--cyan)}
-.srow button{height:34px;padding:0 16px}
+/* ---------- Settings: sections on the left, one page at a time, message and Save always in view ---------- */
+#setModal [hidden]{display:none}
+#setBox{width:min(820px,94vw);height:min(620px,90vh);padding:0;overflow:hidden;display:grid;grid-template:auto minmax(0,1fr) auto/180px minmax(0,1fr);grid-template-areas:"head head" "nav body" "nav foot"}
+#setBox .ptitle{grid-area:head;margin:0;padding:16px 16px 14px 26px;align-items:center;font-size:19px;border-bottom:1px solid rgba(255,255,255,.12)}
+#sClose{margin-left:auto;width:36px;padding:0;display:grid;place-items:center;background:none} #sClose svg{width:20px;height:20px} #sClose:hover{background:rgba(255,255,255,.12)}
+#setNav{grid-area:nav;display:flex;flex-direction:column;gap:4px;padding:16px 12px;border-right:1px solid rgba(255,255,255,.12)}
+#setNav button{min-height:40px;padding:0 14px;text-align:left;font-size:15px;font-weight:400;color:var(--muted);background:none;flex:none}
+#setNav button:hover{color:var(--white);background:rgba(255,255,255,.06)} #setNav button[aria-current]{color:var(--white);font-weight:600;background:rgba(var(--c-rgb),.18)}
+#setBody{grid-area:body;overflow-y:auto;padding:8px 26px}
+#setFoot{grid-area:foot;display:flex;align-items:center;justify-content:flex-end;gap:14px;min-height:56px;padding:10px 26px} #sMsg{margin-right:auto;font-size:14px;color:var(--cyan)}
+#sSave{background:var(--cyan2);color:var(--bubt);font-weight:600} #sSave:hover{background:#fff}
+.srow{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;min-height:64px;padding:12px 0} .srow+.srow,#setBody details+details{border-top:1px solid rgba(255,255,255,.1)}
+.srow>div:first-child{flex:1 1 210px;min-width:0} .srow label{display:block;font-size:15px;color:var(--white)}
+#setBody small{display:block;font-size:13px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+.srow>input,.srow>select,.ctl{width:260px;max-width:100%} .ctl{display:flex;gap:10px;align-items:center} .ctl input{flex:1;min-width:0}
+#setBody input,#setBody select{min-height:38px;font-size:14px;outline:none} #setBody :is(input,select):focus{border-color:var(--cyan)}
+.sw{position:relative;flex:none;width:46px;height:26px;min-height:0!important;padding:0;border-radius:13px;background:rgba(255,255,255,.2)}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw[aria-checked=true]{background:var(--blue)} .sw[aria-checked=true]::after{transform:translateX(20px)}
+.vice .sw[aria-checked=true]{background:var(--cyan)}
+#setBody summary{display:flex;align-items:center;min-height:52px;font-size:15px;color:var(--white);cursor:pointer;list-style:none} #setBody summary:hover{color:var(--cyan2)}
+#setBody summary em{margin-left:auto;font-style:normal;font-size:14px;color:var(--muted)} #setBody .linked em{color:var(--cyan2)}
+#setBody summary::after{content:"";width:7px;height:7px;margin:0 4px 0 14px;border:solid var(--muted);border-width:0 1.8px 1.8px 0;transform:rotate(45deg);transition:transform .15s} #setBody summary:not(:has(em))::after{margin-left:auto} #setBody [open] summary::after{transform:rotate(225deg)}
+.flds{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:12px 0 20px} .flds input{flex:1 1 170px;min-width:0} .flds button{min-height:38px!important}
+.flds label{flex:1 1 130px;min-width:0;font-size:13px;color:var(--muted)} .flds label input{display:block;width:100%;margin-top:4px}
 body.private #camV,body.private #mems,body.private #log,body.private .npt,body.private #next,body.private #jobList{filter:blur(7px)} body.private #net,body.private #host{visibility:hidden}
 @media (max-width:1180px) and (min-width:761px){#date,.npt small{display:none}#top{gap:14px}#clock{margin-right:auto}#dock{grid-template-columns:230px minmax(0,1fr);gap:14px;padding:12px 16px}#f{gap:8px}}
 /* Phone (served by src/main/phone.js): reactor and chat first, talk bar pinned to the bottom, the rest below; page scrolls. */
@@ -190,7 +209,9 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
   #top{flex-wrap:wrap;gap:4px 14px} #date{display:none} #clock{margin-right:auto} #setChip{order:-1} #clock{order:-2} .chip{font-size:14px} button.chip{min-height:40px}
   .m.jarvis:last-child{font-size:1.05em} .gauge{width:min(44%,150px)} #mems{max-height:50vh}
   #bootTitle{font-size:22px;letter-spacing:.4em}#bootBar{width:70vw}
-  .srow{grid-template-columns:1fr!important}
+  #setBox{height:88vh;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"head" "nav" "body" "foot"} #setBox .ptitle{padding:10px 10px 10px 18px;border:0}
+  #setNav{flex-direction:row;overflow-x:auto;padding:0 12px 10px;border:0;border-bottom:1px solid rgba(255,255,255,.12);scrollbar-width:none} #sClose{width:44px;height:44px}
+  #setBody{padding:4px 18px} #setFoot{padding:8px 18px} .srow>input,.srow>select,.ctl{width:100%}
 }
 @media (prefers-reduced-motion:reduce){.panel,.m,.mem{animation-duration:.01s!important}.dot,.eq i,.caret,.convo #f #mic,#camFrame,#camFrame::after{animation:none!important}}
 </style></head>
@@ -253,41 +274,58 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
     <div class="inwrap"><textarea id="q" placeholder="Talk to me, boss" aria-label="Message Jarvis" title="Enter to send, Ctrl+Shift+Space to talk, Esc to stop"></textarea></div>
     <button type="button" id="stop" title="Stop (Esc)" aria-label="Stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v14H5z"/></svg></button><button title="Send (Enter)" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-3-7z"/></svg></button><button type="button" id="mic" title="Talk (Ctrl+Shift+Space)" aria-label="Talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v4"/></svg></button></form>
 </section>
-<div id="setModal" hidden><div class="panel setp">
-  <div class="ptitle">Settings<span>Esc closes</span></div>
-  <div class="srow"><label>Theme</label><select id="sTheme"><option value="default">Default</option><option value="vice">Vice City</option></select><small>colours only, same layout</small></div>
-  <div class="srow"><label>Reactor</label><select id="sFace"><option value="">Name</option><option value="face">Face</option><option value="shades">Face with sunglasses</option></select><small>he looks around, listens and talks with it</small></div>
-  <div class="srow"><label>Voice</label><button type="button" id="sVoice"></button><small id="sEngine"></small></div>
-  <div class="srow"><label>Hands-free</label><button type="button" id="sHf"></button><small>say "Jarvis ..."</small></div>
-  <div class="srow"><label>Let him jump in</label><button type="button" id="sJump"></button><small>conversation mode: speaks up when it goes quiet or you ramble</small></div>
-  <div class="srow"><label>Speaks up first</label><select id="sSpeak"><option value="normal">Everything</option><option value="less">Only what matters</option><option value="off">Off</option></select><small>rundown when you sit down, calendar warnings, jobs stuck on you; "only what matters" skips the rundown. Never over a game or stream</small></div>
-  <div class="srow" id="buzzRow" hidden><label>Buzz this phone</label><button type="button" id="sBuzz"></button><small id="sBuzzMsg" role="status">reminders, and when he needs you while you're away from the PC or in a game</small></div>
-  <div class="srow"><label>Computer control</label><button type="button" id="sHands"></button><small>clicks, types and opens things in your apps when you ask</small></div>
-  <div class="srow" style="grid-template-columns:170px 1fr 130px auto"><label>Push-to-talk</label><button type="button" id="sPtt"></button><input id="sPttKey" placeholder="Home" title="Click, then press a key"><small>hold to talk, release to send</small></div>
-  <div class="srow"><label>Speech recognition</label><select id="sStt"><option value="cpu">CPU (fastest on most PCs)</option><option value="gpu">GPU (falls back to CPU)</option></select><small id="sSttState"></small></div>
-  <div class="srow"><label>Home city</label><input id="sCity" placeholder="e.g. Manchester"><small>weather and briefings</small></div>
-  <div class="srow"><label>Memory folder</label><small id="sMemDir" style="overflow-wrap:anywhere"></small><button type="button" id="sMemPick">Change</button></div>
-  <div class="srow"><label>Brain</label><select id="sBrain"><option value="claude">Claude, local model as backup</option><option value="local">Local model only</option></select><small id="sBrainState"></small></div>
-  <div class="srow"><label>Local model</label><select id="sModel"></select><span style="display:flex;gap:8px;white-space:nowrap"><button type="button" id="sScan">Scan PC</button><button type="button" id="sSetup">Set up</button></span></div>
-  <div class="srow"><label>Model server</label><input id="sLocalUrl" placeholder="Ollama, LM Studio or any server ending in /v1"><small>found automatically; type one here and Scan</small></div>
-  <div class="srow"><label>ElevenLabs voice ID</label><input id="sVoiceId" placeholder="voice id"></div>
-  <div class="srow"><label>ElevenLabs API key</label><input id="sKey" type="password" autocomplete="off" placeholder="paste to set or replace"><small id="sKeyState"></small></div>
-  <div class="srow"><label></label><button type="button" id="sSave">Save</button><button type="button" id="sClearKey">Remove key</button><small id="sMsg"></small></div>
-  <div class="srow"><label>Spotify client ID</label><input id="sSpId" placeholder="from developer.spotify.com"><button type="button" id="sSpConn">Connect</button></div>
-  <div class="srow"><label></label><small id="sSpState"></small></div>
-  <div class="srow"><label>Twitch client ID</label><input id="sTwId" placeholder="from dev.twitch.tv/console"></div>
-  <div class="srow"><label>Twitch client secret</label><input id="sTwSecret" type="password" autocomplete="off" placeholder="paste to set or replace"><button type="button" id="sTwConn">Connect</button></div>
-  <div class="srow"><label></label><small id="sTwState"></small></div>
-  <div class="srow"><label>Nanoleaf</label><input id="sNlIp" placeholder="found for you, no need to fill in"><button type="button" id="sNlPair">Pair</button></div>
-  <div class="srow"><label></label><small id="sNlState"></small></div>
-  <div class="srow"><label>Key Light</label><small>finds every Elgato Key Light on your network</small><button type="button" id="sKlPair">Pair Key Light</button></div>
-  <div class="srow"><label>iCloud calendar</label><input id="sCalMail" placeholder="Apple ID email"><input id="sCalPw" type="password" autocomplete="off" placeholder="app-specific password"></div>
-  <div class="srow"><label></label><small id="sCalState"></small><button type="button" id="sCalConn">Connect calendar</button></div>
-  <div class="srow"><label>Email</label><input id="sMail" aria-label="Email address" placeholder="you@gmail.com"><input id="sMailPw" type="password" autocomplete="off" aria-label="App password" placeholder="app password"></div>
-  <div class="srow"><label></label><small id="sMailState"></small><button type="button" id="sMailConn"></button></div>
-  <div class="srow"><label>Discord keybinds</label><input id="sDcMute" placeholder="mute e.g. ctrl+shift+m"><input id="sDcDeaf" placeholder="deafen e.g. ctrl+shift+d"></div>
-  <div class="srow"><label></label><input id="sDcLeave" placeholder="leave call e.g. ctrl+shift+l"><small>set the same in Discord > Keybinds</small></div>
-  <div class="srow"><label>Shortcuts</label><small>Ctrl+Shift+Space talk · Enter send · Esc stop</small></div>
+<div id="setModal" hidden><div class="panel setp" id="setBox" role="dialog" aria-label="Settings">
+  <div class="ptitle">Settings<button type="button" id="sClose" title="Close (Esc)" aria-label="Close settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <nav id="setNav" aria-label="Settings sections"><button type="button" data-s="General" aria-current="true">General</button><button type="button" data-s="Voice">Voice</button><button type="button" data-s="Behaviour">Behaviour</button><button type="button" data-s="Brain">Brain</button><button type="button" data-s="Connections">Connections</button></nav>
+  <div id="setBody">
+    <section data-s="General">
+      <div class="srow"><div><label for="sTheme">Theme</label><small>Changes the colours</small></div><select id="sTheme"><option value="default">Default</option><option value="vice">Vice City</option></select></div>
+      <div class="srow"><div><label for="sFace">Reactor</label><small>What shows in the middle</small></div><select id="sFace"><option value="">Name</option><option value="face">Face</option><option value="shades">Face with sunglasses</option></select></div>
+      <div class="srow"><div><label for="sCity">Home city</label><small>For weather and briefings</small></div><input id="sCity" placeholder="e.g. Manchester"></div>
+      <div class="srow"><div><label for="sMemPick">Memory folder</label><small id="sMemDir"></small></div><button type="button" id="sMemPick">Change</button></div>
+      <div class="srow"><div><label>Keyboard shortcuts</label><small>Ctrl+Shift+Space to talk, Enter to send, Esc to stop</small></div></div>
+    </section>
+    <section data-s="Voice" hidden>
+      <div class="srow"><div><label for="sVoice">Speak out loud</label><small id="sEngine"></small></div><button type="button" class="sw" role="switch" id="sVoice"></button></div>
+      <div class="srow"><div><label for="sHf">Hands-free</label><small>Say "Jarvis" and he listens</small></div><button type="button" class="sw" role="switch" id="sHf"></button></div>
+      <div class="srow"><div><label for="sPtt">Push-to-talk</label><small>Hold the key to talk, let go to send</small></div><div class="ctl"><input id="sPttKey" aria-label="Push-to-talk key" placeholder="Home" title="Click, then press a key"><button type="button" class="sw" role="switch" id="sPtt"></button></div></div>
+      <div class="srow"><div><label for="sStt">Speech recognition</label><small id="sSttState"></small></div><select id="sStt"><option value="cpu">CPU (fastest on most PCs)</option><option value="gpu">GPU (falls back to CPU)</option></select></div>
+      <div class="srow"><div><label for="sVoiceId">ElevenLabs voice ID</label></div><input id="sVoiceId" placeholder="Voice ID"></div>
+      <div class="srow"><div><label for="sKey">ElevenLabs API key</label><small id="sKeyState"></small></div><div class="ctl"><button type="button" id="sClearKey">Remove</button><input id="sKey" type="password" autocomplete="off" placeholder="Paste a new key"></div></div>
+    </section>
+    <section data-s="Behaviour" hidden>
+      <div class="srow"><div><label for="sStyle">Personality</label><small id="sStyleWhat" role="status"></small></div><select id="sStyle"></select></div>
+      <div class="srow" id="ownRow" hidden><div><label for="sOwn">Describe him</label><small>How he should talk, in your own words</small></div><input id="sOwn" maxlength="400" placeholder="e.g. a grumpy pirate who loves tea"></div>
+      <div class="srow"><div><label for="sCallMe">What he calls you</label><small>Leave it empty for "sir" and "boss"</small></div><input id="sCallMe" maxlength="30" placeholder="sir or boss"></div>
+      <div class="srow"><div><label for="sSpeak">Speaks up first</label><small>A rundown when you sit down, calendar warnings and stuck jobs. "Only what matters" skips the rundown. Never over a game or stream</small></div><select id="sSpeak"><option value="normal">Everything</option><option value="less">Only what matters</option><option value="off">Off</option></select></div>
+      <div class="srow"><div><label for="sJump">Let him jump in</label><small>In conversation mode, he speaks up when it goes quiet or you ramble</small></div><button type="button" class="sw" role="switch" id="sJump"></button></div>
+      <div class="srow"><div><label for="sHands">Computer control</label><small>Clicks, types and opens things in your apps when you ask</small></div><button type="button" class="sw" role="switch" id="sHands"></button></div>
+      <div class="srow" id="buzzRow" hidden><div><label for="sBuzz">Buzz this phone</label><small id="sBuzzMsg" role="status">Reminders, and when he needs you while you're away from the PC or in a game</small></div><button type="button" class="sw" role="switch" id="sBuzz"></button></div>
+    </section>
+    <section data-s="Brain" hidden>
+      <div class="srow"><div><label for="sBrain">Brain</label><small>What he thinks with</small></div><select id="sBrain"><option value="claude">Claude, local model as backup</option><option value="local">Local model only</option></select></div>
+      <div class="srow"><div><label for="sModel">Local model</label><small id="sBrainState" role="status"></small></div><select id="sModel"></select></div>
+      <div class="srow"><div><label for="sLocalUrl">Model server</label><small>Found automatically. If yours isn't, type its address and press Scan</small></div><div class="ctl"><input id="sLocalUrl" placeholder="Address ending in /v1"><button type="button" id="sScan">Scan</button></div></div>
+      <div class="srow"><div><label for="sSetup">Set up a brain</label><small>Install a free one on this PC, or sign in to Claude</small></div><button type="button" id="sSetup">Set up</button></div>
+    </section>
+    <section data-s="Connections" hidden>
+      <details name="conn" id="cSp"><summary>Spotify<em></em></summary><small>Save your client ID from developer.spotify.com, then connect. A Spotify login window opens.</small>
+        <div class="flds"><input id="sSpId" aria-label="Spotify client ID" placeholder="Client ID"><button type="button" id="sSpConn">Connect</button></div></details>
+      <details name="conn" id="cTw"><summary>Twitch<em></em></summary><small id="sTwState"></small>
+        <div class="flds"><input id="sTwId" aria-label="Twitch client ID" placeholder="Client ID"><input id="sTwSecret" type="password" autocomplete="off" aria-label="Twitch client secret" placeholder="Client secret"><button type="button" id="sTwConn">Connect</button></div></details>
+      <details name="conn" id="cCal"><summary>iCloud calendar<em></em></summary><small>Use an app-specific password from account.apple.com, not your normal Apple password.</small>
+        <div class="flds"><input id="sCalMail" aria-label="Apple ID email" placeholder="Apple ID email"><input id="sCalPw" type="password" autocomplete="off" aria-label="iCloud app-specific password" placeholder="App-specific password"><button type="button" id="sCalConn">Connect</button></div></details>
+      <details name="conn" id="cMail"><summary>Email<em></em></summary><small id="sMailState"></small>
+        <div class="flds"><input id="sMail" aria-label="Email address" placeholder="you@gmail.com"><input id="sMailPw" type="password" autocomplete="off" aria-label="Email app password" placeholder="App password"><button type="button" id="sMailConn"></button></div></details>
+      <details name="conn" id="cNl"><summary>Nanoleaf lights<em></em></summary><small id="sNlState" role="status"></small>
+        <div class="flds"><input id="sNlIp" aria-label="Nanoleaf address" placeholder="Address: found for you, leave empty"><button type="button" id="sNlPair">Pair</button></div></details>
+      <details name="conn"><summary>Elgato Key Light</summary><small>Finds every Key Light on your network.</small>
+        <div class="flds"><button type="button" id="sKlPair">Find Key Lights</button></div></details>
+      <details name="conn"><summary>Discord keybinds</summary><small>Set the same keys in Discord, under Settings > Keybinds.</small>
+        <div class="flds"><label>Mute<input id="sDcMute" placeholder="ctrl+shift+m"></label><label>Deafen<input id="sDcDeaf" placeholder="ctrl+shift+d"></label><label>Leave call<input id="sDcLeave" placeholder="ctrl+shift+l"></label></div></details>
+    </section>
+  </div>
+  <div id="setFoot"><small id="sMsg" role="status"></small><button type="button" id="sSave" hidden>Save</button></div>
 </div></div>
 <div id="jobModal" hidden><div class="panel setp" role="dialog" aria-label="Ongoing jobs">
   <div class="ptitle">Ongoing jobs<span id="jobSum"></span></div>

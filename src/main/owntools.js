@@ -28,6 +28,8 @@ module.exports = async (words, jarvis) => {
 };
 `;
 const HOW = (n, f) => `Write the tool in this file: ${f}
+This is what is in it now; replace the middle and keep its shape, with the two // lines first:
+${read(f)}
 - Plain Node 22 JavaScript, one file, no packages to install. fetch and Node's own modules are there; for Windows things run powershell.exe with execFile (windowsHide: true).
 - Keep the two comment lines at the top true: "use:" starts with ${n}, "about:" says when to use it.
 - It gets his words as one string and returns a short text saying what really happened. On any problem throw an Error that says what is wrong; never return made-up results.
@@ -51,7 +53,7 @@ async function check(n, words) {
   const f = draft(n), code = read(f);
   if (!code) throw new Error(`nothing to check; start with: tool new ${n}`);
   if (code === start(n)) throw new Error(`the tool is still empty; write it first, in ${f}`);
-  if (!head(code, n)) throw new Error(`the file must start with "// use: ${n} ..." and "// about: ..."`);
+  if (!head(code, n)) throw new Error(`the file must start with these two lines, slashes included:\n// use: ${n} <words>\n// about: what it does and when to use it\nAdd them at the top of ${f} and check again.`);
   const no = require('./localtools').forbidden(code); if (no) throw new Error(no);
   const out = await new Promise((ok, fail) => execFile(process.execPath, [PC, n, words], { env: { ...process.env, JARVIS_DRAFT: n }, cwd: path.join(__dirname, '..', '..'), windowsHide: true, timeout: 60000, maxBuffer: 8 << 20 },
     (e, o, se) => e ? fail(new Error(`it does not work yet: ${e.killed ? 'no answer after a minute' : String(se || e.message).trim().slice(-900)}\nFix ${f} and check again.`)) : ok(String(o).trim())));

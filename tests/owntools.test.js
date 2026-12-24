@@ -9,6 +9,7 @@ const code = (body, n = 'shout') => `// use: ${n} <words>\n// about: says it lou
 
 test('a tool is built, tried, listed, and becomes an ordinary action', () => {
   const made = pc('tool', 'new', 'shout'); assert.ok(made.ok, made.text);
+  assert.match(made.text, /\/\/ use: shout <words>\n\/\/ about:/);   // shown, or small models leave the two lines out
   assert.match(pc('tool', 'check', 'shout', ';;', 'hi').text, /still empty/);
   fs.writeFileSync(file(made.text), code('throw new Error("no lungs")'));
   const bad = pc('tool', 'check', 'shout', ';;', 'hi'); assert.ok(!bad.ok); assert.match(bad.text, /no lungs/);
@@ -31,7 +32,7 @@ test('names, antivirus and ongoing jobs', () => {
 test('a local model: offer, yes, and no claiming it is built until it is', async () => {
   const asked = [], f = path.join(own.dir(), 'drafts', 'echo.js');
   const answers = ["I can't do that yet, sir. Would you like me to build that into me?",
-    [['pc', { args: 'tool new echo' }]], 'All built, sir, works a treat.', [['write_file', { path: f, content: code('return "heard " + words', 'echo') }]],
+    [['pc', { args: 'tool_new echo' }]], 'All built, sir, works a treat.', [['write_file', { path: f, content: code('return "heard " + words', 'echo') }]],
     [['pc', { args: 'tool check echo ;; milk' }]], [['pc', { args: 'echo milk' }]], "That's built in now, sir, and it heard milk."];
   const srv = http.createServer((q, s) => { let b = ''; q.on('data', d => b += d); q.on('end', () => {
     if (q.url === '/api/show') return s.end('{"capabilities":["tools"]}'); asked.push(JSON.parse(b)); const a = answers.shift();
