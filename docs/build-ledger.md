@@ -278,7 +278,7 @@ Google Sheets was built in from 3.8.0 to 3.13.0 (a Claude route and a script rou
 - Left from an earlier version: a saved sheet link (`sheets.secret`) is ignored, and a job that had the `sheets` permission runs without it. The script someone pasted into their own sheet stays there until they remove it (Extensions > Apps Script).
 Tested: npm test (1 new, a job with the old permission); the real Claude Code CLI, started with Jarvis's own arguments, no longer loads extra servers in chat; the whole app on Linux with a saved sheet link and an old job left over. NOT tested: a real brain making the offer for a sheet.
 
-## 2026-12-24: Settings screen tidied
+## Settings screen tidied (3.15.0, 2026-12-24)
 
 Marky: "settings tab looks a bit messy, lets make it look cleaner". One list of about 30 rows became five sections (General, Voice, Behaviour, Brain, Connections), one shown at a time.
 - On/off settings are real switches (`role="switch"`, state in `aria-checked`). Each account is one line with Connected / Not connected and opens to its fields.
