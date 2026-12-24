@@ -306,6 +306,6 @@ Marky: "routines and stuff jarvis needs to learn himself as we gotta remember pe
 - Local brain (`routines.js`): plain code hears teaching, using, forgetting and leaving out a step; the model only does the steps, and is sent back if it did none. Other changes (add, swap) are left to the model with the current routine in front of it.
 - Kept in code: ongoing jobs can't teach a routine or forget anything, nor can a local model in the same go as reading web pages.
 - No presets, and he does not watch for habits by himself.
-Results out of 11: Claude on Marky's PC 7 before, 11 and 11 after. qwen3.5 on GitHub's Windows machine, before: 9b 4, 4b 4, 2b 2 (with a more lenient check). After, before leaving out a step moved into code: 9b 10, 4b 8, 2b 7; final code: see the PR.
+Results out of 11: Claude on Marky's PC 7 before, 11 and 11 after. qwen3.5 on GitHub's Windows machine, before: 9b 4, 4b 4, 2b 2 (with a more lenient check). After: 9b 10 then 8, 4b 8 then 10, 2b 7 then 9. In the second run 9b did the first step and only talked about the rest, so a model that stops short of the routine's number of steps is now asked for the next one; results with that: see the PR.
 Tested: npm test (4 new). NOT tested: a real voice saying it, real lights, the new-chat refresh in the running app.
 - ponytail: the words must match (small words like "right mate" ignored); a routine called "bedtime" is not started by "time for bed" on a local model. Claude does take close wordings.

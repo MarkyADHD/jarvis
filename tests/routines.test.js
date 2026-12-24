@@ -23,13 +23,14 @@ test('what he means by one he has', () => {
 test('a small model that only talks is made to do the steps, and saving needs no model at all', async () => {
   const root = path.join(__dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-')), old = process.env.JARVIS_VAULT; process.env.JARVIS_VAULT = dir;
   const asked = [], call = args => ({ tool_calls: [{ function: { name: 'pc', arguments: { args } } }] });
-  const answers = [{ content: 'Right then, lights out and sleep tight.' }, call('note list'), { content: 'All done, sir, sleep well.' }, { content: 'Understood, that stays off from now on.' }, call('remember [routine] When he says bedtime: media pause'), { content: 'Changed, sir.' }];
+  const answers = [{ content: 'Right then, lights out and sleep tight.' }, call('note list'), { content: "Lights are off. Now I'll pause the music for you." }, call('reminders'), { content: 'All done, sir, sleep well.' }, { content: 'Understood, that stays off from now on.' }, call('remember [routine] When he says bedtime: media pause'), { content: 'Changed, sir.' }];
   const srv = http.createServer((q, s) => { let b = ''; q.on('data', d => b += d); q.on('end', () => { if (q.url === '/api/show') return s.end('{"capabilities":["tools"]}'); asked.push(JSON.parse(b)); s.end(JSON.stringify({ message: answers.shift() }) + '\n'); }); }).listen(0, '127.0.0.1');
   await new Promise(r => srv.on('listening', r)); local.configure({ url: `http://127.0.0.1:${srv.address().port}`, model: 'tiny' });
   const turn = (text, system = sys) => local.turn({ text, system, history: [], ctx: { root, cwd: dir, actions: T.actions(PERSONA) } }), note = () => fs.readFileSync(path.join(dir, 'Routine.md'), 'utf8');
   try {
     assert.match(await turn('When I say bedtime, turn the lights off'), /^Got it, sir/); assert.match(note(), /When he says bedtime: turn the lights off/); assert.equal(asked.length, 0);
     assert.equal(await turn('[Live conversation]\nBedtime'), 'All done, sir, sleep well.'); assert.match(asked[0].messages.at(-1).content, /every step of it now[^)]*lights off, then media pause/);
+    assert.match(asked[3].messages.at(-1).content, /Done so far: note list\. The whole routine: lights off, then media pause/);
     assert.equal(await turn('From now on do the lights a bit later at bedtime, not first'), 'Changed, sir.'); assert.doesNotMatch(note(), /lights/);
     assert.match(await turn('Forget the bedtime routine'), /forgotten "bedtime"/); assert.doesNotMatch(note(), /bedtime/);
   } finally { if (old === undefined) delete process.env.JARVIS_VAULT; else process.env.JARVIS_VAULT = old; local.configure({}); srv.closeAllConnections(); srv.close(); }
