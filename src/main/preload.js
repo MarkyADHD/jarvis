@@ -2,7 +2,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('jarvis', {
   status: () => ipcRenderer.invoke('status'),
   history: () => ipcRenderer.invoke('history'),
-  send: (t, imgs) => ipcRenderer.invoke('send', t, imgs),
+  send: (t, imgs, cam) => ipcRenderer.invoke('send', t, imgs, cam),
+  onCamera: f => ipcRenderer.on('camera', (_e, r) => f(r)),
+  cameraReply: (id, r) => ipcRenderer.invoke('camera:reply', id, r),
   cancel: () => ipcRenderer.invoke('cancel'),
   stats: () => ipcRenderer.invoke('stats'),
   memories: () => ipcRenderer.invoke('memories'),

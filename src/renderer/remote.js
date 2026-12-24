@@ -33,6 +33,6 @@
     quick: call('pc:quick'), core: () => {},
     onAudio: on('audio'), onTool: on('tool'), onReminder: on('reminder'), onUi: on('ui'), onNowPlaying: on('nowplaying'),
     onNotice: on('notice'), onTwitch: on('twitch'), onPtt: on('ptt'), onAnim: on('anim'), onPttHold: on('ptt-hold'),
-    onDelta: on('delta'), onCore: on('core'), onDone: on('done'), onWork: on('work'),
+    onDelta: on('delta'), onCore: on('core'), onDone: on('done'), onWork: on('work'), onCamera: on('camera'), cameraReply: call('camera:reply'),
   };
 })();
