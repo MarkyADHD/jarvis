@@ -317,11 +317,6 @@ EXAMPLES
 "who won the cup final?": web_search {"query":"cup final winner"}
 "what is 12 percent of 85?": run {"command":"85 * 0.12"}
 "how full is my C drive?": run {"command":"Get-PSDrive C | Select-Object Used,Free"}
-<<<<<<< HEAD
-"what did I last sell, in my Shop sheet?": pc {"args":"sheet read Shop"}. His sheets are online, never files on this PC
-"I sold 2 mugs, put it in my sheet": pc {"args":"sheet list"}, then {"args":"sheet read <tab>"}, then {"args":"sheet add <tab> ;; item=mug ;; qty=2"}
-=======
->>>>>>> origin/main
 "add milk to my Trello", and no action does that: no tool; say you can't yet and ask "Would you like me to build that into me?"
 "yes" to that: pc {"args":"tool new trello"}, write_file as it says, pc {"args":"tool check trello ;; test add milk"}
 "build yourself a tool that rolls dice": the same, starting with pc {"args":"tool new dice"} and no web search
