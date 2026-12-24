@@ -297,7 +297,7 @@ Marky: "Different personalities? For example jarvis that swears and is funny and
 - Built-in lines keep their wording in every personality; only the sir/boss part changes.
 Tested: npm test (6 new); the whole app on Linux with a stand-in Claude (Settings, `pc.js` in the middle of an answer, name in replies and spoken lines); Settings at desktop and phone size. NOT tested: how a real Claude or local model sounds in each one, the installed app on Windows.
 
-## Routines he is taught (2026-12-24)
+## Routines he is taught (3.17.0, 2026-12-24)
 
 Marky: "routines and stuff jarvis needs to learn himself as we gotta remember people use him for all sorts of stuff", and he thought Jarvis did that already. Tested first (`tests/windows/routine.js`: real brain, pretend PC actions, scratch memory). Claude did learn "when I say bedtime, ..." and ran it in a fresh chat, but once 60 other memories were saved he skipped a step, and after "forget the bedtime routine" he still did it. Local models saved nothing and said "lights off, sir" without doing a thing.
 - Routines have their own note (Routine.md), always first in what he knows, one per set of words. `pc.js remember [routine] When he says <words>: <steps>`; saving the same words again replaces it. New `pc.js forget <words>` for any memory (refuses when more than 3 fit).
