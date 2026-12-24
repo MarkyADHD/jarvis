@@ -14,7 +14,7 @@ const rem = require('./reminders');
 const bridge = require('./bridge');
 const { Spotify } = require('./spotify');
 const { Twitch } = require('./twitch');
-const { Nanoleaf } = require('./nanoleaf');
+const { Nanoleaf, HOLD } = require('./nanoleaf');
 const { Calendar } = require('./calendar');
 const { Sheets } = require('./sheets');
 const { Hands } = require('./hands');
@@ -448,7 +448,7 @@ app.whenReady().then(() => {
   const twSecretFile = path.join(dataDir, 'twitch.secret');
   const spotify = new Spotify(dataDir, () => readSet().spotifyClientId || process.env.JARVIS_SPOTIFY_CLIENT_ID || '');
   const twitch = new Twitch(dataDir, () => ({ id: readSet().twitchClientId || '', secret: loadSecret(twSecretFile)?.secret || '' }));
-  const nanoleaf = new Nanoleaf(dataDir, () => (readSet().nanoleafIp || '').trim());
+  const nanoleaf = new Nanoleaf(dataDir, () => (readSet().nanoleafIp || '').trim(), ip => fs.writeFileSync(setFile, JSON.stringify({ ...readSet(), nanoleafIp: ip }, null, 2)));
   // His hands: one helper kept open for keys, typing and pressing buttons by name (hands.js). Lights and Spotify are answered here.
   const hands = new Hands((a, b) => a === 'spotify' ? (([, k, q]) => spotify.play(q, k))(/^play (\S+) (.+)$/.exec(b)) : require('../tools/pc').run(a, b));
   hands.pic = path.join(claude.cwd || root, 'temp_screenshots', 'jarvis_screen.png');   // where Claude may Read it
@@ -586,7 +586,7 @@ app.whenReady().then(() => {
   ipcMain.handle('hands', async () => { try { return { msg: await openHands() }; } catch (e) { return { error: e.message }; } });
   bridge.serve(dataDir, {
     'hands.open': () => openHands(), 'hands.close': () => { handsWin?.close(); return 'board closed'; },
-    'nanoleaf': a => nanoleaf.run(a), 'ui': s => { if (!handsOn()) throw new Error('computer control is switched off in Settings; tell him that'); return hands.steps(s); },
+    'nanoleaf': a => { if (/^\s*pair\s*$/i.test(a)) { say(HOLD); send('notice', HOLD); } return nanoleaf.run(a); }, 'ui': s => { if (!handsOn()) throw new Error('computer control is switched off in Settings; tell him that'); return hands.steps(s); },
     'spotify.play': (q, kind) => spotify.play(q, kind), 'spotify.queue': q => spotify.queue(q), 'spotify.now': () => spotify.now(),
     'spotify.like': () => spotify.like(), 'spotify.shuffle': on => spotify.shuffle(on),
     'twitch.status': () => twitch.status(), 'twitch.ad': s => twitch.ad(s),

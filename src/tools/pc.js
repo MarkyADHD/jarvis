@@ -497,7 +497,7 @@ function run(action, arg = '') {
     case 'keylight':
       return light(arg);
     case 'nanoleaf':
-      return require('../main/bridge').call(DATA, 'nanoleaf', [raw || 'status']);
+      return require('../main/bridge').call(DATA, 'nanoleaf', [raw || 'status'], /^pair$/i.test(raw) ? 75000 : 30000);
     case 'lights': {                      // every light at once: Key Light + Nanoleaf
       const a = arg || 'status', br = require('../main/bridge');
       const jobs = [light(/^(warm|cool)$/.test(a) || /^\d/.test(a) || ['on', 'off', 'status'].includes(a) ? a : 'status').then(r => 'Key Light: ' + r, e => 'Key Light: ' + e.message),

@@ -259,3 +259,10 @@ Marky: "we can't rely on Claude, I want Jarvis available for everyone". The loca
 Tested: npm test; setup screen and chat in the real app on Linux with a stand-in Ollama; on GitHub's Windows machine (4 cores, no graphics card) the real Ollama install and real models with 16 requests (`tests/windows/local.js`; run it by hand from Actions > Local brain). Before the fixes 2b got 4 of 13 right, 4b 8, 9b 7. After: 4b 16 of 16 (final code); 9b 16 and 14 of 16 (code just before the shutdown fix); 2b passed 14 of 16 (final code), but reading its answers about 11 were really right. Conversation mode with no Claude passes on Windows with a stand-in model.
 NOT tested: a real graphics card, the 27b model, a real voice conversation with a real local model, a real email account or sheet, Marky's PC.
 - A slow start is not "no Claude": if `claude --version` takes over 20 s (Windows still starting up) he stays on Claude. Only a missing or broken Claude counts, otherwise he would have gone to the local model for the whole session without a word.
+
+## Easier Nanoleaf pairing (2026-12-24)
+Marky: "can we make nanoleaf pairing easier as well?" It needed the panels' IP typed in, then Pair within 30 seconds of holding the button.
+- Now: press Pair (PC or phone page) or say "pair my Nanoleaf", then hold the power button until it flashes. `nanoleaf.js` finds the panels (port 16021 on the PC's own networks) and asks every second for up to 55 s, so the order doesn't matter. By voice the app itself says what to hold, so it works on every brain (`pc.js nanoleaf pair`).
+- If the router gives the panels a new address, the next command finds them again by the saved token and saves the new address. The IP box stays as an optional override.
+- ponytail: one Nanoleaf at a time (the last one paired); only the /24 around the PC is searched.
+Tested: tests/nanoleaf.test.js and the whole app on Linux (Settings button and `pc.js` route) against a pretend Nanoleaf. NOT tested: real panels.
