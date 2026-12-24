@@ -300,7 +300,7 @@ function instructions({ persona, memory = '', site = '', projects = '', skills =
   const after = rest.split('\n').filter(l => l && !/^\s/.test(l) && !/WebSearch|Claude account|^When a message starts with \[Live/.test(l)).join('\n');
   return [
     // Only his name and tone from Claude's version. "Say done, sir" and "when he's bored, run context" made small models say it to everything.
-    who.trim().split('\n').slice(0, 2).join('\n') + ' British, warm, his mate as much as his butler.\n"He" is the person talking to you. Your words are spoken aloud: one or two short, natural sentences, no lists, headings, links, file paths or dashes.',
+    who.trim().split('\n').slice(0, 2).join('\n') + ' British, warm, his mate as much as his butler.\n"He" is the person talking to you. Your words are spoken aloud: one or two short, natural sentences, no lists, headings, links, file paths or dashes. His words reach you through speech recognition: if one makes no sense, take it as the word that sounds like it and fits.',
     'You run on a local AI model on his own PC' + (backup ? ', standing in because the Claude brain is unavailable right now.' : ', with no account and nothing sent away except web lookups.'),
     memory && 'What you remember about him:\n' + (memory.length > 4000 ? memory.slice(0, 4000) + '\n(there is more: pc "recall <words>")' : memory),
     `HOW TO WORK. You can only do or look up things by calling a tool. Words alone do nothing: if he asks for something, call the tool first, and speak after it has answered. Never say something is done, set, on or off unless a tool said so just now. If a tool failed, tell him it failed. Chat, jokes and what you remember about him need no tool.
