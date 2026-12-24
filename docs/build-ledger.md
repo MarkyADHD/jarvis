@@ -237,3 +237,9 @@ Tested: npm test (4 new, running the real script against a pretend spreadsheet);
 
 ## Computer control: ask again (3.10.0, pull request 16)
 - 2026-12-24: computer control asks again (up to 3 times, 100 ms apart) when Windows gives a passing error while listing the buttons of an app that is still drawing itself; seen once in 135 folder windows ("Unrecognized error"). The folder test now does 40 goes per run instead of 15.
+
+## New logo (2026-12-24)
+Marky picked "smirking face in the reactor" out of four directions.
+- `jarvis_icon.ico` now holds 16, 20, 24, 32, 40, 48, 64 and 256 pixel pictures (it only had 16, so Windows stretched it and it looked blurry). The window, tray and installer all use it. The face is redrawn simpler for small sizes so the smirk and eyebrow still show.
+- Phone icons sit on a blue tile, because iPhones fill see-through icons with black. `build/icon.png` is the README picture. Vector originals: `build/logo.svg`, `logo-small.svg` (32 to 64), `logo-tiny.svg` (24 and under).
+Tested: every size looked at on dark and light, npm test. NOT tested: on a real Windows taskbar, the built installer, a real phone's home screen.

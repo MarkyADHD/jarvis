@@ -56,15 +56,11 @@
       {
         "from": "jarvis_icon.ico",
         "to": "jarvis_icon.ico"
-      },
-      {
-        "from": "build/icon.png",
-        "to": "build/icon.png"
       }
     ],
     "win": {
       "target": "nsis",
-      "icon": "build/icon.png"
+      "icon": "jarvis_icon.ico"
     },
     "nsis": {
       "oneClick": false,

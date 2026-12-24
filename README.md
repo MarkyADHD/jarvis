@@ -1,3 +1,5 @@
+<img src="build/icon.png" width="140" alt="Jarvis logo: a smirking face inside the arc reactor">
+
 # JARVIS v3
 
 **A personal AI assistant with an Iron Man HUD, a real voice, and hands on your PC.**

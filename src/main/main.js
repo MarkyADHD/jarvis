@@ -65,7 +65,7 @@ function createWindow() {
   win = new BrowserWindow({
     show: !startHidden,
     width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#03060b', title: 'Jarvis', autoHideMenuBar: true,
-    icon: path.join(res, 'build', 'icon.png'),
+    icon: path.join(res, 'jarvis_icon.ico'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
   const wcSend = win.webContents.send.bind(win.webContents);
