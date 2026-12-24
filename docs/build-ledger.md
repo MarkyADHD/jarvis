@@ -204,3 +204,17 @@ Tested: npm test (4 new, including 40,000 old messages); the whole app on Linux 
 - An email's text never reaches the brain that can run commands. `src/main/ask.js` has it read by a one-off call with no tools (Claude Haiku, or the local model) and passes on the answer, marked as information. Sender names and subjects in lists do reach him, cut short and marked the same way.
 - What is read goes to the brain in use: with Claude that means Anthropic, with a local model it stays on the PC.
 Tested: npm test (5 new); every command against a real mail server (Dovecot) on Linux, including odd characters, attachments, HTML-only mail and a wrong password. NOT tested: a real Gmail or iCloud account, real Claude or a real local model reading an email.
+
+## Google Sheets (3.8.0, 2026-12-24)
+Marky asked Jarvis to keep his 3D printing sales sheet up to date and was refused: Claude Code already brought along the Google connectors from his claude.ai account, but Jarvis allowed none of their tools, and ongoing jobs switched connectors off entirely.
+- Jarvis may now find, read and fill in Google Sheets (`SHEETS` in claude.js). No Google key or token is stored by Jarvis. Tools that delete rows, tabs or whole ranges, or share files, are left out, so they are refused.
+- Ongoing jobs need `sheets` in their "may" list ("everything" includes it); without it connectors stay off.
+- `SHEETS_HOW` tells him to copy how the last rows were filled, leave formula columns alone and never overwrite. Not overwriting is an instruction, not a lock.
+- Needs Claude, with Google Drive and Google Sheets connected on claude.ai. The local brain says it can't.
+Tested: npm test (1 new); the real Claude Code CLI with a scripted local API and a stand-in Google server: refused before, reading and writing allowed now, delete tools still refused, in chat and in a job. NOT tested: Marky's own Claude sign-in and real sheet from inside Jarvis.
+
+## Computer control fixes (3.8.0, 2026-12-24, pull request 16)
+- Typing goes one character at a time, in pieces of 200: one big burst made Windows 11 Notepad turn "3.4.0" into "444.0" on Marky's PC. Stop works halfway, and it stops if another app comes to the front.
+- An open Start menu or search box is shut with Esc before switching windows.
+- An invisible helper window of an app in front (seen once in the Windows test, 100 s of failed clicks) is no longer taken for the app: its real window is used.
+Tested: npm test and the Windows desktop job. NOT tested on Marky's PC.
