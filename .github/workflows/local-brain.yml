@@ -1,0 +1,24 @@
+name: Local brain
+
+# Jarvis on a real local model, set up the way the HUD button does it. By hand only: it downloads several GB and is slow.
+on:
+  workflow_dispatch:
+
+jobs:
+  local:
+    name: ${{ matrix.model }}
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ["qwen3.5:2b", "qwen3.5:4b", "qwen3.5:9b"]
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Set him up and talk to him
+        run: node tests/windows/local.js
+        env:
+          JARVIS_SETUP_MODEL: ${{ matrix.model }}
