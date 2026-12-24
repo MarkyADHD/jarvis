@@ -35,6 +35,13 @@ test('steps stop at the first failure and say what was already done', async () =
   await assert.rejects(h.steps('dance'), /no such step/);
 });
 
+test('long text is typed in pieces and stops when he says stop', async () => {
+  const h = new Hands(), ran = []; h.ask = async (op, a) => { ran.push([op, a]); return 'ok'; };
+  const long = 'x'.repeat(450); await h.step('type ' + long); assert.deepEqual(ran.map(r => r[0]), ['type', 'typemore', 'typemore']); assert.equal(ran.map(r => r[1]).join(''), long);
+  ran.length = 0; h.ask = async (op, a) => { ran.push(op); h.cancel(); return 'ok'; };
+  await assert.rejects(h.step('type ' + long), /stopped by him/); assert.deepEqual(ran, ['type']);
+});
+
 test('an app that hides its buttons is used by the words on screen, or by a spot on its picture', async () => {
   const h = new Hands(), ran = []; h.ask = async (op, a) => { ran.push([op, a]); if (op === 'click') throw new Error('nothing called "Play"'); return op === 'read' ? '[Spotify: Spotify]\nButton: Close' : op === 'text' ? 'Play\nLibrary' : op; };
   assert.equal(await h.step('click Play'), 'clicktext');

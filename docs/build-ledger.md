@@ -179,7 +179,7 @@ Marky's ask: talk back and forth like mates and cut each other off. "Let's have 
 - Tuning: how long a pause means "your turn" is `patience` in convo.js.
 Tested: npm test; interrupt against the real Claude Code CLI with a scripted local API (about 15 ms, same process); the whole app with a pretend microphone (`tests/windows/convo.js`). NOT tested: Marky's own voice, his GoXLR, his speakers (echo), real game sound, real Claude and ElevenLabs reply times.
 
-## Google Sheets (2026-12-24)
+## Google Sheets (3.8.0, 2026-12-24)
 Marky asked Jarvis to keep his 3D printing sales sheet up to date and was refused: Claude Code already brought along the Google connectors from his claude.ai account, but Jarvis allowed none of their tools, and ongoing jobs switched connectors off entirely.
 - Jarvis may now find, read and fill in Google Sheets (`SHEETS` in claude.js). No Google key or token is stored by Jarvis. Tools that delete rows, tabs or whole ranges, or share files, are left out, so they are refused.
 - Ongoing jobs need `sheets` in their "may" list ("everything" includes it); without it connectors stay off.
@@ -195,3 +195,9 @@ Marky: "we can't rely on Claude, I want Jarvis available for everyone". `pc.js s
 - Ongoing jobs may read; writing needs `sheets`. Under Claude, a job allowed only `sheets` (no commands) still uses the claude.ai connection, not this.
 - ponytail: one table per tab, starting in column A.
 Tested: npm test (4 new, running the real script against a pretend spreadsheet); the whole app on Linux with a pretend Google that redirects like the real one: copy script, connect, read, add, change, job refused. NOT tested: a real Google Sheet, a real local model choosing the commands.
+
+## Computer control fixes (3.8.0, 2026-12-24, pull request 16)
+- Typing goes one character at a time, in pieces of 200: one big burst made Windows 11 Notepad turn "3.4.0" into "444.0" on Marky's PC. Stop works halfway, and it stops if another app comes to the front.
+- An open Start menu or search box is shut with Esc before switching windows.
+- An invisible helper window of an app in front (seen once in the Windows test, 100 s of failed clicks) is no longer taken for the app: its real window is used.
+Tested: npm test and the Windows desktop job. NOT tested on Marky's PC.
