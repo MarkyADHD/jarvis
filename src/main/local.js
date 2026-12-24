@@ -90,15 +90,22 @@ const toOAI = m => m.images ? { role: m.role, content: [{ type: 'text', text: m.
   : m.role === 'tool' ? { role: 'tool', tool_call_id: m.tool_call_id || 'call_0', content: m.content } : { role: m.role, content: m.content };
 const parse = a => { try { return typeof a === 'string' ? JSON.parse(a) : a || {}; } catch { return {}; } };
 
+// The names of the pc.js actions, from Claude's instructions like the rest.
+let ACTIONS = new Set();
 // Some models write a tool call out as text instead of making it, and he would hear the JSON. Understood when the whole answer is one.
 function writtenCall(t) {
-  const s = t.replace(/<\/?tool_call>|^```\w*|```$/gm, '').trim();
+  const s = t.replace(/<\/?tool_call>|^```\w*|```$/gm, '').trim(), names = T.TOOLS.map(x => x.function.name).join('|');
+  const [, name, args, line] = new RegExp(`^(?:"[^"\\n]*":\\s*)?(${names})\\s*(?:(\\{[\\s\\S]*\\})|([^\\n{]+))$`).exec(s) || [];   // like the examples: pc {"args":"weather"}, or pc weather
+  if (args && Object.keys(parse(args)).length) return [{ id: 'w0', function: { name, arguments: parse(args) } }];
+  if (line && name === 'pc' && ACTIONS.has(line.trim().split(' ')[0])) return [{ id: 'w0', function: { name, arguments: { args: line.trim() } } }];
   if (!/^[{[]/.test(s)) return null;
   const list = [parse(s)].flat().map(c => c?.function?.name ? c.function : c);
   return list.length && list.every(c => typeof c?.name === 'string' && (c.arguments || c.parameters)) ? list.map((c, i) => ({ id: 'w' + i, function: { name: c.name, arguments: parse(c.arguments ?? c.parameters) } })) : null;
 }
-// They also call an action ("media") as if it were a tool of its own.
-const asPc = c => { if (!T.TOOLS.some(t => t.function.name === c.name)) { c.arguments = { args: [c.name, ...Object.values(c.arguments).filter(v => typeof v === 'string')].join(' ') }; c.name = 'pc'; } };
+// They also call an action ("media") as if it were a tool of its own, or type it into PowerShell.
+const asPc = c => {
+  const cmd = c.name === 'run' && String(c.arguments.command || '').trim().replace(/^node src[\\/]tools[\\/]pc\.js /, ''); if (cmd && ACTIONS.has(cmd.split(' ')[0])) { c.name = 'pc'; c.arguments = { args: cmd }; }
+  if (!T.TOOLS.some(t => t.function.name === c.name)) { c.arguments = { args: [c.name, ...Object.values(c.arguments).filter(v => typeof v === 'string')].join(' ') }; c.name = 'pc'; } };
 // Passes text on as it arrives, minus <think>...</think>, and holds back anything that may turn out to be a written tool call.
 // Small models also like to read our own [notes] back to him, or forget the brackets round [quiet]: both put right at the start.
 function cleaner(give) {
@@ -120,20 +127,26 @@ function cleaner(give) {
         if (!think) out(b.slice(0, b.length - keep)); b = b.slice(b.length - keep); return;
       }
     },
-    end() { if (!think) out(b); b = ''; if (head) { const h = head; head = null; say(/^\W*quiet\W*$/i.test(h) ? '[quiet]' : h); } const calls = held != null && writtenCall(all); if (held != null && !calls) give(all); return { text: calls ? '' : all.trim(), calls: calls || null }; },
+    end() { if (!think) out(b); b = ''; if (head) { const h = head; head = null; say(/^\W*quiet\W*$/i.test(h) ? '[quiet]' : h); } const calls = writtenCall(all); if (held != null && !calls) give(all); return { text: calls ? '' : all.trim(), calls: calls || null }; },
   };
 }
 
+// fetch() gives up after 5 minutes of silence, and a slow PC writing a whole web page is silent for longer than that.
+const post = (url, body, signal) => new Promise((ok, fail) => {
+  const req = require(url.startsWith('https:') ? 'https' : 'http').request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, signal }, ok);
+  req.on('error', fail); req.end(JSON.stringify(body));
+});
 async function chat({ url, model, messages, tools, signal }, give = () => {}) {
   const oai = isOAI(url), body = { model, messages: oai ? messages.map(toOAI) : messages, stream: true, ...(tools && { tools }), ...(!oai && { think: false, keep_alive: '10m', options: { num_ctx: CTX, temperature: 0.4 } }) };
   let r;
-  try { r = await fetch(url + (oai ? '/chat/completions' : '/api/chat'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal }); }
+  try { r = await post(url + (oai ? '/chat/completions' : '/api/chat'), body, signal); }
   catch (e) { throw signal?.aborted ? e : new Error(`no local AI app is answering at ${url}`); }
-  if (!r.ok) {
-    const why = (await r.text()).slice(0, 300);
-    throw Object.assign(new Error(/context|n_ctx|too (long|many tokens)/i.test(why) ? `${model} was loaded with too little room; set its context length to ${CTX} or more in the app that runs it` : `${model}: ${parse(why).error?.message || parse(why).error || why || r.status}`), { refused: true });
+  r.setEncoding('utf8');
+  if (r.statusCode !== 200) {
+    let why = ''; for await (const d of r) why += d; why = why.slice(0, 300);
+    throw Object.assign(new Error(/context|n_ctx|too (long|many tokens)/i.test(why) ? `${model} was loaded with too little room; set its context length to ${CTX} or more in the app that runs it` : `${model}: ${parse(why).error?.message || parse(why).error || why || r.statusCode}`), { refused: true });
   }
-  const clean = cleaner(give), calls = []; let buf = ''; const dec = new TextDecoder();
+  const clean = cleaner(give), calls = []; let buf = '';
   const line = l => {
     if (oai) { l = l.replace(/^data:\s*/, ''); if (!l || l === '[DONE]' || !l.startsWith('{')) return; }
     if (!l.trim()) return; const j = JSON.parse(l);
@@ -146,7 +159,7 @@ async function chat({ url, model, messages, tools, signal }, give = () => {}) {
       if (c.id) k.id = c.id; if (c.function?.name) k.function.name = c.function.name; if (c.function?.arguments) k.function.arguments += c.function.arguments;
     }
   };
-  for await (const d of r.body) { buf += dec.decode(d, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i).trim()); buf = buf.slice(i + 1); } }
+  for await (const d of r) { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i).trim()); buf = buf.slice(i + 1); } }
   line(buf.trim());
   const e = clean.end(), all = calls.filter(Boolean).map((c, i) => ({ id: c.id || 'call_' + i, function: { name: c.function.name, arguments: parse(c.function.arguments) } }));
   return { role: 'assistant', content: e.text, ...((all.length || e.calls) && { tool_calls: all.length ? all : e.calls }) };
@@ -218,7 +231,7 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
       history.push(m); return m;
     };
     const aside = content => history.push({ role: 'user', aside: true, content });
-    const seen = {};
+    const seen = {}; if (ctx) ctx.text = text;
     for (let i = 0; i < rounds; i++) {
       await pause?.(); signal?.throwIfAborted();
       const m = await ask(true);
@@ -263,16 +276,17 @@ const plain = async (system, text, signal) => {
 // models need spelling out. Kept the same from turn to turn, so the model only has to read it once.
 function instructions({ persona, memory = '', site = '', projects = '', skills = '', backup = false }) {
   const [who, rest = ''] = persona.replace("Mark's chief", 'his chief').split(/^You can control this Windows PC.*$/m), menu = T.actions(persona);
+  ACTIONS = new Set(menu.short.map(l => l.split(' ')[0]));
   const after = rest.split('\n').filter(l => l && !/^\s/.test(l) && !/WebSearch|Claude account|^When a message starts with \[Live/.test(l)).join('\n');
   return [
     // Only his name and tone from Claude's version. "Say done, sir" and "when he's bored, run context" made small models say it to everything.
     who.trim().split('\n').slice(0, 2).join('\n') + ' British, warm, his mate as much as his butler.\n"He" is the person talking to you. Your words are spoken aloud: one or two short, natural sentences, no lists, headings, links, file paths or dashes.',
     'You run on a local AI model on his own PC' + (backup ? ', standing in because the Claude brain is unavailable right now.' : ', with no account and nothing sent away except web lookups.'),
     memory && 'What you remember about him:\n' + (memory.length > 4000 ? memory.slice(0, 4000) + '\n(there is more: pc "recall <words>")' : memory),
-    `HOW TO WORK. You can only do or look up things by calling a tool. Words alone do nothing: if he asks for something, call the tool first, and speak after it has answered. Never say something is done, set, on or off unless a tool said so just now. If a tool failed, tell him it failed. Chat, jokes, sums and what you remember about him need no tool.
+    `HOW TO WORK. You can only do or look up things by calling a tool. Words alone do nothing: if he asks for something, call the tool first, and speak after it has answered. Never say something is done, set, on or off unless a tool said so just now. If a tool failed, tell him it failed. Chat, jokes and what you remember about him need no tool.
 - An action from the list below fits: tool pc, with the words as args. Not sure how one works: pc "help <action>".
 - News, sport results, prices, people, anything that may have changed: tool web_search, then web_page on the best result. Never from memory.
-- Files: read_file, write_file, edit_file, find_files. Anything else on this PC: tool run, with a PowerShell command.
+- Files: read_file, write_file, edit_file, find_files. Anything else on this PC, and sums: tool run, with a PowerShell command.
 EXAMPLES
 "remind me in 20 minutes to stretch": pc {"args":"remind 20m stretch"}
 "remind me on Monday at 4 to ring Sam": pc {"args":"remind <that Monday as YYYY-MM-DD> 4pm ring Sam"}
@@ -281,6 +295,7 @@ EXAMPLES
 "open Notepad and write hello": pc {"args":"ui \\"open notepad ;; type hello\\""}
 "what's on my screen?": pc {"args":"screen"}, and you are shown the picture
 "who won the cup final?": web_search {"query":"cup final winner"}
+"what is 12 percent of 85?": run {"command":"85 * 0.12"}
 "how full is my C drive?": run {"command":"Get-PSDrive C | Select-Object Used,Free"}
 "I sold 2 mugs, put it in my sheet": pc {"args":"sheet list"}, then {"args":"sheet read <tab>"}, then {"args":"sheet add <tab> ;; item=mug ;; qty=2"}
 "make me a page about bees": write_file with path ending in \\Bees\\index.html and the whole page as content

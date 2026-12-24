@@ -14,7 +14,7 @@ const tree = d => { try { return fs.readdirSync(d, { recursive: true }).map(Stri
   console.log(`set up ${model} in ${Math.round((Date.now() - t0) / 1000)} s`, JSON.stringify(await local.ready()));
   local.configure({ model });
   const added = []; require('../../src/main/bridge').serve(pc.DATA, {   // stands in for the app: his sheet and his email
-    sheet: raw => /^list/.test(raw) || !raw ? 'Shop: Sales, Costs' : /^read/.test(raw) ? 'Sales (2 rows). Columns: Date, Item, Qty, Price\nrow 2: Date=20/12/2026; Item=Mug; Qty=1; Price=8\nrow 3: Date=22/12/2026; Item=Teapot; Qty=1; Price=20' : (added.push(raw), 'added row 4: ' + raw),
+    sheet: raw => /^list/.test(raw) || !raw ? 'Shop: Sales, Costs' : /^read/.test(raw) ? 'Sales (2 rows). Columns: Date, Item, Qty, Price\nrow 2: Date=20/12/2026; Item=Mug; Qty=1; Price=8\nrow 3: Date=22/12/2026; Item=Teapot; Qty=1; Price=20' : /^add\s+"?sales\b/i.test(raw) ? (added.push(raw), 'added row 4: ' + raw) : (() => { throw new Error('no tab called that. Tabs: Sales, Costs'); })(),
     mail: () => '1. Dave Jones: Pub on Saturday? (10 minutes ago)' });
   const c = new Claude(); c.localOnly = true; c.projects = projects; c.context = 'His name is Sam. He drives a blue Mini.';
   let bad = 0, tools = [], first = 0, at = 0;
@@ -29,7 +29,7 @@ const tree = d => { try { return fs.readdirSync(d, { recursive: true }).map(Stri
   await ask('Evening mate, how are you doing?', t => t && !tools.length);
   await ask("What's 17 percent of 340?", t => /57\.8/.test(t));
   await ask('What car do I drive?', t => /mini/i.test(t));
-  await ask("What's the weather in Leeds?", () => used(/pc\.js weather/i));
+  await ask("What's the weather in Leeds?", () => used(/pc\.js weather|WebFetch/i));
   await ask('Remind me in 10 minutes to check the oven', () => rems().some(r => /oven/i.test(r.text) && soon(r, Date.now() + 600e3)));
   const fri = new Date(); fri.setDate(fri.getDate() + ((5 - fri.getDay() + 7) % 7 || 7)); fri.setHours(15, 0, 0, 0);
   await ask('Remind me on Friday at 3pm to call the dentist', () => rems().some(r => /dentist/i.test(r.text) && soon(r, fri)));

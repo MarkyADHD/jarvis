@@ -96,6 +96,12 @@ async function page(url, signal) {
   return t.slice(0, 7000) || 'the page has no text without a browser; try another result';
 }
 
+// "remind friday 3pm" repeats every Friday in pc.js. Small models write that when he means this Friday, so it becomes the date.
+const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const oneDay = (s, his = '') => /\b(every|each|weekly|\w+days)\b/i.test(his) ? s : s.replace(/^remind (?:on |next |this )?((?:sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:day)?)(?=\s)/i, (m, d) => { const t = new Date(); t.setDate(t.getDate() + ((DAYS.findIndex(x => x.startsWith(d.toLowerCase().slice(0, 3))) - t.getDay() + 7) % 7 || 7)); return 'remind ' + t.toLocaleDateString('sv'); });
+// The lines of a file most like the text he wanted to change, for when it was copied wrongly.
+const near = (body, old) => { const words = String(old || '').toLowerCase().match(/\w{3,}/g) || []; return body.split('\n').map(l => [words.filter(w => l.toLowerCase().includes(w)).length, l.trim().slice(0, 200)]).filter(x => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(x => x[1]).join('\n'); };
+
 // ---- files ----
 const SKIP = /^(node_modules|\.git|appdata|\$recycle\.bin|windows|\.venv|__pycache__)$/i;
 function find(folder, name = '', inside = '') {
@@ -136,7 +142,7 @@ async function use(name, a, ctx, signal) {
   };
   switch (name) {
     case 'pc': {
-      const args = String(a.args || '').trim().replace(/^node\s+src[\\/]tools[\\/]pc\.js\s*/, ''), argv = split(args), act = (argv[0] || '').toLowerCase();
+      const args = oneDay(String(a.args || '').trim().replace(/^node\s+src[\\/]tools[\\/]pc\.js\s*/, ''), ctx.text), argv = split(args), act = (argv[0] || '').toLowerCase();
       if (!act || act === 'help') return { text: (argv[1] && ctx.actions?.help(argv[1])) || ctx.actions?.short.join('\n') || 'no help here' };
       if (ctx.only && !ctx.only.includes(act.replace(/s$/, ''))) throw new Error('this job may only use: ' + ctx.only.join(', '));
       // Shutting down or going live: he has to have been asked, in his previous message, whatever the model makes of the rules.
@@ -171,7 +177,7 @@ async function use(name, a, ctx, signal) {
     }
     case 'edit_file': {
       const f = target(a.path), t = fs.readFileSync(f, 'utf8'), crlf = t.includes('\r\n'), lf = s => String(s ?? '').replace(/\r\n/g, '\n'), body = lf(t), n = a.old ? body.split(lf(a.old)).length - 1 : 0;
-      if (n !== 1) throw new Error(n ? `that text is in the file ${n} times; include more of what is around it` : 'that exact text is not in the file; read the file and copy it exactly');
+      if (n !== 1) throw new Error(n ? `that text is in the file ${n} times; include more of what is around it` : 'that exact text is not in the file; copy it exactly.' + (near(body, a.old) ? ' The closest lines are:\n' + near(body, a.old) : ''));
       const done = body.split(lf(a.old)).join(lf(a.new)); fs.writeFileSync(f, crlf ? done.replace(/\n/g, '\r\n') : done); return { text: 'changed ' + f };
     }
     case 'find_files': return { text: find(file(a.folder), a.name, a.text) };
@@ -185,4 +191,4 @@ async function use(name, a, ctx, signal) {
 const shown = (name, a) => name === 'pc' ? { name: 'Bash', input: { command: PC + (a.args || '') } } : name === 'run' ? { name: 'PowerShell', input: { command: a.command } }
   : name === 'web_search' ? { name: 'WebSearch', input: { query: a.query } } : name === 'web_page' ? { name: 'WebFetch', input: { url: a.url } }
   : { name: { write_file: 'Write', edit_file: 'Edit', read_file: 'Read' }[name] || 'Glob', input: { file_path: a.path, pattern: a.name || a.text } };
-module.exports = { psEnv, TOOLS, split, actions, forbidden, use, shown, text, ENGINES };
+module.exports = { oneDay, psEnv, TOOLS, split, actions, forbidden, use, shown, text, ENGINES };

@@ -95,7 +95,7 @@ What he downloads for you:
 | Graphics card with 24 GB | qwen3.5:27b | 17 GB |
 | Graphics card with 10 to 23 GB | qwen3.5:9b | 6.6 GB |
 | Graphics card with 6 to 9 GB, or 16 GB of RAM and no graphics card | qwen3.5:4b | 3.4 GB |
-| Anything smaller | qwen3.5:2b | 2.7 GB |
+| Anything smaller | qwen3.5:2b (often gets things wrong) | 2.7 GB |
 
 Because small models are easier to fool, Jarvis holds them to rules in code as well as in words: no touching antivirus, no
 wiping drives or your user folder, no commands or clicks in the same go as reading a web page, and shutting down needs your yes.

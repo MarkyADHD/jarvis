@@ -11,7 +11,7 @@ function pick(vram, ram) {
   if (m) return { ...m, speed: 'It should answer quickly on your graphics card.' };
   // No graphics card worth using: the processor does it, so smaller is kinder.
   return ram >= 15 ? { ...SIZES[2], speed: "It will run on your processor, not a graphics card, so expect to wait for answers, longest for the first one." }
-    : { ...SIZES[3], speed: ram >= 7 ? 'This PC is on the light side, so it gets the small model: slow, and good for simple requests only.' : 'This PC has very little memory. It may be too slow to be worth it.' };
+    : { ...SIZES[3], speed: ram >= 7 ? 'This PC is on the light side, so it gets the small model: slow, for simple requests only, and it often gets things wrong.' : 'This PC has very little memory. It may be too slow to be worth it.' };
 }
 const ps = (cmd, ms = 15000) => new Promise(res => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true, timeout: ms, env: psEnv() }, (e, out) => res(e ? '' : String(out).trim())));
 // Graphics memory in GB, from the driver's own registry entry: Windows' usual answer stops counting at 4 GB.

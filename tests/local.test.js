@@ -133,6 +133,15 @@ test('an ongoing job runs on the local model, kept to its own folder when nothin
   } finally { s.close(); }
 });
 
+test('near misses are understood: an action typed into PowerShell, or written out like the examples', async () => {
+  local.instructions({ persona: PERSONA });
+  const s = await server([[['run', { command: 'help weather' }]], [['run', { command: 'note bogus' }]], 'pc note bogus', '"make a note": pc {"args":"note bogus"}', 'No luck, sir.']), r = await run(s, 'hi');
+  assert.deepEqual(r.tools.map(t => t.name), ['PowerShell', 'Bash', 'Bash', 'Bash']); assert.match(r.out, /No luck/);
+  const m = /^remind (\S+) 3pm tea$/.exec(T.oneDay('remind Fri 3pm tea', 'remind me on Friday'))[1]; assert.equal(new Date(m + 'T12:00').getDay(), 5); assert.ok(new Date(m + 'T23:59') > new Date());
+  assert.equal(T.oneDay('remind friday 3pm tea', 'every Friday'), 'remind friday 3pm tea'); assert.equal(T.oneDay('remind mon,wed 15:00 tea', 'x'), 'remind mon,wed 15:00 tea');
+  await assert.rejects(T.use('edit_file', { path: 'a.html', old: '<h1>Handle with care</h1>', new: '' }, { cwd: (() => { const d = tmp(); fs.writeFileSync(path.join(d, 'a.html'), 'x\n<h1 class="t">Handle With Care</h1>'); return d; })() }), /closest lines are:\n<h1 class/);
+});
+
 test('a job allowed only his sheets gets the sheet actions and no others', async () => {
   await assert.rejects(T.use('pc', { args: 'power sleep' }, { root, cwd: '.', only: ['sheet'] }), /may only use: sheet/);
   const dir = tmp(), s = await server(['Nothing to add, sir.']), jobs = new Jobs(path.join(dir, 'data'), path.join(dir, 'work'), { local: () => true });
