@@ -66,7 +66,12 @@ class Hands {
         const t = await this.ask('text').catch(() => ''); return t ? `${r}\nWords on screen (click works on these too):\n${t}` : r;
       }
       case 'look': await this.ask('look', this.pic); return 'picture of the window in front saved: temp_screenshots/jarvis_screen.png (Read it, then: click at <x> <y>, in thousandths across and down the picture)';
-      case 'close': case 'type': return this.ask(v, v === 'type' ? rest : arg);
+      case 'close': return this.ask(v, arg);
+      case 'type': {   // in pieces, so Stop works halfway and a long text never hits ask()'s time limit
+        const gen = this.gen; let r; const parts = rest.match(/[^]{1,200}/g) || [''];
+        for (let i = 0; i < parts.length; i++) { if (gen !== this.gen) throw new Error('stopped by him, only part of the text is typed'); r = await this.ask(i ? 'typemore' : 'type', parts[i]); }
+        return r;
+      }
       case 'windows': return this.ask('windows');
       case 'desktop': return this.ask('desktop');
       case 'key': await this.ask('combo', pc.comboCodes(arg)); return `pressed ${arg}`;
