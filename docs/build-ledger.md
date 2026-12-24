@@ -192,3 +192,10 @@ Tested: npm test (1 new); the real Claude Code CLI with a scripted local API and
 - An open Start menu or search box is shut with Esc before switching windows.
 - An invisible helper window of an app in front (seen once in the Windows test, 100 s of failed clicks) is no longer taken for the app: its real window is used.
 Tested: npm test and the Windows desktop job. NOT tested on Marky's PC.
+
+## Pictures on a local model (3.9.0, 2026-12-24)
+Marky's reminder that people run Jarvis without Claude. Before: a text-only local model could be sent a camera picture it never saw and make something up, a picture stayed in the conversation for every later turn, and `camera look` / `screen` told the local brain to use a Read tool it doesn't have.
+- `src/main/local.js` now asks whether the model can see (Ollama `/api/show`, LM Studio `/api/v0/models`, llama.cpp `/props`; any other server gets one yellow-over-purple test picture). If his pick can't and Ollama has `qwen2.5vl:7b`, that one answers. If nothing can, he says so and how to fix it, without asking the model.
+- Pictures from `camera look` and `screen` are handed straight to the model. A picture is only sent on the turn it belongs to.
+- Someone who chose a local model no longer hears "Claude isn't answering" when it's the local app that is down.
+Tested: npm test (tests/eyes.test.js, stand-in servers for each kind). NOT tested: a real local model, so how good its answers are is unknown.

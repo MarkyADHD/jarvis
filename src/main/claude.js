@@ -201,7 +201,7 @@ class Claude extends EventEmitter {
       out = await require('./local').turn({ text, imgs, system, history: this.localHistory, cwd: this.cwd || ROOT, primary: this.localOnly }, (ev, p) => gen === this.gen && this.emit(ev, p));
       if (announce) out = announce + ' ' + out;
     } catch (e) {
-      out = announce === SIGNED_OUT ? SIGNED_OUT.replace(/, so .*$/, '.') : "Sorry boss, my brain's offline. Claude isn't answering and the local backup won't start, but the HUD buttons still work.";
+      out = announce === SIGNED_OUT ? SIGNED_OUT.replace(/, so .*$/, '.') : this.localOnly ? "Sorry boss, my local model isn't answering. Check its app is running and the model is still there, or pick another in Settings." : "Sorry boss, my brain's offline. Claude isn't answering and the local backup won't start, but the HUD buttons still work.";
       console.log('[jarvis] local brain failed:', e.message);
     }
     if (gen !== this.gen) return;   // cancelled meanwhile
