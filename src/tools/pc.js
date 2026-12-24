@@ -386,6 +386,8 @@ function run(action, arg = '') {
       if (sub === 'site') { if (!require('fs').existsSync(rest)) throw new Error('folder not found: ' + rest); v.done('Business', 'website folder'); v.add('business', 9, 'Website folder: ' + require('path').resolve(rest)); return 'website folder saved; restart-app so I can edit it'; }
       return ['Business', 'Goals', 'Tasks'].map(n => v.recall(n)).join('\n');
     }
+    case 'job': case 'jobs':              // ongoing jobs he does by himself (src/main/jobs.js); the app owns the list
+      return require('../main/bridge').call(DATA, 'job', [raw]);
     case 'context':                       // read-only snapshot of recent games, projects and time of day, for suggestions
       return require('./context').context(steamGames);
     case 'recall': {                      // pull a vault note by name, or every memory matching the words
@@ -515,12 +517,22 @@ function run(action, arg = '') {
       return JSON.stringify({ host: os.hostname(), cpu: os.cpus()[0]?.model.trim(), cores: os.cpus().length,
         ramGB: +(os.totalmem() / 2 ** 30).toFixed(1), freeGB: +(os.freemem() / 2 ** 30).toFixed(1), uptimeH: +(os.uptime() / 3600).toFixed(1) });
     default:
-      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, clipboard, power, update, twitch, discord, hands, business, context, health, doctor, lock, info');
+      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, briefing, weather, time, define, iss, news, convert, map, window, ui, clipboard, power, update, twitch, discord, hands, business, job, context, health, doctor, lock, info');
   }
 }
 
-module.exports = { run, openApp, comboCodes, VK, APPS, whenMs, whenAt, DATA, findApp };
+module.exports = { run, openApp, comboCodes, VK, APPS, whenMs, whenAt, parseDays, DATA, findApp };
+// Run by one of his ongoing jobs, not by him: it can't change jobs or restart things, and it keeps off the screen, sound
+// and keyboard while he is using the PC.
+const NOT_JOB = ['job', 'jobs', 'power', 'update', 'lock', 'doctor'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
+async function asJob(action, arg) {
+  if (NOT_JOB.includes(action)) throw new Error(`${action} is not available to an ongoing job; ask him in your report`);
+  if (!SCREEN.includes(action)) return run(action, arg);
+  const br = require('../main/bridge');
+  if (!(await br.call(DATA, 'job.away'))) throw new Error('he is using the PC, so nothing on screen right now; find another way or leave it for next time');
+  try { return await run(action, arg); } finally { await br.call(DATA, 'job.touched').catch(() => {}); }
+}
 if (require.main === module) {
-  Promise.resolve().then(() => run(process.argv[2], process.argv.slice(3).join(' ')))
+  Promise.resolve().then(() => (process.env.JARVIS_JOB ? asJob : run)(process.argv[2], process.argv.slice(3).join(' ')))
     .then(r => console.log(r), e => { console.error(e.message); process.exit(1); });
 }

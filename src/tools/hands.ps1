@@ -28,6 +28,23 @@ public static class Hands {
   [DllImport("user32.dll")] static extern void mouse_event(int f, int x, int y, int d, IntPtr e);
   [DllImport("user32.dll")] static extern void keybd_event(byte v, byte s, int f, IntPtr e);
   [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] i, int size);
+  [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
+  [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+  [StructLayout(LayoutKind.Sequential)] struct MON { public int size; public RECT all; public RECT work; public int flags; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, int f);
+  [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MON i);
+  // A full-screen game, film or presentation in front? Windows' own answer first (2, 3, 4), but it can be masked by other
+  // states (6, "quiet time", on a new PC), so also: does the front window, one without a title bar, cover its whole screen?
+  public static bool Gaming() {
+    int s; if (SHQueryUserNotificationState(out s) == 0 && s >= 2 && s <= 4) return true;
+    var h = GetForegroundWindow(); int pid; GetWindowThreadProcessId(h, out pid);
+    if (h == IntPtr.Zero || pid == me || (GetWindowLong(h, -16) & 0xC00000) == 0xC00000) return false;
+    string p = ""; try { p = Process.GetProcessById(pid).ProcessName; } catch { } if (Shell.IsMatch(p)) return false;   // the desktop itself, the lock screen
+    RECT r; var m = new MON(); m.size = Marshal.SizeOf(typeof(MON));
+    if (!GetWindowRect(h, out r) || !GetMonitorInfo(MonitorFromWindow(h, 2), ref m)) throw new Exception("Windows did not say");
+    return r.L <= m.all.L && r.T <= m.all.T && r.R >= m.all.R && r.B >= m.all.B;
+  }
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT v, int n);
   [DllImport("user32.dll")] static extern uint MapVirtualKey(uint v, uint kind);
@@ -256,6 +273,7 @@ while ($null -ne ($line = $stdin.ReadLine())) {
     $a = $q.a
     $r = switch ($q.op) {
       'windows' { [Hands]::List() }
+      'gaming' { [Hands]::Gaming() }
       'focus' { [Hands]::Focus([string]$a) }
       'close' { [Hands]::Close([string]$a) }
       'keys' { [Hands]::Keys([int[]]$a) }

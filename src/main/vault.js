@@ -54,10 +54,13 @@ function done(kind, q) {
 // Business manager: the site folder he pointed Jarvis at, from "- [n] Website folder: <path>" in Business.md.
 const website = () => (/Website folder: (.+)$/m.exec(read('Business')) || [])[1]?.trim() || null;
 
+// Everything about his business, for the ongoing jobs (jobs.js): not the rest of his memories.
+const business = () => ['Business', 'Goals', 'Tasks'].map(n => read(n).trim()).filter(Boolean).join('\n\n');
+
 // Boot context: Index.md + the most important bullets + what other notes exist.
 function boot(limit = 40) {
   const top = all().sort((a, b) => b.importance - a.importance).slice(0, limit).map(m => `- ${m.text}`).join('\n');
-  const biz = ['Business', 'Goals', 'Tasks'].map(n => read(n).trim()).filter(Boolean).join('\n\n');
+  const biz = business();
   return [read('Index').trim(), top, biz && 'His business (profile, goals, open tasks):\n' + biz, `Other notes in the vault (pull one with pc.js recall <note>): ${notes().filter(n => n !== 'Index').join(', ')}`]
     .filter(Boolean).join('\n\n');
 }
@@ -78,7 +81,7 @@ function migrate(jsonl) {
 // The app reads the vault through here, never directly: the work happens in a child process with a time limit, so a dying
 // drive can't freeze Jarvis (23 Dec 2026: E: threw hardware errors and he hung until Windows closed him). The last good
 // copy is kept in dataDir and used whenever the drive is missing, broken or slow.
-const EMPTY = { all: [], boot: '', website: null };
+const EMPTY = { all: [], boot: '', website: null, business: '' };
 const cached = dataDir => { try { return { ...EMPTY, ...JSON.parse(fs.readFileSync(path.join(dataDir, 'vault-cache.json'), 'utf8')) }; } catch { return { ...EMPTY }; } };
 // One vault job in a child process. Own timer, not just execFile's: a process stuck on a bad disk can't be killed until
 // the disk answers. Rejects on failure or no answer.
@@ -130,7 +133,7 @@ async function moveTo(dataDir, to, ms = 30000) {
   catch (e) { return { ...(await run(['--seed', dataDir, to], ms)), error: e.message }; }
 }
 
-module.exports = { DIR, ROOT, root, all, add, recall, boot, migrate, done, website, cached, snapshot, merge, moveTo };
+module.exports = { DIR, ROOT, root, all, add, recall, boot, migrate, done, website, business, cached, snapshot, merge, moveTo };
 
 const [cmd, a, b] = process.argv.slice(2), isMain = require.main === module;
 if (isMain && cmd === '--snapshot') {
@@ -139,7 +142,7 @@ if (isMain && cmd === '--snapshot') {
   migrate(path.join(a, 'memories.jsonl'));
   // Throws if any note can't be read, so a half-dead drive never overwrites the good copy with blanks.
   for (const f of fs.readdirSync(DIR)) if (f.endsWith('.md')) fs.readFileSync(path.join(DIR, f));
-  process.stdout.write(JSON.stringify({ all: all(), boot: boot(), website: website() }));
+  process.stdout.write(JSON.stringify({ all: all(), boot: boot(), website: website(), business: business() }));
 } else if (isMain && cmd === '--merge') process.stdout.write(JSON.stringify({ notes: merge(a, b) }));
 else if (isMain && cmd === '--seed') { seed(cached(a).all, path.join(b, 'Vault')); process.stdout.write(JSON.stringify({ seeded: cached(a).all.length })); }
 else if (require.main === module) {   // self-check: node src/main/vault.js
