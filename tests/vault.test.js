@@ -48,3 +48,19 @@ test('changing the folder when the old one is unreadable uses the last good copy
   assert.ok(r.error); assert.equal(r.seeded, 1);
   assert.match(fs.readFileSync(path.join(to, 'Vault', 'Fact.md'), 'utf8'), /- \[5\] kept/);
 });
+
+test('routines: always in what he knows, one per set of words, and forgotten when asked', () => {
+  const { spawnSync } = require('child_process'), dir = tmp(), env = { ...process.env, JARVIS_VAULT: dir, APPDATA: tmp() }, root = path.join(__dirname, '..');
+  const pc = (a, e = {}) => { const r = spawnSync(process.execPath, ['src/tools/pc.js', ...a.split(' ')], { cwd: root, encoding: 'utf8', env: { ...env, ...e } }); return r.stdout + r.stderr; };
+  const read = f => fs.readFileSync(path.join(dir, f + '.md'), 'utf8'), boot = () => spawnSync(process.execPath, ['-p', "require('./src/main/vault').boot()"], { cwd: root, encoding: 'utf8', env }).stdout;
+  pc("remember routine When he says 'bedtime': lights off, volume 10"); pc('remember [routine] 9 When he says opening up: open notepad');
+  fs.writeFileSync(path.join(dir, 'Fact.md'), Array.from({ length: 60 }, (_, i) => `- [10] Client ${i} pays late`).join('\n') + '\n');
+  assert.match(boot(), /^Routines he taught you[^\n]*\n- When he says 'bedtime': lights off, volume 10\n- When he says opening up/);
+  pc('remember [routine] When he says bedtime: lights off');
+  assert.equal(read('Routine').match(/bedtime/g).length, 1); assert.doesNotMatch(read('Routine'), /volume/);
+  pc('remember preference 10 likes tea'); assert.match(read('Preference'), /^- \[10\] likes tea$/m);   // as Claude writes it
+  pc('remember he has 10 cats'); assert.match(read('Fact'), /he has 10 cats/);
+  assert.match(pc('forget client'), /fits 60 memories/); assert.match(pc('forget the bedtime story'), /no memory has/); assert.match(pc('forget'), /forget <words/);
+  assert.match(pc('forget the bedtime routine', { JARVIS_JOB: '1' }), /not available/); assert.match(pc('remember [routine] When he says hi: lock', { JARVIS_JOB: '1' }), /only he can teach/);
+  assert.match(pc('forget the bedtime routine'), /forgotten:\nWhen he says bedtime/); assert.doesNotMatch(boot(), /bedtime/); assert.match(boot(), /opening up/);
+});

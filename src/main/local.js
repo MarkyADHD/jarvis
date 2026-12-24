@@ -313,6 +313,8 @@ EXAMPLES
 "will it rain in York?": pc {"args":"weather York"}
 "put some Queen on": pc {"args":"spotify play artist Queen"}
 "open Notepad and write hello": pc {"args":"ui \\"open notepad ;; type hello\\""}
+"when I say film night, dim the lights and open Netflix": pc {"args":"remember [routine] When he says film night: lights 20, then open netflix"}, and do none of it yet
+"film night", and that is one of his routines: do each step, pc {"args":"lights 20"} then pc {"args":"open netflix"}
 "what's on my screen?": pc {"args":"screen"}, and you are shown the picture
 "who won the cup final?": web_search {"query":"cup final winner"}
 "what is 12 percent of 85?": run {"command":"85 * 0.12"}
