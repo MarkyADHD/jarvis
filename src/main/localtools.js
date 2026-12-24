@@ -46,6 +46,8 @@ function forbidden(cmd) {
 
 const exec = (bin, args, o, signal) => new Promise(res => execFile(bin, args, { timeout: 120000, windowsHide: true, maxBuffer: 8 << 20, signal, ...o },
   (err, out, se) => res({ ok: !err, text: (String(out || '').trim() || String(se || '').trim() || (err ? (err.killed ? 'gave up after 2 minutes' : err.message) : 'done')) })));
+// Started from PowerShell 7, its module folders come along and break Windows' own PowerShell (no Get-AuthenticodeSignature, for one).
+const psEnv = () => { const e = { ...process.env }; for (const k of Object.keys(e)) if (/^psmodulepath$/i.test(k)) delete e[k]; return e; };
 const shell = (cmd, o, signal) => process.platform === 'win32'
   ? exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-OutputFormat', 'Text', '-ExecutionPolicy', 'Bypass', '-EncodedCommand',   // encoded: quotes survive as written
     Buffer.from("$ProgressPreference='SilentlyContinue';[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + cmd, 'utf16le').toString('base64')], o, signal)
@@ -148,7 +150,7 @@ async function use(name, a, ctx, signal) {
     case 'run': {
       const cmd = String(a.command || ''), no = forbidden(cmd);
       if (no) throw new Error(no); if (ctx.web) throw new Error(FROM_WEB);
-      const r = await shell(cmd, { cwd: ctx.cwd, env: { ...process.env, ...(ctx.job && { JARVIS_JOB: ctx.job }) } }, signal);
+      const r = await shell(cmd, { cwd: ctx.cwd, env: { ...psEnv(), ...(ctx.job && { JARVIS_JOB: ctx.job }) } }, signal);
       if (!r.ok) throw new Error(r.text.slice(0, 1500)); return { text: r.text };
     }
     case 'read_file': {
@@ -180,4 +182,4 @@ async function use(name, a, ctx, signal) {
 const shown = (name, a) => name === 'pc' ? { name: 'Bash', input: { command: PC + (a.args || '') } } : name === 'run' ? { name: 'PowerShell', input: { command: a.command } }
   : name === 'web_search' ? { name: 'WebSearch', input: { query: a.query } } : name === 'web_page' ? { name: 'WebFetch', input: { url: a.url } }
   : { name: { write_file: 'Write', edit_file: 'Edit', read_file: 'Read' }[name] || 'Glob', input: { file_path: a.path, pattern: a.name || a.text } };
-module.exports = { TOOLS, split, actions, forbidden, use, shown, text, ENGINES };
+module.exports = { psEnv, TOOLS, split, actions, forbidden, use, shown, text, ENGINES };

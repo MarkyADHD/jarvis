@@ -323,12 +323,12 @@ app.whenReady().then(() => {
   const setup = require('./localsetup');
   ipcMain.handle('brain:plan', () => setup.plan());
   ipcMain.handle('brain:setup', async e => {
-    if (!e.sender) return { error: 'Do this on the PC, not the phone.' };
+    if (!e.sender) return send('brain-setup', { error: 'do this on the PC, not the phone' });
     try {
-      const model = await setup.install(p => send('brain-setup', p)), next = { ...readSet(), localUrl: '', localModel: model, ...(noClaude && { brain: 'local' }) };
+      const model = await setup.install(p => send('brain-setup', p)), next = { ...readSet(), localUrl: require('./local').OLLAMA, localModel: model, ...(noClaude && { brain: 'local' }) };
       fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); applySet(next);
-      return { ok: true, model };
-    } catch (x) { recoverLog('local brain setup: ' + x.message); return { error: x.message }; }
+      send('brain-setup', { model });   // as an event: the HUD may have reloaded since the button was pressed
+    } catch (x) { recoverLog('local brain setup: ' + x.message); send('brain-setup', { error: x.message }); }
   });
   ipcMain.handle('status', async () => ({ brain: await brainState(), claude: await claude.statusAsync(), memories: (await (memJob || mem)).all.length, work: work() }));
   // Stall detector (seen 2026-11-04: window fine, IPC fine, but every timer dead for hours: no reminders, no bridge, no

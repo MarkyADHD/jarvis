@@ -538,13 +538,14 @@ const Brain = (() => {
     $('bPlan').textContent = p.now === p.model ? `Already set up, with ${p.model}.` : `Downloads ${p.app ? '' : 'Ollama (a free app that runs AI models) and '}the model ${p.model}, ${p.gb} GB. ${p.speed}` + (p.room < p.need ? ` It needs ${p.need} GB free and you have ${p.room} GB.` : '');
     $('bGo').disabled = p.room < p.need || p.now === p.model; if (p.busy) { busy = true; $('bGo').disabled = true; say('Already on it.'); }
   }
-  $('bGo').onclick = async () => {
-    busy = true; $('bGo').disabled = true; say('Starting. You can close this and carry on; he will tell you when it is done.'); bar(0);
-    const r = await jarvis.brainSetup(); busy = false; bar(null);
-    if (r.error) { $('bGo').disabled = false; say('That did not work: ' + r.error, true); if (m.hidden) add('err', 'Setting up my local brain did not work: ' + r.error); return; }
-    await again(); say('Done. He is ready.'); $('bPlan').textContent = `Set up with ${r.model}.`; const t = S.status.brain.kind === 'local' ? 'My brain is in, sir. Ask me something.' : 'My local backup brain is ready, sir.'; add('jarvis', t); if (voiceOn) jarvis.say(t);
-  };
-  jarvis.onBrainSetup(p => { say(p.text + (p.pct ? `, ${Math.floor(p.pct)}%` : '')); bar(p.pct); });
+  $('bGo').onclick = () => { busy = true; $('bGo').disabled = true; say('Starting. You can close this and carry on; he will tell you when it is done.'); bar(0); jarvis.brainSetup(); };
+  jarvis.onBrainSetup(async p => {
+    if (p.text) { busy = true; say(p.text + (p.pct ? `, ${Math.floor(p.pct)}%` : '')); return bar(p.pct); }
+    busy = false; bar(null);
+    if (p.error) { $('bGo').disabled = false; say('That did not work: ' + p.error, true); if (m.hidden) add('err', 'Setting up my local brain did not work: ' + p.error); return; }
+    await again(); say('Done. He is ready.'); $('bPlan').textContent = `Set up with ${p.model}.`;
+    const t = S.status.brain.kind === 'local' ? 'My brain is in, sir. Ask me something.' : 'My local backup brain is ready, sir.'; add('jarvis', t); if (voiceOn) jarvis.say(t);
+  });
   $('bCheck').onclick = async () => { say('Looking for Claude...'); const b = await again(); say(b.kind === 'claude' ? 'Claude is linked.' : 'No Claude Code on this PC yet. If you have just installed it, quit Jarvis from the tray and start him again.', b.kind !== 'claude'); };
   $('bClose').onclick = () => { m.hidden = true; }; m.onclick = e => { if (e.target === m) m.hidden = true; };
   addEventListener('keydown', e => { if (e.key === 'Escape') m.hidden = true; });
