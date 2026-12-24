@@ -370,6 +370,9 @@ function run(action, arg = '') {
       execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true });
       return 'screenshot saved: temp_screenshots/jarvis_screen.png (use the Read tool on it to look)';
     }
+    case 'camera':                        // camera mode on the HUD he last spoke from; 'look' saves one still for Claude to Read
+      if (!/^(on|off|look)$/.test(raw)) throw new Error('camera: look | on | off');
+      return require('../main/bridge').call(DATA, 'camera', [raw]);
     case 'remember': {                    // adds to the app's memory core (shown in the HUD, fed to Claude on next start)
       const m = /^(?:\[(\w+)\]\s*)?(?:(\d{1,2})\s+)?(.+)$/s.exec(raw);
       if (!m || m[3].trim().length < 3) throw new Error('remember [kind] [importance 1-10] <fact>');
@@ -527,6 +530,7 @@ module.exports = { run, openApp, comboCodes, VK, APPS, whenMs, whenAt, parseDays
 const NOT_JOB = ['job', 'jobs', 'power', 'update', 'lock', 'doctor'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
 async function asJob(action, arg) {
   if (NOT_JOB.includes(action)) throw new Error(`${action} is not available to an ongoing job; ask him in your report`);
+  if (action === 'camera') throw new Error('jobs never use the camera');
   if (!SCREEN.includes(action)) return run(action, arg);
   const br = require('../main/bridge');
   if (!(await br.call(DATA, 'job.away'))) throw new Error('he is using the PC, so nothing on screen right now; find another way or leave it for next time');
