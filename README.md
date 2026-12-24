@@ -12,6 +12,8 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 **[Download the latest version](../../releases/latest)** or see [what you'll need](#what-youll-need) first.
 
+**[❤️ Support me](#support-me)** if you'd like to help keep Jarvis going.
+
 *Every picture here is the real interface showing made-up sample data.*
 
 ## New in 3.3: the end of year update
@@ -185,17 +187,22 @@ DPAPI. Memory is a folder of plain text notes you can read yourself, in `C:\User
 
 Say "open the board" and Jarvis starts **[barehands](https://github.com/jaredrhod/barehands)** by **Jared Rhodenizer** (@jaredrhod): move glass cards, notes, images and 3D models around your webcam feed with your bare hands. Jarvis can put things on the board for you (`pc.js hands`), and its ring shows when Jarvis is thinking. It lives unmodified in `barehands/` as a separate program under its own license, **AGPL-3.0-or-later** (see `barehands/LICENSE`); the rest of Jarvis stays MIT. Needs Python 3 and Chrome with a webcam.
 
-## Credits & Support
+## Support me
+
+It costs a lot of money to keep running Jarvis and updating him, and Claude is expensive. If you'd like to support the project,
+you can do it here:
+
+**[❤️ streamelements.com/markyadhd/tip](https://streamelements.com/markyadhd/tip)**
+
+There's also [buymeacoffee.com/markyadhd](https://buymeacoffee.com/markyadhd). Entirely optional, always appreciated, never required.
+
+## Credits & Help
 
 Created by **MarkyADHD**. Tested by **TreeLoc**, right alongside him -- a huge amount of what works today
 only works because of that.
 
 Need help, found a bug, or just want to hang out with other people running Jarvis?
 **[discord.gg/marky](https://discord.gg/marky)**
-
-If Jarvis has been useful to you and you'd like to support the project,
-**[buymeacoffee.com/markyadhd](https://buymeacoffee.com/markyadhd)** -- entirely optional, always
-appreciated, never required.
 
 Jarvis's memory system was built drawing on ideas from Jared Rhodenizer's own open-source AI-assistant stack
 ([github.com/jaredrhod](https://github.com/jaredrhod)) -- credit where it's due.
