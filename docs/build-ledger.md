@@ -277,3 +277,12 @@ Google Sheets was built in from 3.8.0 to 3.13.0 (a Claude route and a script rou
 - Chat now starts Claude with `--strict-mcp-config`, as jobs already did: connectors on his claude.ai account are not usable here, and seeing them invites an answer about missing permissions instead of the offer.
 - Left from an earlier version: a saved sheet link (`sheets.secret`) is ignored, and a job that had the `sheets` permission runs without it. The script someone pasted into their own sheet stays there until they remove it (Extensions > Apps Script).
 Tested: npm test (1 new, a job with the old permission); the real Claude Code CLI, started with Jarvis's own arguments, no longer loads extra servers in chat; the whole app on Linux with a saved sheet link and an old job left over. NOT tested: a real brain making the offer for a sheet.
+
+## 2026-12-24: Settings screen tidied
+
+Marky: "settings tab looks a bit messy, lets make it look cleaner". One list of about 30 rows became five sections (General, Voice, Behaviour, Brain, Connections), one shown at a time.
+- On/off settings are real switches (`role="switch"`, state in `aria-checked`). Each account is one line with Connected / Not connected and opens to its fields.
+- The message line and Save sit in a footer that is always in view; Save shows only once a field that needs it has been edited.
+- Fixed on the way: flipping a switch wiped anything typed but not saved; "Speaks up first" was squashed under its own description; "Buzz this phone" showed on the PC, where it does nothing.
+- Every setting is still there, and what is saved has not changed.
+Tested: npm test; the real page in Chromium with made-up settings, all five sections on desktop (both themes) and phone size, nothing cut off, typing kept when a switch is flipped, Save sends the same fields. NOT tested: the installed app on Windows, a real phone, connecting a real account.

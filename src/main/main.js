@@ -605,7 +605,7 @@ app.whenReady().then(() => {
     'convo': on => { send('ui', on ? 'convo-on' : 'convo-off'); return on ? 'conversation mode is on' : 'conversation mode is off'; },
     'camera': camera,
     'phone': async text => {
-      if (!push.on) throw new Error('no phone is hooked up yet. He opens Jarvis on his phone, then Settings > Buzz this phone');
+      if (!push.on) throw new Error('no phone is hooked up yet. He opens Jarvis on his phone, then Settings > Behaviour > Buzz this phone');
       if (!await push.send('Jarvis', text)) throw new Error('his phone could not be reached'); return 'sent to his phone';
     },
     'mail': raw => mail.run(raw),

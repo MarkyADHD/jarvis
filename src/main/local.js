@@ -53,7 +53,7 @@ async function sees(url, model) {
   known.set(key, !!yes); return !!yes;
 }
 const blind = who => `I can't see pictures with the local model I'm running on, sir, so I won't guess. ` + (isOAI(who.url)
-  ? 'Load one that can see in your local AI app, then pick it in Settings under Local model.' : `To give me eyes, open a terminal and type: ollama pull ${VISION}`);
+  ? 'Load one that can see in your local AI app, then pick it in Settings under Brain.' : `To give me eyes, open a terminal and type: ollama pull ${VISION}`);
 // Every model the local AI apps on this PC report, as [{ url, model, tools, vision }]. extra = one more server URL to ask.
 async function models(extra) {
   const urls = [...new Set([...KNOWN, cfg.url, extra].filter(u => /^https?:\/\//.test(u || '')).map(u => u.replace(/\/+$/, '')))];
