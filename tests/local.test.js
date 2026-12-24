@@ -89,6 +89,8 @@ test('the lines it cannot cross, whatever the model says', async () => {
   await assert.rejects(T.use('run', { command: 'echo hi' }, ctx), /same go as reading web pages/); await assert.rejects(T.use('pc', { args: 'ui "open powershell"' }, ctx), /same go/);
   await assert.rejects(T.use('write_file', { path: path.join(ctx.cwd, 'evil.cmd'), content: 'x' }, ctx), /only save into/);
   await assert.rejects(T.use('web_page', { url: 'http://192.168.0.1/' }, { cwd: '.' }), /his own network/);
+  const by = {}; for (const command of ['Stop-Computer -Force', 'shutdown /s /t 0']) await assert.rejects(T.use('run', { command }, { cwd: '.', asked: by, turn: 1 }), /ask him if he is sure about "power shutdown"/);
+  await assert.rejects(T.use('run', { command: 'Restart-Computer' }, { cwd: '.', job: 'x' }), /may not turn/);
   const asked = {}; const shut = turn => T.use('pc', { args: 'power shutdown' }, { root, cwd: '.', asked, turn });   // needs his yes in between
   await assert.rejects(shut(1), /ask him if he is sure/); await assert.rejects(shut(1), /ask him if he is sure/); await assert.rejects(shut(5), /ask him if he is sure/);
 });
