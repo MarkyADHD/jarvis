@@ -263,3 +263,18 @@ NOT tested: a real graphics card, the 27b model, a real voice conversation with 
 ## Looked like he kept restarting (3.11.1, 2026-12-24)
 Marky: "as soon as my pc booted he kept restarting". The app never restarted: the black-screen safety net reloads the HUD 15 and 45 s after a PC boot (and on a display change, waking up, or a frozen screen), and every reload replayed the start-up screen and "Welcome back, sir". A reload in the same window now comes straight back without them; the safety net itself is unchanged. Marky's hud-recovery.log could not be read, so which of those reloads he saw is worked out from the code and the times.
 Tested: npm test; the real HUD in Chromium, before and after (start-up screen and welcome on each reload before, neither after); a new check in `tests/windows/app.js`. NOT tested: a real boot on Marky's PC.
+
+## Easier Nanoleaf pairing (3.12.0, 2026-12-24)
+Marky: "can we make nanoleaf pairing easier as well?" It needed the panels' IP typed in, then Pair within 30 seconds of holding the button.
+- Now: press Pair (PC or phone page) or say "pair my Nanoleaf", then hold the power button until it flashes. `nanoleaf.js` finds the panels (port 16021 on the PC's own networks) and asks every second for up to 55 s, so the order doesn't matter. By voice the app itself says what to hold, so it works on every brain (`pc.js nanoleaf pair`).
+- If the router gives the panels a new address, the next command finds them again by the saved token and saves the new address. The IP box stays as an optional override.
+- ponytail: one Nanoleaf at a time (the last one paired); only the /24 around the PC is searched.
+Tested: tests/nanoleaf.test.js and the whole app on Linux (Settings button and `pc.js` route) against a pretend Nanoleaf. NOT tested: real panels.
+
+## Builds his own tools (3.12.0, 2026-12-24)
+Marky: when Jarvis lacks a tool he should ask "would you like me to build that into me?" and do it on a yes.
+- `owntools.js` + `pc.js tool new|check|key|list|remove`. A tool is one Node file in `%APPDATA%\jarvis\data\tools`, outside the app folder, so updates never overwrite it or get blocked by it. It then works as an ordinary `pc.js` action, on Claude, local models and ongoing jobs.
+- A new or changed tool is a draft until `tool check` has run it; a fix that fails leaves the working one in place, and the last version is kept as `.js.old`. Built-in actions always win over a tool with the same name.
+- Keys: `tool key` opens a box in the app; stored with Windows encryption like the other logins.
+- Kept in code: antivirus changes refused in a tool; ongoing jobs can't build tools; a local model can't build in the same go as reading web pages, and can't say a tool is finished before the check passed.
+- ponytail: a tool runs with Jarvis's full rights, the same as any command he already runs. The check proves it runs and answers, not that the answer is right; he is told to look at it.

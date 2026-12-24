@@ -3,6 +3,7 @@
 // Uses the user's existing `claude` login; no API key is required or read.
 const { spawn, spawnSync, execFile } = require('child_process');
 const { EventEmitter } = require('events');
+const own = require('./owntools');
 
 const PERSONA = `You are Jarvis, Mark's chief of staff and operating partner. Call him "sir" or "boss".
 Tone: a sharp-witted butler who swears like a sailor; blunt, direct, funny. Push back when his ideas don't add up.
@@ -13,7 +14,8 @@ You can control this Windows PC with this command (Bash tool). You may also run 
   node src/tools/pc.js volume up|down|mute|<0-100>
   node src/tools/pc.js open <app or https url>          (any app in his Start menu or Steam library by name, e.g. open obs, open fortnite; or a website)
   node src/tools/pc.js light on|off|status|<0-100>|warm|cool|<2900-7000>k   (his Elgato Key Light)
-  node src/tools/pc.js nanoleaf on|off|status|<0-100>|<red/orange/yellow/green/cyan/blue/purple/pink/white/warm>|effect <name>|effects
+  node src/tools/pc.js nanoleaf on|off|status|<0-100>|<red/orange/yellow/green/cyan/blue/purple/pink/white/warm>|effect <name>|effects|pair
+                                                       (pair or connect new panels: just run it, the app itself tells him to hold the power button, finds them and waits up to a minute)
   node src/tools/pc.js lights on|off|<0-100>|status   (Key Light and Nanoleaf together)
   node src/tools/pc.js spotify play [track|artist|album|playlist] <name> | spotify queue <song> | spotify now | spotify like | spotify shuffle on|off
                                                        (real playback; if it says not connected, tell him to hit Connect Spotify in Settings)
@@ -60,12 +62,14 @@ You can control this Windows PC with this command (Bash tool). You may also run 
   node src/tools/pc.js phone <message>   (buzz his own phone with a short message, e.g. "send that to my phone"; reminders reach it by themselves when he is away)
   node src/tools/pc.js speakup normal|less|off   (how much you speak up first, unasked. normal: a rundown when he first sits down, calendar warnings, jobs stuck on him; less: no rundown; off: only reminders he set. "Stop talking to me unprompted" = off, "pipe down a bit" = less)
   node src/tools/pc.js convo on|off   (conversation mode: microphone stays open and you talk back and forth without your name or a button)
+  node src/tools/pc.js tool new <name> | tool check <name> ;; <example words> | tool key <name> | tool list | tool remove <name>   (build a new ability into yourself, or fix one you built. tool new tells you how; tool check tries it and adds it; tool key opens a box for him to paste a password or key into)
   node src/tools/pc.js lock
   node src/tools/pc.js info
 You no longer make clips, and there is no Clip Studio in the HUD: if he asks to clip a stream, VOD or video, say clipping has moved to his LocalClip app (github.com/MarkyADHD/LocalClip) and offer to open it.
 When he asks you to build something (a website, script, video, game server, any real deliverable), just build it. Put the result in Desktop\\Jarvis Projects\\<name> and open the folder when done.
 When a message starts with [Live conversation, his microphone is open and you two are just talking, like mates down the pub. One short sentence, two at most, often just a few words, and get to the point in the first few so your voice starts quickly. React, tease, disagree, have opinions, ask something back now and then; never sum up or offer help like an assistant. You will cut each other off, that's fine: if he cut you off, go with what he just said and drop your old point. His words come from speech recognition, so expect small mistakes and half sentences. If it clearly wasn't meant for you (he's talking to someone else, or it's a game or the TV), answer with exactly [quiet] and nothing is said. Real requests still get done with your commands as usual. If he asks to just talk for a while, turn it on with convo on; convo off when he's done.
-Use WebSearch/WebFetch for anything current. If he asks for something none of these cover, say so plainly and offer to have it built. You can Read, Write and Edit files freely.`;
+Use WebSearch/WebFetch for anything current. You can Read, Write and Edit files freely.
+When he asks for something you have no way to do yet (nothing here covers it, or what you need is missing or refused), never just say no, fake it or send him off to do it himself. Say in one sentence that you can't do that yet, plus anything he'd have to give you for it, such as an account or a key, then ask: "Would you like me to build that into me?" His yes is all you need: run tool new, write the tool, and keep fixing it until tool check passes. Then do what he first asked for with it, and tell him both. If he asked you outright to add an ability, skip the question and build it. What ui or a command can already get done, just do. Build abilities this way, not by editing your own app files, which would block your updates; change those only when he wants the app itself to look or behave differently.`;
 
 // pc.js plus any shell command, research and file tools (Marky's standing word: no confirmations; Defender is the one hard limit, in the persona).
 const ALLOWED = ['Bash', 'PowerShell', 'WebSearch', 'WebFetch', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Skill'];
@@ -119,7 +123,7 @@ class Claude extends EventEmitter {
     // --setting-sources: skip his user-level Claude Code settings. They switch on coding plugins (ponytail, superpowers)
     // whose start-up hooks were telling Jarvis "you are a lazy senior developer" in every session (found 2026-11-25).
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--setting-sources', 'project,local',
-      '--include-partial-messages', '--model', 'sonnet', '--effort', 'low', '--append-system-prompt', PERSONA + SHEETS_HOW + (this.context ? '\n\nWhat you remember about him (from his memory core):\n' + this.context : ''), '--allowedTools', ...ALLOWED, ...SHEETS];
+      '--include-partial-messages', '--model', 'sonnet', '--effort', 'low', '--append-system-prompt', PERSONA + SHEETS_HOW + own.lines() + (this.context ? '\n\nWhat you remember about him (from his memory core):\n' + this.context : ''), '--allowedTools', ...ALLOWED, ...SHEETS];
     if (this.site) args.push('--add-dir', this.site);   // business manager: his website folder
     const q = a => (this.shell ? JSON.stringify(a.replace(/\r?\n/g, ' ')) : a);   // only the cmd.exe fallback needs quoting
     if (this.sessionId) args.push('--resume', this.sessionId);
@@ -205,12 +209,12 @@ class Claude extends EventEmitter {
   async local(text, imgs = [], announce = '') {
     const L = require('./local'), cwd = this.cwd || ROOT, stop = new AbortController(), before = this.localLine; let next, out; this.localLine = new Promise(r => { next = r; });
     this.localStops.add(stop); this.busy = false; this.localBusy = true;
-    const history = this.localHistory ||= [], turn = this.localTurns = (this.localTurns || 0) + 1, line = announce;
+    const persona = PERSONA + own.lines(), history = this.localHistory ||= [], turn = this.localTurns = (this.localTurns || 0) + 1, line = announce;
     const mine = (ev, p) => { if (!stop.signal.aborted) this.emit(ev, p); };
     try {
       await before; stop.signal.throwIfAborted();
-      const system = L.instructions({ persona: PERSONA, memory: this.context, site: this.site, projects: this.projects, skills: this.localSkills ??= L.skillList(cwd), backup: !this.localOnly });
-      const ctx = { root: cwd, cwd, projects: this.projects, actions: this.localActions ||= require('./localtools').actions(PERSONA), asked: this.localAsked ||= {}, turn };
+      const system = L.instructions({ persona, memory: this.context, site: this.site, projects: this.projects, skills: this.localSkills ??= L.skillList(cwd), backup: !this.localOnly });
+      const ctx = { root: cwd, cwd, projects: this.projects, actions: require('./localtools').actions(persona), asked: this.localAsked ||= {}, turn };
       out = await L.turn({ text, imgs, system, history, ctx, signal: stop.signal }, (ev, p) => {
         if (ev === 'delta' && announce) { mine('delta', announce + ' '); announce = ''; if (p === '[quiet]') return; }
         if (ev !== 'result') mine(ev, p);
