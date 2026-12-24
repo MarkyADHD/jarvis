@@ -3,8 +3,6 @@ name: Local brain
 # Jarvis on a real local model, set up the way the HUD button does it. By hand only: it downloads several GB and is slow.
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-1e7vem]
 
 jobs:
   local:

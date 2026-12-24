@@ -82,9 +82,9 @@ write files, run commands, build things for you, remember you and work on ongoin
 
 | | Claude | Local model |
 |---|---|---|
-| Everyday requests | Very good | Good, with the odd miss |
+| Everyday requests | Very good | Good with qwen3.5:4b or bigger, with the odd miss |
 | Long or fiddly jobs, coding, building websites | Very good | Hit and miss. Keep requests small and check the result |
-| Speed | Same on any PC | Depends on your graphics card. Without one, expect to wait |
+| Speed | Same on any PC | Depends on your graphics card. Without one, expect 15 to 60 seconds for a short answer and minutes for a web page |
 | Web search | Built in | Uses DuckDuckGo, Bing or Wikipedia, which sometimes turn programs away |
 | Cost | Paid Claude plan | Free |
 
@@ -96,6 +96,9 @@ What he downloads for you:
 | Graphics card with 10 to 23 GB | qwen3.5:9b | 6.6 GB |
 | Graphics card with 6 to 9 GB, or 16 GB of RAM and no graphics card | qwen3.5:4b | 3.4 GB |
 | Anything smaller | qwen3.5:2b (often gets things wrong) | 2.7 GB |
+
+Tried on 24 December 2026 with 16 everyday requests (reminders, weather, email, a sheet, news, a small website, the screen) on a
+PC with no graphics card: qwen3.5:9b got 14 to 16 right, qwen3.5:4b 16 and qwen3.5:2b about 11. The 27b model hasn't been tried.
 
 Because small models are easier to fool, Jarvis holds them to rules in code as well as in words: no touching antivirus, no
 wiping drives or your user folder, no commands or clicks in the same go as reading a web page, and shutting down needs your yes.
