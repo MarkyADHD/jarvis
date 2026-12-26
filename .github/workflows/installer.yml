@@ -1,0 +1,80 @@
+name: Installer
+
+# Builds the Windows installer without Marky's PC. His voice files (piper_runtime, voices) are too big for git, so they come out
+# of the last public installer. The result is compared with that one, installed and started; nothing is published from here.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: "Commit to build", default: "main" }
+  push:
+    branches: ["claude/project-thread-n2o1rp"]
+    paths: [".github/workflows/installer.yml"]
+
+permissions:
+  contents: read
+
+env:
+  REF: ${{ inputs.ref || '112d24e62d8a7a51a474ac12bb6f57f5e6498f8f' }}
+  OLD: "3.17.0"
+  OLD_SHA: bfad780e2f50c3d0aff6a1f608111f418a04590b17f8a174d351cd4894d6a755
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: ci }
+      - uses: actions/checkout@v4
+        with: { path: app, ref: "${{ env.REF }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Voice files from the last public installer
+        run: |
+          curl -fsSL --retry 3 -o old.exe "https://github.com/MarkyADHD/jarvis/releases/download/v$OLD/Jarvis.Setup.$OLD.exe"
+          echo "$OLD_SHA *old.exe" | sha256sum -c
+          7z x -y -oold old.exe > /dev/null
+          cp -r old/resources/piper_runtime old/resources/voices app/
+      - name: Build
+        working-directory: app
+        run: |
+          git log -1 --format=%H
+          npm ci
+          npm test
+          npx electron-builder --win nsis --publish never
+          sha256sum dist/*.exe; stat -c '%s %n' dist/*.exe
+      - name: Compare with the last public installer
+        run: |
+          mkdir out; cp app/dist/*.exe out/
+          7z x -y -onew "$(ls app/dist/Jarvis\ Setup\ *.exe)" > /dev/null
+          for d in old new; do
+            node app/node_modules/@electron/asar/bin/asar.* extract $d/resources/app.asar $d-asar
+            (cd $d && find . -type f ! -name app.asar -print0 | sort -z | xargs -0 sha256sum) > out/$d-files.txt
+            (cd $d-asar && find . -type f -print0 | sort -z | xargs -0 sha256sum) > out/$d-asar.txt
+          done
+          for k in files asar; do echo "=== $k"; diff out/old-$k.txt out/new-$k.txt > out/diff-$k.txt || true; wc -l < out/diff-$k.txt; cut -c1-3,60- out/diff-$k.txt | head -150; done
+          echo "=== names that must not be there"; cat out/new-*.txt | cut -c67- | grep -iE '\.env|\.bak|settings\.json|\.key$|credential|token' || echo none
+      - name: Install it
+        shell: pwsh
+        run: |
+          $f = (Get-ChildItem app/dist/*.exe | Where-Object Name -like 'Jarvis Setup*')[0].FullName
+          Start-Process $f '/S' -Wait
+          $exe = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Jarvis.exe)[0]
+          "$($exe.FullName) version $($exe.VersionInfo.ProductVersion)"
+          Get-Process Jarvis -ErrorAction SilentlyContinue | Stop-Process -Force
+          "JARVIS_APP=$($exe.FullName)" >> $env:GITHUB_ENV
+      - name: His voice works
+        run: |
+          d="$(dirname "$(cygpath -u "$JARVIS_APP")")/resources"
+          echo "Hello sir" | "$d/piper_runtime/piper/piper.exe" -m "$(cygpath -w "$d/voices/jarvis-high.onnx")" -f out.wav
+          test "$(stat -c %s out.wav)" -gt 20000; stat -c '%s bytes of speech' out.wav
+      - name: The installed Jarvis starts and does what he is told
+        working-directory: ci
+        run: node tests/windows/app.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: installer, path: out, compression-level: 0, retention-days: 5 }

@@ -1,5 +1,5 @@
 // The whole app on a real Windows desktop: starts Electron, talks to it as the HUD does (jarvis.send), checks the PC really did it.
-// node tests/windows/app.js   (needs npm install; Claude is not signed in on CI, so only instant commands are checked)
+// node tests/windows/app.js   (JARVIS_APP=<Jarvis.exe> tests an installed copy instead; needs npm install; Claude is not signed in on CI, so only instant commands are checked)
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 const { Hands } = require('../../src/main/hands');
 const night = new Date().getHours() < 8 || new Date().getHours() >= 20;   // then the app is told it is on the other side of the world, so what waits for daytime can still be checked
@@ -10,7 +10,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   const stub = path.join(data, 'claude.cmd'); fs.mkdirSync(path.join(data, 'data'));
   fs.writeFileSync(path.join(data, 'out.json'), JSON.stringify({ type: 'result', result: 'Checked the shop.\nNEEDS YOU: a price' }) + '\n'); fs.writeFileSync(stub, '@type "%~dp0out.json"\r\n');
   fs.writeFileSync(path.join(data, 'data', 'jobs.json'), JSON.stringify({ jobs: [{ id: 'j1', name: 'CI shop', when: 'daily 9am', brief: 'Look after "my" shop', may: [], nextAt: '2099-01-01T00:00:00Z' }] }));
-  const app = spawn(require('electron'), ['.', '--remote-debugging-port=9333'], { cwd: root, env: { ...process.env, JARVIS_USER_DATA: data, JARVIS_NO_ELEVENLABS: '1', JARVIS_CLAUDE_BIN: stub, ...(night && { TZ: 'Etc/GMT-12' }) } });
+  const app = spawn(process.env.JARVIS_APP || require('electron'), [...(process.env.JARVIS_APP ? [] : ['.']), '--remote-debugging-port=9333'], { cwd: root, env: { ...process.env, JARVIS_USER_DATA: data, JARVIS_NO_ELEVENLABS: '1', JARVIS_CLAUDE_BIN: stub, ...(night && { TZ: 'Etc/GMT-12' }) } });
   app.stdout.on('data', d => process.stdout.write(d)); app.stderr.on('data', d => process.stderr.write(d));
   let page; for (let i = 0; i < 60 && !page; i++) { await wait(1000); page = await fetch('http://127.0.0.1:9333/json').then(r => r.json()).then(l => l.find(p => /hud\.html/.test(p.url))).catch(() => null); }
   assert.ok(page, 'the HUD never opened');
