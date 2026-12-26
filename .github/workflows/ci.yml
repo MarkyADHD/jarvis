@@ -40,6 +40,18 @@ jobs:
       - name: Hands (buttons, typing, Notepad, Explorer, Edge)
         run: node tests/windows/hands.js
 
+  claude:
+    name: Install Claude button (winget)
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node tests/windows/claudesetup.js
+
   app:
     name: Whole app and hearing on Windows
     runs-on: windows-latest

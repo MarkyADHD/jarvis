@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('jarvis', {
   setSettings: s => ipcRenderer.invoke('settings:set', s),
   brainPlan: () => ipcRenderer.invoke('brain:plan'),
   brainSetup: () => ipcRenderer.invoke('brain:setup'),
+  brainClaude: () => ipcRenderer.invoke('brain:claude'),
   onBrainSetup: f => ipcRenderer.on('brain-setup', (_e, p) => f(p)),
   chooseMemory: () => ipcRenderer.invoke('memory:choose'),
   localModels: extra => ipcRenderer.invoke('local:models', extra),

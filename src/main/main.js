@@ -349,6 +349,15 @@ app.whenReady().then(() => {
       send('brain-setup', { model });   // as an event: the HUD may have reloaded since the button was pressed
     } catch (x) { recoverLog('local brain setup: ' + x.message); send('brain-setup', { error: x.message }); }
   });
+  // Claude Code, installed with winget from the same screen (claudesetup.js). Asking for it means he wants Claude as the brain.
+  ipcMain.handle('brain:claude', async e => {
+    if (!e.sender) return { error: 'do this on the PC, not the phone' };
+    try {
+      await require('./claudesetup').install(p => send('brain-setup', p));
+      const next = { ...readSet(), brain: 'claude' }; fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); applySet(next); claude.localUntil = 0;
+      return {};
+    } catch (x) { recoverLog('Claude setup: ' + x.message); return { error: x.message }; }
+  });
   ipcMain.handle('status', async () => ({ brain: await brainState(), claude: await claude.statusAsync(), memories: (await (memJob || mem)).all.length, work: work() }));
   // Stall detector (seen 2026-11-04: window fine, IPC fine, but every timer dead for hours: no reminders, no bridge, no
   // Spotify/Twitch commands). Timers run on Node's loop, IPC on Chromium's, so the HUD's stats poll can spot the loop dying.

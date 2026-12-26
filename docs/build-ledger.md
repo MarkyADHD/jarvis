@@ -309,3 +309,10 @@ Marky: "routines and stuff jarvis needs to learn himself as we gotta remember pe
 Results out of 11: Claude on Marky's PC 7 before, 11 and 11 after. qwen3.5 on GitHub's Windows machine, before: 9b 4, 4b 4, 2b 2 (with a more lenient check). After: 9b 10 then 8, 4b 8 then 10, 2b 7 then 9. In the second run 9b did the first step and only talked about the rest, so a model that stops short of the routine's number of steps is now asked for the next one. With that: 9b 11, 4b 10 (the miss opened Notepad another way, so every step was done), 2b 9. 2b then garbled a routine when asked to list them, so listing is in code too (unit tests only).
 Tested: npm test (4 new). NOT tested: a real voice saying it, real lights, the new-chat refresh in the running app.
 - ponytail: the words must match (small words like "right mate" ignored); a routine called "bedtime" is not started by "time for bed" on a local model. Claude does take close wordings.
+
+## Claude Code installed for you, with winget (3.18.0, 2026-12-26)
+- Before: people who wanted Claude had to install Claude Code and sign in through a terminal by themselves. Now "Install Claude for me" on the Choose his brain screen (`src/main/claudesetup.js`) runs `winget install Anthropic.ClaudeCode`, opens Claude's own sign-in, and makes Claude the brain. Optional: the free local brain is unchanged.
+- `resolveBin` knows where winget puts Claude Code, and a running Jarvis looks again, so no restart is needed.
+- No winget on the PC: he says to get App Installer from the Microsoft Store.
+- Tested: npm test (1 new); `tests/windows/claudesetup.js` really installs it with winget on GitHub's Windows machine and checks the sign-in window opens. NOT tested: a real person signing in, a PC without winget.
+- ponytail: winget copies of Claude Code don't update themselves (`winget upgrade Anthropic.ClaudeCode`).

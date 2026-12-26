@@ -546,7 +546,14 @@ const Brain = (() => {
     await again(); say('Done. He is ready.'); $('bPlan').textContent = `Set up with ${p.model}.`;
     const t = S.status.brain.kind === 'local' ? 'My brain is in, sir. Ask me something.' : 'My local backup brain is ready, sir.'; jarvis.say(t).then(x => add('jarvis', x || t));
   });
-  $('bCheck').onclick = async () => { say('Looking for Claude...'); const b = await again(); say(b.kind === 'claude' ? 'Claude is linked.' : 'No Claude Code on this PC yet. If you have just installed it, quit Jarvis from the tray and start him again.', b.kind !== 'claude'); };
+  $('bClaude').onclick = async () => {
+    if (busy) return say('One thing at a time: still busy with the last one.');
+    busy = true; $('bClaude').disabled = $('bGo').disabled = true; say('Starting. Leave Jarvis open.');
+    const r = await jarvis.brainClaude().catch(e => ({ error: e.message })); busy = false; $('bClaude').disabled = false;
+    if (r.error) { await open(); return say('That did not work: ' + r.error + '.', true); }
+    await again(); await open(); say('Done. Claude is linked.');
+  };
+  $('bCheck').onclick = async () => { say('Looking for Claude...'); const b = await again(); say(b.kind === 'claude' ? 'Claude is linked.' : 'No Claude Code on this PC yet. Press Install Claude for me.', b.kind !== 'claude'); };
   $('bClose').onclick = () => { m.hidden = true; }; m.onclick = e => { if (e.target === m) m.hidden = true; };
   addEventListener('keydown', e => { if (e.key === 'Escape') m.hidden = true; });
   $('linkChip').onclick = open;
