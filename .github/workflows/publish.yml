@@ -1,0 +1,41 @@
+name: Publish
+
+# Puts an installer that installer.yml built and checked on the public releases page. Only after Marky has said yes to that version.
+# Refuses a version that is already out, and any file but the one that was checked. The text is .github/release-notes.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "Version, like 3.18.0", required: true }
+      run: { description: "Number of the Installer run that built it", required: true }
+      sha256: { description: "sha256 of the installer, from that run", required: true }
+      commit: { description: "Full commit it was built from", required: true }
+  push:
+    branches: ["claude/project-thread-n2o1rp"]
+    paths: [".github/workflows/publish.yml"]
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  V: ${{ inputs.version || '3.18.0' }}
+  RUN: ${{ inputs.run || '52026932816' }}
+  SHA: ${{ inputs.sha256 || 'd63089db1edf10b472076f656d6e0b3ab89886858eae5c7de5b33f86292bd9b3' }}
+  COMMIT: ${{ inputs.commit || '112d24e62d8a7a51a474ac12bb6f57f5e6498f8f' }}
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if gh release view "v$V" > /dev/null 2>&1; then echo "v$V is already out"; exit 1; fi
+          grep -qF "Jarvis Setup $V.exe" .github/release-notes.md
+          gh run download "$RUN" -n installer -D out
+          echo "$SHA  out/Jarvis Setup $V.exe" | sha256sum -c
+          gh release create "v$V" "out/Jarvis Setup $V.exe" --target "$COMMIT" --title "Jarvis $V" --notes-file .github/release-notes.md --latest
+          gh release view "v$V" --json url,assets
