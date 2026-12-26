@@ -310,7 +310,7 @@ Results out of 11: Claude on Marky's PC 7 before, 11 and 11 after. qwen3.5 on Gi
 Tested: npm test (4 new). NOT tested: a real voice saying it, real lights, the new-chat refresh in the running app.
 - ponytail: the words must match (small words like "right mate" ignored); a routine called "bedtime" is not started by "time for bed" on a local model. Claude does take close wordings.
 
-## Claude Code installed for you, with winget (2026-12-26)
+## Claude Code installed for you, with winget (3.18.0, 2026-12-26)
 - Before: people who wanted Claude had to install Claude Code and sign in through a terminal by themselves. Now "Install Claude for me" on the Choose his brain screen (`src/main/claudesetup.js`) runs `winget install Anthropic.ClaudeCode`, opens Claude's own sign-in, and makes Claude the brain. Optional: the free local brain is unchanged.
 - `resolveBin` knows where winget puts Claude Code, and a running Jarvis looks again, so no restart is needed.
 - No winget on the PC: he says to get App Installer from the Microsoft Store.
