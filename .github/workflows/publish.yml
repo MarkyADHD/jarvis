@@ -10,19 +10,16 @@ on:
       run: { description: "Number of the Installer run that built it", required: true }
       sha256: { description: "sha256 of the installer, from that run", required: true }
       commit: { description: "Full commit it was built from", required: true }
-  push:
-    branches: ["claude/project-thread-n2o1rp"]
-    paths: [".github/workflows/publish.yml"]
 
 permissions:
   contents: write
   actions: read
 
 env:
-  V: ${{ inputs.version || '3.18.0' }}
-  RUN: ${{ inputs.run || '52026932816' }}
-  SHA: ${{ inputs.sha256 || 'd63089db1edf10b472076f656d6e0b3ab89886858eae5c7de5b33f86292bd9b3' }}
-  COMMIT: ${{ inputs.commit || '112d24e62d8a7a51a474ac12bb6f57f5e6498f8f' }}
+  V: ${{ inputs.version }}
+  RUN: ${{ inputs.run }}
+  SHA: ${{ inputs.sha256 }}
+  COMMIT: ${{ inputs.commit }}
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
 

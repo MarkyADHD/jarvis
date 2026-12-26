@@ -7,17 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       ref: { description: "Commit to build", default: "main" }
-  push:
-    branches: ["claude/project-thread-n2o1rp"]
-    paths: [".github/workflows/installer.yml"]
 
 permissions:
   contents: read
 
 env:
-  REF: ${{ inputs.ref || '112d24e62d8a7a51a474ac12bb6f57f5e6498f8f' }}
-  OLD: "3.17.0"
-  OLD_SHA: bfad780e2f50c3d0aff6a1f608111f418a04590b17f8a174d351cd4894d6a755
+  REF: ${{ inputs.ref }}
+  OLD: "3.18.0"
+  OLD_SHA: d63089db1edf10b472076f656d6e0b3ab89886858eae5c7de5b33f86292bd9b3
 
 jobs:
   build:
