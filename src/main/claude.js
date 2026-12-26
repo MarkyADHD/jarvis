@@ -82,7 +82,9 @@ const ROOT = path.join(__dirname, '..', '..');
 // cmd.exe, which would cut the multi-line persona at the first newline and mangle quotes.
 function resolveBin(bin) {
   if (process.platform !== 'win32' || bin !== 'claude') return { bin, shell: process.platform === 'win32' };
+  const winget = path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WinGet');
   const exe = [path.join(process.env.USERPROFILE || '', '.local', 'bin', 'claude.exe'),   // native installer (current)
+    path.join(winget, 'Packages', 'Anthropic.ClaudeCode_Microsoft.Winget.Source_8wekyb3d8bbwe', 'claude.exe'), path.join(winget, 'Links', 'claude.exe'),   // winget (claudesetup.js)
     path.join(process.env.APPDATA || '', 'npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe')].find(p => fs.existsSync(p));
   return exe ? { bin: exe, shell: false } : { bin, shell: true };
 }
@@ -99,7 +101,7 @@ const SIGNED_OUT = "Heads up, boss, my Claude sign-in has expired. Open a termin
 const NO_CLI = "Heads up, boss, Claude isn't installed on this PC, so I'm on the local brain. To stop me trying Claude first, pick Local model only in Settings.";
 const NOT_FOUND ='Claude Code not found. Install it and run `claude` once to sign in.';
 class Claude extends EventEmitter {
-  constructor(bin = process.env.JARVIS_CLAUDE_BIN || 'claude') { super(); Object.assign(this, resolveBin(bin)); this.sessionId = null; this.proc = null; this.localStops = new Set(); }
+  constructor(bin = process.env.JARVIS_CLAUDE_BIN || 'claude') { super(); this.want = bin; Object.assign(this, resolveBin(bin)); this.sessionId = null; this.proc = null; this.localStops = new Set(); }
 
   // Setup state for the UI: is the CLI installed and runnable?
   status() {
@@ -109,6 +111,7 @@ class Claude extends EventEmitter {
   // Same check for the app: off the main thread (the sync one froze the whole app while the CLI started, on every HUD
   // load and reload) and remembered once it has worked, since the version can't change while Jarvis runs.
   statusAsync(ms = 20000) {
+    if (!this._status) Object.assign(this, resolveBin(this.want));   // Claude Code may have been installed since he started
     return this._status ||= new Promise(res => execFile(this.bin, ['--version'], { shell: this.shell, windowsHide: true, timeout: ms },
       (err, out) => res(err ? { connected: false, missing: !err.killed, error: NOT_FOUND } : { connected: true, version: String(out).trim() })))   // killed = too slow, not missing
       .then(s => { if (!s.connected) this._status = null; return s; });

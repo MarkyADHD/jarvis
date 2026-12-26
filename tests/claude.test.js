@@ -101,3 +101,19 @@ test('a Claude that is slow to start is not mistaken for no Claude', { skip: pro
   assert.equal((await new Claude(f).statusAsync(200)).missing, false);
   assert.equal((await new Claude(f + '-none').statusAsync(200)).missing, true);
 });
+
+test('Claude Code installed with winget is found, and the native one wins over it', () => {
+  const fs = require('fs'), path = require('path'), { resolveBin } = require('../src/main/claude');
+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'winget-')), keep = { p: Object.getOwnPropertyDescriptor(process, 'platform'), l: process.env.LOCALAPPDATA, u: process.env.USERPROFILE, a: process.env.APPDATA };
+  const put = (...p) => { const f = path.join(dir, ...p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, ''); return f; };
+  try {
+    Object.defineProperty(process, 'platform', { value: 'win32' }); process.env.LOCALAPPDATA = process.env.USERPROFILE = process.env.APPDATA = dir;
+    assert.deepEqual(resolveBin('claude'), { bin: 'claude', shell: true });
+    const w = put('Microsoft', 'WinGet', 'Packages', 'Anthropic.ClaudeCode_Microsoft.Winget.Source_8wekyb3d8bbwe', 'claude.exe');
+    assert.deepEqual(resolveBin('claude'), { bin: w, shell: false });
+    const n = put('.local', 'bin', 'claude.exe'); assert.equal(resolveBin('claude').bin, n);
+  } finally {
+    Object.defineProperty(process, 'platform', keep.p);
+    for (const [k, v] of [['LOCALAPPDATA', keep.l], ['USERPROFILE', keep.u], ['APPDATA', keep.a]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});

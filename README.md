@@ -145,7 +145,7 @@ clipping for Twitch VODs on your own PC.
 - Windows 10/11, a microphone and speakers
 - A brain, one of these:
   - **Free:** nothing to get ready. Jarvis sets up a local AI model for you. A graphics card with 6 GB or more is best
-  - **Claude:** [Claude Code](https://claude.com/claude-code) signed in to your own Claude account (the $20/mo Pro plan is enough)
+  - **Claude:** your own Claude account (the $20/mo Pro plan is enough). Jarvis installs [Claude Code](https://claude.com/claude-code) for you with winget and opens the sign-in
 - Optional: Spotify, Twitch, ElevenLabs, Discord, Elgato Key Light, Nanoleaf, OBS Studio 28+ (turn on Tools > WebSocket Server
   Settings > Enable WebSocket server), an iCloud calendar (Settings, with an app-specific password)
 
