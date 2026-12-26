@@ -37,7 +37,8 @@ jobs:
         run: |
           curl -fsSL --retry 3 -o old.exe "https://github.com/MarkyADHD/jarvis/releases/download/v$OLD/Jarvis.Setup.$OLD.exe"
           echo "$OLD_SHA *old.exe" | sha256sum -c
-          7z x -y -oold old.exe > /dev/null
+          7z x -y -oold-nsis old.exe > /dev/null
+          7z x -y -oold 'old-nsis/$PLUGINSDIR/app-64.7z' > /dev/null
           cp -r old/resources/piper_runtime old/resources/voices app/
       - name: Build
         working-directory: app
@@ -50,7 +51,8 @@ jobs:
       - name: Compare with the last public installer
         run: |
           mkdir out; cp app/dist/*.exe out/
-          7z x -y -onew "$(ls app/dist/Jarvis\ Setup\ *.exe)" > /dev/null
+          7z x -y -onew-nsis "$(ls app/dist/Jarvis\ Setup\ *.exe)" > /dev/null
+          7z x -y -onew 'new-nsis/$PLUGINSDIR/app-64.7z' > /dev/null
           for d in old new; do
             node app/node_modules/@electron/asar/bin/asar.* extract $d/resources/app.asar $d-asar
             (cd $d && find . -type f ! -name app.asar -print0 | sort -z | xargs -0 sha256sum) > out/$d-files.txt
