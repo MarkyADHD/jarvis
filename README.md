@@ -16,6 +16,13 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 *Every picture here is the real interface showing made-up sample data.*
 
+## New in 3.20
+
+- **Fine on speakers.** Jarvis doesn't answer his own voice, and on Windows 11 he doesn't hear the PC's music, videos or games either.
+- **His name can come last in anything you say to him:** "At least I go to work, Jarvis" gets an answer, not only orders and questions.
+
+Not tested yet: real speakers and microphones. Over loud music, or over his own voice, he still misses his name now and then.
+
 ## New in 3.19
 
 - **Knows when you're talking to him.** Hands-free ignores you chatting about Jarvis, and "turn it up, Jarvis" now works too.

@@ -353,7 +353,7 @@ Marky: "project him onto a wall and using your camera to figure out where the it
 - Tested: npm test (9 new; the wall ones on 9 different sets of camera grain, lights on, tilted, part of the picture out of view), and `tests/windows/wall.js`: the real app with pretend cameras, start to finish. NOT tested: any real projector or camera, picking the projector among real screens, switching Windows from copy to extend, naming by a real brain.
 - ponytail: one flat, fairly plain wall. Patterned wallpaper, corners and moving things are out; he has to be told to scan again. `SETTLE` in wall.js and `LIT` in wallmap.js are the knobs for slow or weak projectors.
 
-## On speakers: he doesn't hear himself (2026-12-27)
+## On speakers: he doesn't hear himself (3.20.0, 2026-12-27)
 Marky's ask: echo protection for people who use Jarvis on a speaker. State: see "Tested".
 - Chromium already took his own voice out of the microphone. New: on Windows 11 everything the PC plays is taken out (Spotify, videos, games, the wake-up song), with Chromium's own echo canceller fed by the PC's sound (`SystemLoopbackAsAecReference`, switched on in main.js; `openMic` in hud.js asks for it with `echoCancellation: 'all'`). On Windows 10 and on the phone it stays at his own voice. If Windows refuses, the microphone dies at once and is reopened the old way. It holds the sound back 170 ms.
 - Second line, on the words (`isEcho`, `notHim` in convo.js), for hands-free as well as conversation mode: a phrase he was saying himself is dropped, now compared in order and over all the sentences he said meanwhile. Someone saying "Jarvis" when he didn't say it is always let through, and his own words before it are cut off.
@@ -364,7 +364,7 @@ Tested: npm test (2 new, 3 extended). A pretend room on Linux, his voice or musi
 Weak spots measured: orders said over him or over music lose his name now and then (lowering his voice helped most), worst in the first seconds after the microphone opens. A double clap was caught 3 times in 4 over music, 2 in 4 over his voice.
 NOT tested: real speakers and microphones, a GoXLR, Bluetooth speakers. Sound from another device (a TV, a phone) can't be cancelled.
 
-## Remarks that end on his name (2026-12-27)
+## Remarks that end on his name (3.20.0, 2026-12-27)
 Marky: "you can talk and say jarvis afterwards for example 'Turn the light off jarvis' 'At least i go to work jarvis' and he will respond now?" The first worked, the second was ignored, because only orders and questions counted.
 - `wake.js`: any remark ending on his name is now to him, comma or not, unless the last word reaches for the name ("I downloaded Jarvis", "my mate about Jarvis") or introduces him ("my assistant, Jarvis", "Siri, Alexa, and now Jarvis").
 Measured with the real speech model, 90 new phrases in 3 computer voices: remarks to him 128 of 132, talk about him ending on his name 0 of 138 false. Written in four rounds, adjusting after each; before adjusting, all rounds together: 118 of 132 and 30 false. The last round: 30 of 30 and 3 of 30 false. The 88 phrases from the first version still come out right.
