@@ -343,3 +343,12 @@ Marky: a feature like the scene where Tony walks in, claps twice and says wake u
 Tested: npm test (5 new). Claps tuned on real recordings (ESC-50, not in the repo) through Chromium's own noise filter: 35 of 36 double claps with speech straight after. Noises such as typing or coughing pass for two claps in up to 3 of 10 five-second clips, which is why the line is needed as well. `tests/windows/wakeup.js`: the whole app from hidden or minimised, claps, line, song file, "stop the music", no brain.
 NOT tested: Marky's own claps and microphone (a noise gate can swallow them), a real Spotify account, coming in front of a full-screen game.
 - ponytail: a song file is stopped by "stop the music" in the HUD; other wordings reach the brain, which presses the media key. Clap numbers are set by hand at the top of `clap.js`.
+
+## On a real wall, through a projector (2026-12-27)
+Marky: "project him onto a wall and using your camera to figure out where the items are". He owns no projector or camera for it yet, so everything below was tried on simulated walls only.
+- `pc.js projector on | off | scan | items | look | name | point`, the tray, and plain spoken commands (instant.js), so it works on every brain. Its own window (`wall.html`), never takes the keyboard.
+- The projector shows 24 stripe patterns (Gray code). From what the camera sees, `wallmap.js` knows which part of the wall each square of a 64 x 36 grid lands on, then finds the plain wall, everything that differs from it (colour, or sticking out), and the biggest clear spaces. Plain arithmetic, no AI, no camera set-up; daylight cancels out.
+- The right camera is the one that notices the projector flash. The camera is off again after each look. The layout and names are kept (`projector.json`); an update puts him back on the wall without looking again.
+- Naming things: one numbered picture for a brain that can see, or he tells him.
+- Tested: npm test (9 new; the wall ones on 9 different sets of camera grain, lights on, tilted, part of the picture out of view), and `tests/windows/wall.js`: the real app with pretend cameras, start to finish. NOT tested: any real projector or camera, picking the projector among real screens, switching Windows from copy to extend, naming by a real brain.
+- ponytail: one flat, fairly plain wall. Patterned wallpaper, corners and moving things are out; he has to be told to scan again. `SETTLE` in wall.js and `LIT` in wallmap.js are the knobs for slow or weak projectors.

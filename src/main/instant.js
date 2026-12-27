@@ -49,6 +49,10 @@ function one(t, c) {
   if (is(/^(?:(?:set|turn|dim|put) )?(?:the |my )?lights (?:to |at |down to |up to )(.+)$/) && percent(m[1]) != null) return ['lights ' + percent(m[1])];
   if (is(/^scroll (up|down)(?: (a (?:bit|little)|a lot|more|again))?$/)) return [`scroll ${m[1]} ${/bit|little/.test(m[2] || '') ? 3 : m[2] === 'a lot' ? 20 : 7}`];
   if (/^(?:minimi[sz]e (?:everything|all|all (?:the |my )?windows)|show (?:me )?(?:the |my )?desktop)$/.test(l)) return ['desktop'];
+  if (/^(?:(?:go|get|jump|come|put yourself|show yourself|project yourself) (?:up )?(?:on|onto|on to) (?:the |my )?(?:wall|projector)|(?:(?:turn|switch) (?:on )?|start |open )?(?:the |my )?projector(?: mode)?(?: on)?)$/.test(l) && !/^(?:turn|switch) (?:the |my )?projector$/.test(l)) return ['projector on'];
+  if (/^(?:(?:get|come|go) off (?:the |my )?(?:wall|projector)|(?:(?:turn|switch) (?:off )?|stop |close )?(?:the |my )?projector(?: mode)?(?: off)?)$/.test(l) && /off|stop|close/.test(l)) return ['projector off'];
+  if (/^(?:re-?)?scan (?:the |my )?wall(?: again)?$/.test(l)) return ['projector scan'];
+  if (is(/^(?:where is|where's|point (?:at|to)|show me|find) (?:the |my )?(.+?) on (?:the|my) wall$/)) return ['projector point ' + m[1]];
   if (/^lock (?:the |my )?(?:pc|computer|screen)$/.test(l)) return ['lock'];
   if (/^(?:open )?(?:a )?new tab$/.test(l)) return ['key ctrl+t'];
   if (/^close (?:this |the |that )?tab$/.test(l)) return ['key ctrl+w'];

@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('jarvis', {
   send: (t, imgs, cam) => ipcRenderer.invoke('send', t, imgs, cam),
   onCamera: f => ipcRenderer.on('camera', (_e, r) => f(r)),
   cameraReply: (id, r) => ipcRenderer.invoke('camera:reply', id, r),
+  onWall: f => ipcRenderer.on('wall', (_e, r) => f(r)),
+  wallReply: (id, r) => ipcRenderer.invoke('wall:reply', id, r),
   cancel: () => ipcRenderer.invoke('cancel'),
   stats: () => ipcRenderer.invoke('stats'),
   memories: () => ipcRenderer.invoke('memories'),
