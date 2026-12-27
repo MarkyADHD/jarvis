@@ -8,10 +8,10 @@ const NOD = /^(?:(?:mm+|mhm|m+hmm+|hmm+|uh[\s-]?huh|ah+|oh+|yeah|yep|yes|ok|okay
 const DANGLING = /(?:,|\.\.\.|\b(?:and|but|so|because|cos|or|if|when|that|which|the|a|an|to|of|in|on|at|for|with|like|my|your|i|is|was|um+|uh+|er+|erm))[.,…]*$/i;
 const NOT_ECHO = /^(?:stop|wait|no|nope|yes|jarvis|hang on|hold on|shut up|quiet)\b/i;
 
-const NAMED = /\bjarvis\b/i, words = t => String(t).toLowerCase().replace(/'/g, '').match(/[a-z0-9]+/g) || [];
+const HIS_NAME = /\bjarvis\b/i, words = t => String(t).toLowerCase().replace(/'/g, '').match(/[a-z0-9]+/g) || [];
 // Second line of defence behind the browser's echo cancelling: is this just his own voice coming back through the speakers?
 function isEcho(heard, spoken) {
-  const h = words(heard), s = words(spoken); if (!h.length || !s.length || (NAMED.test(heard) && !NAMED.test(spoken))) return false;   // a name he didn't say is somebody calling him
+  const h = words(heard), s = words(spoken); if (!h.length || !s.length || (HIS_NAME.test(heard) && !HIS_NAME.test(spoken))) return false;   // a name he didn't say is somebody calling him
   if (h.length <= 2) return !NOT_ECHO.test(heard) && (' ' + s.join(' ') + ' ').includes(' ' + h.join(' ') + ' ');
   let row = new Array(s.length + 1).fill(0);   // how many of the words he said too, in the same order
   for (const w of h) { const next = [0]; s.forEach((v, i) => next.push(v === w ? row[i] + 1 : Math.max(row[i + 1], next[i]))); row = next; }
@@ -20,7 +20,7 @@ function isEcho(heard, spoken) {
 // What is left of a phrase without his own voice: '' if it was all him, and "... about the place Jarvis stop" starts at the name.
 function notHim(heard, spoken) {
   if (isEcho(heard, spoken)) return '';
-  const at = heard.search(NAMED); return at > 0 && !NAMED.test(spoken) && isEcho(heard.slice(0, at), spoken) ? heard.slice(at) : heard;
+  const at = heard.search(HIS_NAME); return at > 0 && !HIS_NAME.test(spoken) && isEcho(heard.slice(0, at), spoken) ? heard.slice(at) : heard;
 }
 // Said over him, his name often gets lost ("Corbus, stop talking", "Don't just stop"). Four words or fewer ending in stop: stop.
 const pipeDown = t => words(t).length <= 4 && /\b(?:stop(?:ped|s)?(?: talking| it)?|shut up|(?:be )?quiet)[\s.!?]*$/i.test(t);

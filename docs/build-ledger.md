@@ -365,6 +365,7 @@ Weak spots measured: orders said over him or over music lose his name now and th
 NOT tested: real speakers and microphones, a GoXLR, Bluetooth speakers. Sound from another device (a TV, a phone) can't be cancelled.
 
 ## Remarks that end on his name (3.20.0, 2026-12-27)
+Put together with the speaker change, both files had a top-level `NAMED`, so wake.js never loaded and hands-free was dead; only the Windows wake-up check saw it. Renamed, and `tests/wake.test.js` now loads every page's scripts together.
 Marky: "you can talk and say jarvis afterwards for example 'Turn the light off jarvis' 'At least i go to work jarvis' and he will respond now?" The first worked, the second was ignored, because only orders and questions counted.
 - `wake.js`: any remark ending on his name is now to him, comma or not, unless the last word reaches for the name ("I downloaded Jarvis", "my mate about Jarvis") or introduces him ("my assistant, Jarvis", "Siri, Alexa, and now Jarvis").
 Measured with the real speech model, 90 new phrases in 3 computer voices: remarks to him 128 of 132, talk about him ending on his name 0 of 138 false. Written in four rounds, adjusting after each; before adjusting, all rounds together: 118 of 132 and 30 false. The last round: 30 of 30 and 3 of 30 false. The 88 phrases from the first version still come out right.

@@ -36,3 +36,12 @@ test('after a bare "Jarvis", carrying on about him is not an order', () => {
   for (const t of ['Yeah, I built it myself.', 'He\'s my assistant.', 'It\'s an AI I made.', 'Which is quite cool.']) assert.ok(stillAbout(t), t);
   for (const t of ['Turn it up.', 'What time is it?', 'It\'s too loud.', 'Play some music.']) assert.ok(!stillAbout(t), t);
 });
+
+// The HUD's scripts share one page: the same top-level name in two of them stops the second from loading at all.
+test('no two scripts on a page use the same name', () => {
+  const fs = require('fs'), path = require('path'), dir = path.join(__dirname, '..', 'src', 'renderer');
+  for (const page of fs.readdirSync(dir).filter(f => f.endsWith('.html'))) {
+    const files = [...fs.readFileSync(path.join(dir, page), 'utf8').matchAll(/<script src="([\w./-]+)"/g)].map(m => path.join(dir, m[1])).filter(f => fs.existsSync(f));
+    assert.doesNotThrow(() => new (require('vm').Script)(files.map(f => fs.readFileSync(f, 'utf8')).join('\n;\n')), page);
+  }
+});
