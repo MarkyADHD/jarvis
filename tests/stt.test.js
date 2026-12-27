@@ -7,6 +7,9 @@ test('Parakeet sound-alikes of the wake word become "Jarvis"; ordinary words are
   assert.strictEqual(cleanTranscript('Okay Joffice, clip that.'), 'Okay Jarvis, clip that.');
   assert.strictEqual(cleanTranscript('You Jarvis, turn the lights off.'), 'Yo Jarvis, turn the lights off.');
   assert.strictEqual(cleanTranscript('Chavez'), 'Jarvis');
+  assert.strictEqual(cleanTranscript('Jorvis stopped the music.'), 'Jarvis stop the music.');
+  assert.strictEqual(cleanTranscript('Jarvis stopped the music.'), 'Jarvis stop the music.');
+  assert.strictEqual(cleanTranscript('Jarvis stopped the music when I sneezed.'), 'Jarvis stopped the music when I sneezed.');
   assert.strictEqual(cleanTranscript('Hey Jarvis, what time is it?'), 'Hey Jarvis, what time is it?');
   assert.strictEqual(cleanTranscript('Gives me a minute.'), 'Gives me a minute.');
   assert.strictEqual(cleanTranscript('Office, hi.'), 'Office, hi.');
