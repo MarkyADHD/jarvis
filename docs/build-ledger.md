@@ -332,3 +332,14 @@ Marky: "when using hands free maybe make it detect when not talking to jarvis ev
 Measured with the real speech model on 88 phrases in 3 computer voices. Talking about him (144 clips): 45 set him off before, 0 now. Real requests (120 clips): 51 got through before, 116 now, the 4 misses being misheard words. The rules were adjusted on these phrases, so expect worse in real life: on the two later sets, before adjusting, 6 of 72 were false (21 with the old rule) and 49 of 60 requests got through.
 Tested: npm test (4 new); the real HUD page in Chromium with a recording as its microphone, three scenes with pauses, all right. NOT tested: a real person's voice, a real microphone, game or video sound in the background, the installed app on Windows.
 - ponytail: English rules, so some odd wordings will slip through either way; add them to `tests/wake.test.js`.
+
+## Woken like in the film: two claps and "wake up, daddy's home" (2026-12-27)
+Marky: a feature like the scene where Tony walks in, claps twice and says wake up, daddy's home; any line like it, even just "wake up"; he puts himself in front of everything; an extra cool animation; the song; "stop the music" stops it.
+- Hands-free only (the microphone is off otherwise). Two claps (`clap.js`, plain sums on the sound) let "wake up", "daddy's home", "I'm home" and the like through for 10 s; the claps alone do nothing. Without claps his name has to be in it: "wake up, Jarvis". Typing "wake up" works too.
+- `wakeup.js` (renderer): the window comes to the front (on top of everything for 6 s, then normal again), goes dark, powers up, he says one fixed line with the next thing in today's diary, then the song. No brain is asked; ElevenLabs reads one short line.
+- Song: Settings > Voice > Wake-up song, or `pc.js wakesong <song>|off`. A Spotify search (default: Should I Stay or Should I Go, only when Spotify is connected) or a music file on the PC. No recording ships with Jarvis: it is a commercial song and this is a public app.
+- If he was taught a routine for the same words, that runs instead of the line and the song.
+- Less motion wanted in Windows: no show, the panels just come back.
+Tested: npm test (5 new). Claps tuned on real recordings (ESC-50, not in the repo) through Chromium's own noise filter: 35 of 36 double claps with speech straight after. Noises such as typing or coughing pass for two claps in up to 3 of 10 five-second clips, which is why the line is needed as well. `tests/windows/wakeup.js`: the whole app from hidden or minimised, claps, line, song file, "stop the music", no brain.
+NOT tested: Marky's own claps and microphone (a noise gate can swallow them), a real Spotify account, coming in front of a full-screen game.
+- ponytail: a song file is stopped by "stop the music" in the HUD; other wordings reach the brain, which presses the media key. Clap numbers are set by hand at the top of `clap.js`.

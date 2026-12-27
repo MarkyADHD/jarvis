@@ -41,7 +41,7 @@ function one(t, c) {
   if (is(/^(?:(?:turn|put) )?(?:the |my )?(?:volume|sound|it|that|this|music)(?: volume)? (up|down)(?: a (?:bit|little))?$/) || is(/^(?:turn|put) (up|down) (?:the )?(?:volume|sound|music)(?: a (?:bit|little))?$/)) return ['volume ' + m[1]];
   if (is(/^(louder|quieter)$/)) return ['volume ' + (m[1] === 'louder' ? 'up' : 'down')];
   if (is(/^(?:mute|unmute)(?: (?:the )?(?:sound|volume|pc|computer|audio))?$/)) return ['volume mute'];
-  if (is(/^(?:pause|stop)(?: (?:the |this |my )?(?:music|song|track|video|spotify|playback))$/) || l === 'pause' || l === 'pause it') return ['media pause'];
+  if (is(/^(?:pause|stop)(?: (?:the |this |my )?(?:music|song|track|video|spotify|playback))$/) || /^(?:turn|switch|shut) (?:off (?:the |this |that )?(?:music|song)|(?:the |this |that )?(?:music|song) off)$/.test(l) || l === 'pause' || l === 'pause it') return ['media pause'];
   if (is(/^(?:play|resume|unpause|start)(?: (?:the |my |some )?(?:music|song|track|video|spotify|playback))$/) || /^(?:play|resume|unpause)(?: it)?$/.test(l)) return ['media play'];
   if (is(/^(?:next|skip)(?: (?:the |this |to the next )?(?:song|track|one))?$/) || /^skip (?:it|this|that)$/.test(l)) return ['media next'];
   if (is(/^(?:previous|last)(?: (?:song|track))$/) || /^go back (?:a|one) (?:song|track)$/.test(l)) return ['media previous'];

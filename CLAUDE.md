@@ -117,6 +117,7 @@ Jarvis's own code -- both can be true in the same session.
 - `src/main/stt.js` -- speech in: local Whisper (transformers.js).
 - `src/main/spotify.js`, `twitch.js`, `oauth.js` -- integrations; tokens encrypted with DPAPI.
 - `src/main/bridge.js` -- file bridge letting pc.js ask the running app to act (no network port).
+- `src/renderer/clap.js`, `wakeup.js`, `src/main/wakeup.js` -- two claps and "wake up, daddy's home": what counts, the entrance, his line and song.
 - `src/main/reminders.js`, `calendar.js`, `obs.js` -- reminder rules, iCloud calendar (CalDAV), OBS Studio (obs-websocket v5).
 - `src/main/owntools.js` -- tools he builds into himself (`%APPDATA%\jarvis\data\tools`), used as pc.js actions.
 - `src/main/update.js` -- self-update: a source copy fast-forwards to every push to `main` once CI passes; an installed

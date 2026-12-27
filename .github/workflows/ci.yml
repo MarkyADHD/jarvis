@@ -71,6 +71,9 @@ jobs:
       - name: The same with no Claude, on a local model
         if: github.event_name == 'pull_request'
         run: node tests/windows/convo.js local
+      - name: Two claps and "wake up, daddy's home", with a pretend microphone
+        if: github.event_name == 'pull_request'
+        run: node tests/windows/wakeup.js
       - name: Whole app, by typed command
         if: always()
         run: node tests/windows/app.js
