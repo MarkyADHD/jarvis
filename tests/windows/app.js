@@ -55,9 +55,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   await eyes.ask('focus', 'FakeGame').catch(() => {}); let on; for (let i = 0; i < 10 && !(on = await game()); i++) await wait(500);
   full.kill(); if (on !== true) bad++; console.log(`${on === true ? 'ok    ' : 'FAILED'} a full-screen window is taken for a game`);
   // The black-screen safety net reloads the HUD: that must not look or sound like Jarvis restarting.
-  await js(`location.reload(); 1`); await wait(700);
-  const shown = await js(`window.heard = 0; jarvis.onAudio(() => heard++); !document.getElementById('boot').classList.contains('gone')`); await wait(8000);
-  const quiet = shown === false && await js(`window.__booted === true && heard === 0`) === true;
-  if (!quiet) bad++; console.log(`${quiet ? 'ok    ' : 'FAILED'} a reloaded HUD comes back without the start-up screen or the welcome`);
+  // Looked at once it has started up again, however slow the PC is; it prints when the start-up screen was gone and what he said.
+  await js(`window.old = 1; location.reload(); 1`); const t0 = Date.now(); let ran = false, clear = 0;
+  while (!ran && Date.now() - t0 < 15000) { await wait(50); if (!clear && await js(`!window.old && !!document.getElementById('boot')?.classList.contains('gone')`) === true) clear = Date.now() - t0; ran = await js(`!window.old && typeof jarvis === 'object' && window.__booted === true`) === true; }
+  const took = Date.now() - t0, show = await js(`window.heard = []; jarvis.onAudio(a => heard.push(a.text)); JSON.stringify({ skipped: back, gone: document.getElementById('boot').classList.contains('gone') })`); await wait(8000);
+  const heard = await js('JSON.stringify(heard)'), quiet = ran && show === '{"skipped":true,"gone":true}' && heard === '[]';
+  if (!quiet) bad++; console.log(`${quiet ? 'ok    ' : 'FAILED'} a reloaded HUD comes back without the start-up screen or the welcome (gone after ${clear} ms, started after ${took} ms) ${show} said: ${heard}`);
   eyes.stop(); app.kill(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
