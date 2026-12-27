@@ -160,7 +160,8 @@ For read-only diagnosis, do not edit any files.
 
 ## Releases
 
-`npm run dist` builds `dist/Jarvis Setup <version>.exe` (electron-builder, NSIS). Keep `package.json`'s
+`npm run dist` builds `dist/Jarvis Setup <version>.exe` (electron-builder, NSIS). Without his PC: run the Installer workflow
+(`.github/workflows/installer.yml`: builds, compares with the last public one, installs and starts it), then Publish (`publish.yml`) once he has said yes to that version. Keep `package.json`'s
 version and `VERSION` in step when shipping. Before any push, scan the diff for keys/tokens; `git add`
 specific files only. Mark asked on 2026-09-26 to work from the files on his PC rather than GitHub, so
 don't push unless he asks.

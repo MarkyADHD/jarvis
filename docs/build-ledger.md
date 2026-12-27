@@ -316,3 +316,8 @@ Tested: npm test (4 new). NOT tested: a real voice saying it, real lights, the n
 - No winget on the PC: he says to get App Installer from the Microsoft Store.
 - Tested: npm test (1 new); `tests/windows/claudesetup.js` really installs it with winget on GitHub's Windows machine and checks the sign-in window opens. NOT tested: a real person signing in, a PC without winget.
 - ponytail: winget copies of Claude Code don't update themselves (`winget upgrade Anthropic.ClaudeCode`).
+
+## Installer built on GitHub (2026-12-26)
+Marky's PC was off when 3.18.0 was approved. The voice files are not in git, but they are inside the last public installer, so `installer.yml` takes them from there (checked by sha256), builds, compares every file with that installer, installs it, makes the voice speak and runs `tests/windows/app.js` on the installed copy (`JARVIS_APP`). `publish.yml` then puts that exact file on the releases page and refuses a version that is already out. Both only run by hand.
+- 3.18.0 went out this way: only the 3.18.0 changes differ from 3.17.0, plus line endings in 6 files.
+- After a release, put its version and sha256 in `installer.yml` (OLD, OLD_SHA).
