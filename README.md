@@ -37,6 +37,9 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   readings and memory, and a dock for media, lights and talking to Jarvis.
 - **Talk to him:** type, push-to-talk (MIC or Ctrl+Shift+Space), or hands-free ("Jarvis, ...").
   Replies stream in and are spoken sentence by sentence (ElevenLabs, or a local offline voice).
+- **Wake him like in the film:** with hands-free on, clap twice and say "wake up, daddy's home" (or just "wake up", "I'm home"...).
+  "Wake up, Jarvis" works without the claps. He comes to the front of everything, powers up, says hello and plays a song:
+  from your own Spotify, or a music file you pick in **Settings > Voice > Wake-up song**. "Stop the music" stops it.
 - **Have a proper chat:** say "let's have a chat" or click **Conversation**, and just talk. No button, no "Jarvis" first.
   Talk over him and he shuts up and listens; go quiet or ramble on and he may jump in (**Settings > Behaviour > Let him jump in**).
   Say "that's all" to finish. It also ends after 90 seconds of silence. The microphone is only open while the button says

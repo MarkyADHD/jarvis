@@ -74,6 +74,9 @@ jobs:
       - name: On a pretend wall, through a pretend projector and camera
         if: github.event_name == 'pull_request'
         run: node tests/windows/wall.js
+      - name: Two claps and "wake up, daddy's home", with a pretend microphone
+        if: github.event_name == 'pull_request'
+        run: node tests/windows/wakeup.js
       - name: Whole app, by typed command
         if: always()
         run: node tests/windows/app.js

@@ -19,10 +19,12 @@ const { Calendar } = require('./calendar');
 const { Hands } = require('./hands');
 const { Projector } = require('./projector');
 const instant = require('./instant');
+const { forMe } = require('../renderer/wake');
 const { Jobs } = require('./jobs');
 const { SpeakUp, LEVELS } = require('./speakup');
 const style = require('./style'), { you } = style;
 const { Push } = require('./push');
+const wakeup = require('./wakeup');
 const { Mail } = require('./mail'), { ask } = require('./ask');
 
 // Dev: JARVIS_USER_DATA=<dir> runs a second, separate copy (own settings and lock) beside the live one, e.g. to measure the HUD.
@@ -441,6 +443,24 @@ app.whenReady().then(() => {
     heard = [...heard.slice(-30), text.slice(0, 500)];
     toClaude(text, imgs, Object.hasOwn(CAMNOTE, cam) ? CAMNOTE[cam] : '');
   });
+  // Woken like in the film (src/renderer/wakeup.js runs the show): to the front of everything, a line, then his song.
+  ipcMain.handle('wakeup', (_e, text) => {
+    lastTalk = Date.now(); if (win?.isMinimized()) win.restore(); show();
+    win.setAlwaysOnTop(true, 'screen-saver'); win.moveTop();   // Windows won't hand over the focus while he's in another app, but it does allow this
+    setTimeout(() => { if (win && !win.isDestroyed()) win.setAlwaysOnTop(false); }, 6000);
+    text = String(text).slice(0, 200); if (require('./routines').hear(text, mem.boot || '')?.do === 'run') return { own: true };
+    const line = you(wakeup.line(new Date(), handlers.agenda()[0]));
+    db.addChat('user', text); db.addChat('jarvis', line); return { text: line };
+  });
+  ipcMain.handle('wakeup:song', async () => {
+    const s = wakeup.song(readSet().wakeSong); if (!s.spotify) return s;
+    if (!spotify.connected()) return s.own ? { error: 'Connect Spotify in Settings and I can play your wake-up song.' } : {};
+    try { return { msg: await spotify.play(s.spotify) }; } catch (e) { return { error: 'I couldn\'t play your wake-up song. ' + e.message }; }
+  });
+  ipcMain.handle('wakeup:pick', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Pick his wake-up song', properties: ['openFile'], filters: [{ name: 'Music', extensions: ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'opus', 'flac', 'webm'] }] });
+    return { file: r.canceled ? '' : r.filePaths[0] };
+  });
   ipcMain.handle('cancel', () => { hands.cancel(); claude.cancel(); speech.cancel(); sentences.reset(); });
   // Settings (non-secret, settings.json) + ElevenLabs key encrypted with Windows DPAPI via safeStorage (elevenlabs.key).
   const dataDir = path.join(app.getPath('userData'), 'data');
@@ -630,6 +650,7 @@ app.whenReady().then(() => {
       if (!await push.send('Jarvis', text)) throw new Error('his phone could not be reached'); return 'sent to his phone';
     },
     'mail': raw => mail.run(raw),
+    'wakesong': t => { const next = { ...readSet(), wakeSong: /^(off|none|no song)$/i.test(t) ? '' : String(t).replace(/[\x00-\x1f]/g, '').trim().slice(0, 300) }; fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); return next.wakeSong ? 'his wake-up song is now: ' + next.wakeSong : 'no wake-up song any more'; },
     'speakup': l => { if (!LEVELS.includes(l)) throw new Error('speakup normal | less | off'); return 'speaking up first is now: ' + setSpeakLevel(l); },
     'personality': raw => { const next = { ...readSet(), ...style.parse(raw) }; fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); restyle(next); return 'done: ' + style.change(next); },
     'job': raw => jobs.command(raw), 'job.away': jobAway, 'job.may': k => !!jobs.running?.job.may.includes(k), 'job.touched': () => { jobTouched = Date.now(); return true; },
@@ -648,7 +669,7 @@ app.whenReady().then(() => {
   }, 120000);
   ipcMain.handle('connect:spotify', async () => { try { return { msg: await spotify.connect(win) }; } catch (e) { return { error: e.message }; } });
   ipcMain.handle('connect:twitch', async () => { try { return { msg: await twitch.connect(win) }; } catch (e) { return { error: e.message }; } });
-  ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
+  ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', wakeSong: s.wakeSong ?? wakeup.SONG, voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
     personality: s.personality || 'classic', ownStyle: s.ownStyle || '', callMe: s.callMe || '', personalities: Object.entries(style.STYLES).map(([id, { name, blurb }]) => ({ id, name, blurb })),
     hands: handsOn(), speakUp: speakLevel(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
@@ -670,6 +691,7 @@ app.whenReady().then(() => {
   ipcMain.handle('settings:set', (_e, s = {}) => {
     const next = readSet();
     if (typeof s.city === 'string') next.city = s.city.trim().slice(0, 80);
+    if (typeof s.wakeSong === 'string') next.wakeSong = s.wakeSong.replace(/[\x00-\x1f]/g, '').trim().slice(0, 300);
     if (typeof s.voiceId === 'string') {
       if (!/^[A-Za-z0-9]{0,40}$/.test(s.voiceId.trim())) return { error: 'That voice ID looks wrong.' };
       next.voiceId = s.voiceId.trim();
@@ -709,12 +731,12 @@ app.whenReady().then(() => {
   // Hearing: renderer captures the mic (16 kHz mono float PCM), main transcribes locally.
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'media'));
   // He has paused: transcribe what there is so far. A plain, harmless command (instant.early) is acted on now instead of
-  // waiting to be sure he has finished; otherwise the HUD keeps listening. wake: hands-free phrases must start with "Jarvis".
+  // waiting to be sure he has finished; otherwise the HUD keeps listening. wake: hands-free, so it must be meant for him (wake.js).
   ipcMain.handle('peek', async (_e, pcm, wake) => {
     try {
       const text = await stt.transcribe(pcm instanceof Float32Array ? pcm : new Float32Array(pcm));
-      if (wake && !/^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b/i.test(text)) return {};
-      return !claude.busy && instant.early(plan(text)) ? { text: text.replace(/^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*/i, '') } : {};
+      const said = wake ? forMe(text)?.rest : text.replace(/^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*/i, '');
+      return said && !claude.busy && instant.early(plan(said)) ? { text: said } : {};
     } catch { return {}; }
   });
   ipcMain.handle('transcribe', async (_e, pcm) => {

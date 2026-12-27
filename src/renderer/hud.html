@@ -288,6 +288,7 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
     <section data-s="Voice" hidden>
       <div class="srow"><div><label for="sVoice">Speak out loud</label><small id="sEngine"></small></div><button type="button" class="sw" role="switch" id="sVoice"></button></div>
       <div class="srow"><div><label for="sHf">Hands-free</label><small>Say "Jarvis" and he listens</small></div><button type="button" class="sw" role="switch" id="sHf"></button></div>
+      <div class="srow"><div><label for="sWakeSong">Wake-up song</label><small>With hands-free on, clap twice and say "wake up, daddy's home". Type a song to play from your Spotify, or choose a file on this PC. Empty for none</small></div><div class="ctl"><input id="sWakeSong" maxlength="300" placeholder="No song"><button type="button" id="sWakePick">File</button></div></div>
       <div class="srow"><div><label for="sPtt">Push-to-talk</label><small>Hold the key to talk, let go to send</small></div><div class="ctl"><input id="sPttKey" aria-label="Push-to-talk key" placeholder="Home" title="Click, then press a key"><button type="button" class="sw" role="switch" id="sPtt"></button></div></div>
       <div class="srow"><div><label for="sStt">Speech recognition</label><small id="sSttState"></small></div><select id="sStt"><option value="cpu">CPU (fastest on most PCs)</option><option value="gpu">GPU (falls back to CPU)</option></select></div>
       <div class="srow"><div><label for="sVoiceId">ElevenLabs voice ID</label></div><input id="sVoiceId" placeholder="Voice ID"></div>
@@ -347,6 +348,9 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
 <script src="theme.js"></script>
 <script src="face.js"></script>
 <script src="convo.js"></script>
+<script src="wake.js"></script>
+<script src="clap.js"></script>
+<script src="wakeup.js"></script>
 <script src="hud.js"></script>
 <script src="camera.js"></script>
 </body></html>

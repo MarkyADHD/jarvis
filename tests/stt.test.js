@@ -14,7 +14,7 @@ test('Parakeet sound-alikes of the wake word become "Jarvis"; ordinary words are
 });
 
 test('Sound-alikes in orders come out as the word he meant, and only in orders', () => {
-  for (const [heard, meant] of [['Pear.', 'Pair.'], ['Jarvis Pear the Nano Leaf.', 'Jarvis pair the Nanoleaf.'], ["Java's pair", 'Jarvis pair'], ['Javis Open OBS', 'Jarvis Open OBS'],
+  for (const [heard, meant] of [['Next song Javis', 'Next song Jarvis'], ['Turn it up, Chavez.', 'Turn it up, Jarvis.'], ['Hugo Chavez was president.', 'Hugo Chavez was president.'], ['Pear.', 'Pair.'], ['Jarvis Pear the Nano Leaf.', 'Jarvis pair the Nanoleaf.'], ["Java's pair", 'Jarvis pair'], ['Javis Open OBS', 'Jarvis Open OBS'],
     ["What's the weather to morrow?", "What's the weather tomorrow?"], ['Pear trees are nice.', 'Pear trees are nice.'], ['I ate a pear.', 'I ate a pear.'], ['Jarring noise.', 'Jarring noise.']])
     assert.strictEqual(cleanTranscript(heard), meant);
 });
