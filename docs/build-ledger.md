@@ -322,7 +322,7 @@ Marky's PC was off when 3.18.0 was approved. The voice files are not in git, but
 - 3.18.0 went out this way: only the 3.18.0 changes differ from 3.17.0, plus line endings in 6 files.
 - After a release, put its version and sha256 in `installer.yml` (OLD, OLD_SHA).
 
-## Knows when he isn't being talked to (2026-12-27)
+## Knows when he isn't being talked to (3.19.0, 2026-12-27)
 Marky: "when using hands free maybe make it detect when not talking to jarvis even if you mention jarvis's name mid sentence". Before: any phrase starting with "Jarvis" set him off, "Jarvis is brilliant" included, and "turn it up, Jarvis" did nothing.
 - `src/renderer/wake.js`: plain rules on the words heard, no AI call, so it is instant, free and the same on every brain. In doubt he stays quiet; "Hey Jarvis" always gets him.
 - His name may now come after an order ("turn it up, Jarvis"), or after a sentence to somebody else ("... yesterday. Jarvis, turn it down").
@@ -333,7 +333,7 @@ Measured with the real speech model on 88 phrases in 3 computer voices. Talking 
 Tested: npm test (4 new); the real HUD page in Chromium with a recording as its microphone, three scenes with pauses, all right. NOT tested: a real person's voice, a real microphone, game or video sound in the background, the installed app on Windows.
 - ponytail: English rules, so some odd wordings will slip through either way; add them to `tests/wake.test.js`.
 
-## Woken like in the film: two claps and "wake up, daddy's home" (2026-12-27)
+## Woken like in the film: two claps and "wake up, daddy's home" (3.19.0, 2026-12-27)
 Marky: a feature like the scene where Tony walks in, claps twice and says wake up, daddy's home; any line like it, even just "wake up"; he puts himself in front of everything; an extra cool animation; the song; "stop the music" stops it.
 - Hands-free only (the microphone is off otherwise). Two claps (`clap.js`, plain sums on the sound) let "wake up", "daddy's home", "I'm home" and the like through for 10 s; the claps alone do nothing. Without claps his name has to be in it: "wake up, Jarvis". Typing "wake up" works too.
 - `wakeup.js` (renderer): the window comes to the front (on top of everything for 6 s, then normal again), goes dark, powers up, he says one fixed line with the next thing in today's diary, then the song. No brain is asked; ElevenLabs reads one short line.
