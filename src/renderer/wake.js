@@ -20,10 +20,18 @@ const TURNED = /^(?:(?:can|can['’]?t|could|will|would|won['’]?t|should|might
 // Said after his name, comma or not, these describe him to somebody else.
 const HIM = /^(?:or|he|he['’](?:s|ll|d)|his|him|who['’]s (?:my|a|an|the)|the one (?:i|we|he|that|from|in)|(?:that|it)['’]s (?:what|who|how|where) (?:he|i|we|it)|which (?:is|was)|(?:he['’]s |it['’]s |that['’]s |is |was )?(?:my|our|this|an?|the|like an?)(?: [\w-]+){0,3} (?:ai|a\.i|assistant|chat ?bot|bot|butler|app|program|robot))\b/i;
 // Ending on one of these, the name about to come is what the sentence was about: "I was telling my mate about ... Jarvis".
-const LEADS = /\b(?:about|to|with|called|named|says?|said|saying|ask(?:ed|ing)?|told|tell(?:ing)?|like|by|for|of|my|our|the|this|is|was|and|or|from|than|use|using|used|on|in|at|as|it['’]s|that['’]s|he['’]s|i['’]m|love|hate|call|calling|meet|met|got|have|has|had|see|seen|tried|try|open|close|quit|exit|launch|start|restart|update|fix|mute|show|stop|if|when|because|not|just|them|him|her|me|you|people|everyone)[\s.,…"“']*$/i;
+const LEADS = /\b(?:about|to|with|called|named|says?|said|saying|ask(?:ed|ing)?|told|tell(?:ing)?|like|by|for|of|my|our|the|this|is|was|and|or|from|than|use|using|used|on|in|at|as|it['’]s|that['’]s|he['’]s|i['’]m|love|hate|call|calling|meet|met|got|have|has|had|see|seen|tried|try|open|close|quit|exit|launch|start|restart|update|fix|mute|show|stop|if|when|because|not|just|them|him|her|me|you|people|everyone|get|grab|fetch|download|install|beat)[\s.,…"“']*$/i;
 
 // Questions that "Jarvis" is the answer to.
 const NAMING = /\b(?:called?|names?|named|who(?:['’]s| is| was| did| made| does)|favou?rite|which)\b/i;
+
+// A remark that ends on his name: "At least I go to work Jarvis". It's to him, unless its last word reaches for the name
+// ("I downloaded Jarvis", "my new Jarvis") or introduces him ("this is my assistant, Jarvis", "Alexa, Siri, Jarvis").
+const TAKES = /(?:\b(?:new|old|own|real|actual|original|other|another|proper|first|whole|needs?|want|wants|get|gets|give|gave|given|make|makes|made|build|built|break|broke|put|bring|brought|keep|keeps|kept|run|runs|ran|beat|beats|send|sent|show|shows|shown|showing|hear|heard|know|knows|knew|think|thinks|thought|reckon|turn|let|lets|find|found|buy|bought|sell|teach|taught|trust|thank|thanks to|blame|miss|prefer|hates|loves|likes|uses|calls|asks|tells|sees|watch|play|be|been|being|are|were|does|did|do|name|word|era|without|against|between|behind|before|after|over|into|onto|via|versus|vs|but|only|even|than|where|how|why|what|who|which|download|install|support|stand|reset|mention|describe|follow|share|improve|rebuild|rewrite|test|block|ban|rate|enjoy|check|finish|explain|train|except|besides|like|check(?:ed|ing)? out|set(?:ting)? up|(?:turn|switch|shut)\w* (?:on|off|up|down)|and now)|(?<!day)['’]s|\b(?:can|can['’]?t|cannot|could|couldn['’]?t|will|won['’]?t|would|wouldn['’]?t|should|shouldn['’]?t|must|gonna|wanna|might|\w+['’]ll|never|always|(?:trying|used|easy|hard|ages|hours|days|weeks|months|years|how|love|able|want(?:ed)?|had|have|need(?:ed)?) to) (?!(?:sleep|go|wait|breathe|lose|win|eat|talk|work|cope|stay|leave|die|drive|cook|sing|dance|cry|laugh|learn|listen|change|happen|help|care|do|be|move|focus|concentrate|remember|forget|relax|stop|die)$)\w+|(?!(?:tired|bored|died|knackered|need|red|bed|indeed|speed|feed|excited|annoyed|confused|finished|ed)$)\b\w{2,}ed|(?!(?:amazing|boring|annoying|interesting|embarrassing|disgusting|depressing|charming|kidding|joking|nothing|something|anything|everything|morning|evening|king|thing|ring|spring|wedding|boxing|swimming|fishing|shopping|gaming|starving|dying|freezing|leaving|going|coming|losing|winning|trying|working|sleeping|cooking|streaming)$)\b\w{2,}ing)$/i;
+const NAMED = /(?:\b(?:called|named|says?|(?<!\bwhat (?:i|he|she|we|they|you) )said|saying|is|was|and|or|like|about|with)|\b(?:ai|a\.i|assistant|chat ?bot|bot|butler|app|program|robot|name)|,\s*[\w-]+)$/i;
+// "I didn't ask you Jarvis" is to him, "I'll show you Jarvis" isn't.
+const TO_ONE = /\b(?:you|me|him|her|them|people|everyone)$/i, HANDS = /\b(?:show|giv|gave|get|got|bring|brought|call|nam|ma[dk]e|sell|teach|taught|introduc)\w*\b[^,]*$/i;
+const remark = (t, paused) => /\w/.test(t) && !NAMED.test(t) && (paused || (TO_ONE.test(t) ? !HANDS.test(t) : !cutOff(t.replace(/\bwhat \w+ said$/i, '')) && !TAKES.test(t)));
 
 const cutOff = text => LEADS.test(text || '');
 // Straight after a bare "Jarvis": anything goes, except carrying on about him.
@@ -44,6 +52,7 @@ function forMe(heard, before = '') {
         if (head === lead) return { rest };
         const asked = lead.trim().split(/(?<=[.!?])\s+/).pop();   // "Who won last night? Jarvis."
         if (!head && /\?$/.test(asked) && ASK.test(asked) && !NAMING.test(asked)) return { rest: asked };
+        if (!head && /\.$/.test(asked) && asked.split(/\s+/).length > 2 && remark(asked.slice(0, -1), false)) return { rest: asked };
         continue;
       }
       if (HIM.test(rest) && !(question && ASK.test(rest))) continue;
@@ -53,9 +62,11 @@ function forMe(heard, before = '') {
     }
     // His name after the order: "turn it up, Jarvis", "what's the time, Jarvis?", "turn it up, Jarvis, I can't hear it".
     const ask = head.replace(/[\s,]+$/, ''), paused = /,\s*$/.test(head);
-    if (!ASK.test(ask) || (!paused && cutOff(ask))) continue;
+    const last = !rest || /^(?:please|mate|thanks|thank you|now|will you|would you)\b[\s.!?]*$/i.test(rest) || /^\s*[.!?]/.test(raw);
+    if (!ASK.test(ask)) { if (last && remark(ask, paused)) return { rest: ask }; continue; }
+    if (!paused && cutOff(ask)) continue;
     if (!paused && /^(?:turn|switch|shut|fire|start) (?:on|off|up|down)$/i.test(ask)) continue;   // "turn off Jarvis"
-    if (!rest || /^(?:please|mate|thanks|thank you|now|will you|would you)\b[\s.!?]*$/i.test(rest) || /^\s*[.!?]/.test(raw)) return { rest: ask };
+    if (last) return { rest: ask };
     if (paused && comma && !HIM.test(rest) && !ABOUT.test(rest)) return { rest: ask + ', ' + rest };
   }
   return null;

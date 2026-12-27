@@ -10,7 +10,8 @@ test('talking to him, wherever his name comes', () => {
     'Turn it up, Jarvis.': 'Turn it up', 'Turn it up Jarvis': 'Turn it up', 'What time is it, Jarvis?': 'What time is it', 'Can you skip this song Jarvis please?': 'Can you skip this song', 'Stop, Jarvis!': 'Stop',
     'Turn it down, Jarvis, I can\'t hear a thing.': 'Turn it down, I can\'t hear a thing.', 'Can you, Jarvis, turn the lights off?': null, 'Remind me at six to feed the dog, Jarvis.': 'Remind me at six to feed the dog',
     'I was telling Dave about it. Jarvis, turn the music down.': 'turn the music down.', 'Jarvis, open Spotify. Then play something.': 'open Spotify. Then play something.',
-    'Good night, Jarvis.': 'Good night', 'What\'s the score, Jarvis?': 'What\'s the score', 'Jarvis, add milk to my list': 'add milk to my list',
+    'Turn the light off Jarvis': 'Turn the light off', 'At least I go to work Jarvis': 'At least I go to work', 'At least I go to work, Jarvis.': 'At least I go to work', 'At least I go to work. Jarvis.': 'At least I go to work.',
+    'I didn\'t ask you Jarvis': 'I didn\'t ask you', 'That\'s not what I said, Jarvis': 'That\'s not what I said', 'I hate Monday\'s Jarvis': 'I hate Monday\'s', 'I can\'t sleep Jarvis': 'I can\'t sleep', 'I\'m starving Jarvis': 'I\'m starving', 'You\'re useless Jarvis.': 'You\'re useless', 'That was a good one, Jarvis': 'That was a good one', 'I\'m knackered Jarvis mate': 'I\'m knackered', 'Thanks, Jarvis.': 'Thanks', 'Good night, Jarvis.': 'Good night', 'What\'s the score, Jarvis?': 'What\'s the score', 'Jarvis, add milk to my list': 'add milk to my list',
   })) if (rest !== null) assert.deepEqual(forMe(said), { rest }, said);
 });
 
@@ -19,7 +20,7 @@ test('talking about him to somebody else', () => {
     'Jarvis is brilliant.', 'Jarvis is the best thing I have ever made.', 'Jarvis did it for me yesterday.', 'Jarvis can do that for you.', 'Jarvis told me it was going to rain.', 'Jarvis and I are making a cartoon.', 'Jarvis\'s voice is class.',
     'Jarvis, he\'s my AI assistant.', 'Jarvis, my AI, turned the lights off.', 'So Jarvis just crashed on me.', 'Yeah so Jarvis does all of that by himself.', 'You just say Jarvis, turn the lights off, and he does it.',
     'Turn off Jarvis.', 'Open Jarvis.', 'Can you believe that, Jarvis, the AI, did it?', 'Did you see what Jarvis did?', 'Show them Jarvis.', 'We have got Alexa, Siri, Jarvis.', 'It\'s like Iron Man. Jarvis, that\'s his name.',
-    'Honestly mate. Jarvis is mental.', 'Turn it up.', 'Can you ask Jarvis to turn it down?', 'Do you want to see Jarvis do something?', 'Look at Jarvis go.', 'Jarvis turned my lights off by himself.', 'What\'s it called? Jarvis.', 'Jarvis, or whatever you call him, runs all day.', 'Jarvis, that\'s what he\'s called.', 'That was Jarvis.', ''])
+    'Honestly mate. Jarvis is mental.', 'Turn it up.', 'Can you ask Jarvis to turn it down?', 'Do you want to see Jarvis do something?', 'Look at Jarvis go.', 'Jarvis turned my lights off by himself.', 'What\'s it called? Jarvis.', 'Jarvis, or whatever you call him, runs all day.', 'Jarvis, that\'s what he\'s called.', 'That was Jarvis.', 'I downloaded Jarvis.', 'I\'ve been building Jarvis.', 'This is my new Jarvis.', 'This is my assistant, Jarvis.', 'Nobody beats Jarvis.', 'I made Jarvis.', 'I\'ll show you Jarvis.', 'You should all download Jarvis.', 'We\'ve had Siri, Alexa, and now Jarvis.', 'I switched off Jarvis.', 'Go and get Jarvis.', 'Go to my GitHub and grab Jarvis.', 'I can\'t recommend Jarvis.', 'I\'m trying to explain Jarvis.', 'Every streamer needs Jarvis.', 'And then he said, Jarvis.', 'Nothing works except Jarvis.', 'It\'s called, Jarvis.', 'Yeah. Jarvis.', ''])
     assert.equal(forMe(said), null, said);
 });
 
