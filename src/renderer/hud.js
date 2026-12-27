@@ -838,11 +838,9 @@ const Convo = (() => {
 $('cvChip').hidden = !!window.PHONE;
 $('cvChip').onclick = () => Convo.active() ? Convo.stop() : Convo.start();
 
-// ---------- hands-free: always-on mic, VAD-segmented phrases, wake word "Jarvis" ----------
-const WAKE = /^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*(.*)$/i;
-function parseWake(text) { const m = WAKE.exec(text || ''); return m ? { rest: m[1].trim() } : null; }
+// ---------- hands-free: always-on mic, VAD-segmented phrases; wake.js decides which ones are meant for Jarvis ----------
 const HandsFree = (() => {
-  let on = false, ctx, stream, node, seg = [], pre = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false;
+  let on = false, ctx, stream, node, seg = [], pre = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false, before = { text: '', at: 0 };
   const SR = 16000, THR = 0.02;
   async function start() {
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -860,28 +858,31 @@ const HandsFree = (() => {
       // What came just before counts too: the p of "pair" is too quiet to notice, and without it he heard "air".
       if (inSpeech) { seg.push(...pre, d); pre = []; } else { pre.push(d); while (pre.length * d.length / SR > 0.4) pre.shift(); }
       const len = seg.reduce((n, c) => n + c.length, 0) / SR;
-      if (inSpeech && silent > 350 && !peeked && !busy && len > 0.5) {   // same early start as the mic button
+      if (inSpeech && silent > 350 && !peeked && !busy && len > 0.5 && !cutOff(leadIn(len))) {   // same early start as the mic button
         peeked = true; const mine = seg;
         jarvis.peek(join(seg), true).then(r => { if (r?.text && seg === mine && silent > 350) { seg = []; inSpeech = false; silent = 0; Voice.stop(); q.value = r.text; send(); } });
       }
-      if (inSpeech && (silent > 800 || len > 15)) { const s = seg; seg = []; inSpeech = false; silent = 0; if (len > 0.5) handle(s); }
+      if (inSpeech && (silent > 800 || len > 15)) { const s = seg; seg = []; inSpeech = false; silent = 0; if (len > 0.5) handle(s, leadIn(len)); }
     };
     return true;
   }
-  async function handle(chunks) {
-    if (busy) return; busy = true;
+  // What he was saying just before this phrase, if he only paused for breath: "I was telling my mate about ... Jarvis".
+  const leadIn = len => Date.now() - len * 1000 - before.at < 2500 ? before.text : '';
+  async function handle(chunks, lead) {
+    if (busy) return; busy = true; const at = Date.now();
     try {
       const pcm = new Float32Array(chunks.reduce((n, c) => n + c.length, 0)); let o = 0; for (const c of chunks) { pcm.set(c, o); o += c.length; }
       const { text } = await jarvis.transcribe(pcm);
       if (!text) return;
-      const w = parseWake(text);
+      const w = forMe(text, lead), waiting = Date.now() - armed < 8000; before = { text: w ? '' : text, at };
       if (w) {
-        Voice.stop();                                   // "Jarvis" always interrupts him
+        Voice.stop();                                   // talking to him always interrupts him
         if (w.rest && !/^(stop|shut up|quiet|cancel)\.?$/i.test(w.rest)) { q.value = w.rest; send(); }
         else if (!w.rest) { armed = Date.now(); setMode('listening', 'Listening'); S.energy = 1; }
         else jarvis.cancel();
-      } else if (Date.now() - armed < 8000) {           // "Jarvis." ... then the command
-        armed = 0; q.value = text; send();
+      } else if (waiting) {           // "Jarvis." ... then the command
+        armed = 0; if (stillAbout(text)) return setMode('idle', 'Standing by');
+        q.value = text; send();
       }
     } finally { busy = false; }
   }

@@ -321,3 +321,14 @@ Tested: npm test (4 new). NOT tested: a real voice saying it, real lights, the n
 Marky's PC was off when 3.18.0 was approved. The voice files are not in git, but they are inside the last public installer, so `installer.yml` takes them from there (checked by sha256), builds, compares every file with that installer, installs it, makes the voice speak and runs `tests/windows/app.js` on the installed copy (`JARVIS_APP`). `publish.yml` then puts that exact file on the releases page and refuses a version that is already out. Both only run by hand.
 - 3.18.0 went out this way: only the 3.18.0 changes differ from 3.17.0, plus line endings in 6 files.
 - After a release, put its version and sha256 in `installer.yml` (OLD, OLD_SHA).
+
+## Knows when he isn't being talked to (2026-12-27)
+Marky: "when using hands free maybe make it detect when not talking to jarvis even if you mention jarvis's name mid sentence". Before: any phrase starting with "Jarvis" set him off, "Jarvis is brilliant" included, and "turn it up, Jarvis" did nothing.
+- `src/renderer/wake.js`: plain rules on the words heard, no AI call, so it is instant, free and the same on every brain. In doubt he stays quiet; "Hey Jarvis" always gets him.
+- His name may now come after an order ("turn it up, Jarvis"), or after a sentence to somebody else ("... yesterday. Jarvis, turn it down").
+- A pause just before his name is remembered: "I was telling my mate about ... Jarvis yesterday" stays quiet. So does "What's he called?" "Jarvis." "Yeah, I built him."
+- Talking about him no longer stops him mid-sentence, only talking to him does.
+- `stt.js`: near-miss spellings of his name are also fixed later in the sentence.
+Measured with the real speech model on 88 phrases in 3 computer voices. Talking about him (144 clips): 45 set him off before, 0 now. Real requests (120 clips): 51 got through before, 116 now, the 4 misses being misheard words. The rules were adjusted on these phrases, so expect worse in real life: on the two later sets, before adjusting, 6 of 72 were false (21 with the old rule) and 49 of 60 requests got through.
+Tested: npm test (4 new); the real HUD page in Chromium with a recording as its microphone, three scenes with pauses, all right. NOT tested: a real person's voice, a real microphone, game or video sound in the background, the installed app on Windows.
+- ponytail: English rules, so some odd wordings will slip through either way; add them to `tests/wake.test.js`.

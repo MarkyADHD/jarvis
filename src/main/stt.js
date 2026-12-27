@@ -181,11 +181,13 @@ const JUNK = /^(\[.*\]|\(.*\)|you\.?|thank you\.?|thanks for watching!?|\.+)$/i;
 const WAKE_ISH = /^((?:hey|ok|okay|yo|you)[\s,]+)?(?:j|ch|g|dj|sh)\w{0,4}(?:v|f)\w{0,3}[szc]e?(?=[,.!?]|$)/i;
 // So near his name that it needs no comma after it: "Javis pair", "Java's open OBS".
 const WAKE_NEAR = /^((?:hey|ok|okay|yo)[\s,]+)?(?:jar?v[ie]s|java's)(?=\s)/i;
+// Later in the sentence only spellings that aren't words, or that stand alone after a comma: "next song Javis", "turn it up, Chavez".
+const NAME_LATER = /\b(?:javis|jarvice|[cs]harvis)\b|(?<=,\s*)(?:chavez|java's|joffice)(?=\s*(?:[,.!?]|$))/gi;
 // Words that sound the same as what he means when he's giving an order: "pear my nano leaf".
 const PAIR = /^((?:(?:hey|ok|okay|yo)[\s,]+)?(?:jarvis[\s,.]+)?(?:(?:can|could) you |please )?)(?:pear|pare|payer)(?=[.!?]*$| (?:the|my|a|with|it|up|new|nanoleaf)\b)/i;
 function cleanTranscript(t) {
   const s = String(t || '').replace(/\s+/g, ' ').trim();
-  return JUNK.test(s) ? '' : s.replace(WAKE_ISH, (_m, g) => (g ? g.replace(/^you\b/i, 'Yo') : '') + 'Jarvis').replace(WAKE_NEAR, '$1Jarvis')
+  return JUNK.test(s) ? '' : s.replace(WAKE_ISH, (_m, g) => (g ? g.replace(/^you\b/i, 'Yo') : '') + 'Jarvis').replace(WAKE_NEAR, '$1Jarvis').replace(NAME_LATER, 'Jarvis')
     .replace(/\bnann?o[ -]?lea(?:f|ve)(s?)\b/gi, 'Nanoleaf$1').replace(/\bto morrow\b/gi, 'tomorrow').replace(PAIR, (_m, g) => g + (g ? 'pair' : 'Pair'));
 }
 

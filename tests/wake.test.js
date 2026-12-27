@@ -1,0 +1,37 @@
+const test = require('node:test'), assert = require('node:assert');
+const { forMe, cutOff, stillAbout } = require('../src/renderer/wake.js');
+
+test('talking to him, wherever his name comes', () => {
+  for (const [said, rest] of Object.entries({
+    'Jarvis, turn it up.': 'turn it up.', 'Hey Jarvis what time is it?': 'what time is it?', 'Jarvis.': '', 'Okay Jarvis.': '', 'Jarvis open OBS': 'open OBS', 'Write Jarvis, start my stream': 'start my stream', 'Jarvis dimmed the lights to 20%': 'dimmed the lights to 20%', 'Jarvis has my order arrived': 'has my order arrived', 'Is there anything on today? Jarvis.': 'Is there anything on today?', 'Jarvis speed it up': 'speed it up', 'Jarvis bedtime.': 'bedtime.',
+    'Right, Jarvis, what\'s the weather?': 'what\'s the weather?', 'So Jarvis turn the lights off.': 'turn the lights off.', 'Jarvis can you turn it up': 'can you turn it up', 'Jarvis is it raining?': 'is it raining?',
+    'Jarvis is the door locked?': 'is the door locked?', 'Jarvis did you save that': 'did you save that', 'Jarvis, is this any good': 'is this any good', 'Hey Jarvis, my lights are broken.': 'my lights are broken.',
+    'Jarvis stop.': 'stop.', 'Jarvis, who\'s the president?': 'who\'s the president?', 'Jarvis, make me an app for my recipes.': 'make me an app for my recipes.', 'Jarvis wake up, daddy\'s home.': 'wake up, daddy\'s home.',
+    'Turn it up, Jarvis.': 'Turn it up', 'Turn it up Jarvis': 'Turn it up', 'What time is it, Jarvis?': 'What time is it', 'Can you skip this song Jarvis please?': 'Can you skip this song', 'Stop, Jarvis!': 'Stop',
+    'Turn it down, Jarvis, I can\'t hear a thing.': 'Turn it down, I can\'t hear a thing.', 'Can you, Jarvis, turn the lights off?': null, 'Remind me at six to feed the dog, Jarvis.': 'Remind me at six to feed the dog',
+    'I was telling Dave about it. Jarvis, turn the music down.': 'turn the music down.', 'Jarvis, open Spotify. Then play something.': 'open Spotify. Then play something.',
+    'Good night, Jarvis.': 'Good night', 'What\'s the score, Jarvis?': 'What\'s the score', 'Jarvis, add milk to my list': 'add milk to my list',
+  })) if (rest !== null) assert.deepEqual(forMe(said), { rest }, said);
+});
+
+test('talking about him to somebody else', () => {
+  for (const said of ['I was telling my mate about Jarvis yesterday.', 'I built this thing called Jarvis.', 'Have you tried Jarvis?', 'What do you think of Jarvis?', 'Ask Jarvis.', 'How good is Jarvis?', 'I love Jarvis.',
+    'Jarvis is brilliant.', 'Jarvis is the best thing I have ever made.', 'Jarvis did it for me yesterday.', 'Jarvis can do that for you.', 'Jarvis told me it was going to rain.', 'Jarvis and I are making a cartoon.', 'Jarvis\'s voice is class.',
+    'Jarvis, he\'s my AI assistant.', 'Jarvis, my AI, turned the lights off.', 'So Jarvis just crashed on me.', 'Yeah so Jarvis does all of that by himself.', 'You just say Jarvis, turn the lights off, and he does it.',
+    'Turn off Jarvis.', 'Open Jarvis.', 'Can you believe that, Jarvis, the AI, did it?', 'Did you see what Jarvis did?', 'Show them Jarvis.', 'We have got Alexa, Siri, Jarvis.', 'It\'s like Iron Man. Jarvis, that\'s his name.',
+    'Honestly mate. Jarvis is mental.', 'Turn it up.', 'Can you ask Jarvis to turn it down?', 'Do you want to see Jarvis do something?', 'Look at Jarvis go.', 'Jarvis turned my lights off by himself.', 'What\'s it called? Jarvis.', 'Jarvis, or whatever you call him, runs all day.', 'Jarvis, that\'s what he\'s called.', 'That was Jarvis.', ''])
+    assert.equal(forMe(said), null, said);
+});
+
+test('a pause just before his name does not make it a call', () => {
+  assert.ok(cutOff('I was telling my mate about.')); assert.ok(!cutOff('That was a good game.')); assert.ok(!cutOff(''));
+  assert.equal(forMe('Jarvis yesterday.', 'I was telling my mate about'), null);
+  assert.equal(forMe('Jarvis, turn it up.', 'All you do is say'), null);
+  assert.deepEqual(forMe('Hey Jarvis, turn it up.', 'I was telling my mate about'), { rest: 'turn it up.' });
+  assert.deepEqual(forMe('Jarvis, turn it up.', 'That was a good game.'), { rest: 'turn it up.' });
+});
+
+test('after a bare "Jarvis", carrying on about him is not an order', () => {
+  for (const t of ['Yeah, I built it myself.', 'He\'s my assistant.', 'It\'s an AI I made.', 'Which is quite cool.']) assert.ok(stillAbout(t), t);
+  for (const t of ['Turn it up.', 'What time is it?', 'It\'s too loud.', 'Play some music.']) assert.ok(!stillAbout(t), t);
+});

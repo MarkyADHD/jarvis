@@ -18,6 +18,7 @@ const { Nanoleaf, HOLD } = require('./nanoleaf');
 const { Calendar } = require('./calendar');
 const { Hands } = require('./hands');
 const instant = require('./instant');
+const { forMe } = require('../renderer/wake');
 const { Jobs } = require('./jobs');
 const { SpeakUp, LEVELS } = require('./speakup');
 const style = require('./style'), { you } = style;
@@ -701,12 +702,12 @@ app.whenReady().then(() => {
   // Hearing: renderer captures the mic (16 kHz mono float PCM), main transcribes locally.
   session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'media'));
   // He has paused: transcribe what there is so far. A plain, harmless command (instant.early) is acted on now instead of
-  // waiting to be sure he has finished; otherwise the HUD keeps listening. wake: hands-free phrases must start with "Jarvis".
+  // waiting to be sure he has finished; otherwise the HUD keeps listening. wake: hands-free, so it must be meant for him (wake.js).
   ipcMain.handle('peek', async (_e, pcm, wake) => {
     try {
       const text = await stt.transcribe(pcm instanceof Float32Array ? pcm : new Float32Array(pcm));
-      if (wake && !/^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b/i.test(text)) return {};
-      return !claude.busy && instant.early(plan(text)) ? { text: text.replace(/^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*/i, '') } : {};
+      const said = wake ? forMe(text)?.rest : text.replace(/^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*/i, '');
+      return said && !claude.busy && instant.early(plan(said)) ? { text: said } : {};
     } catch { return {}; }
   });
   ipcMain.handle('transcribe', async (_e, pcm) => {
