@@ -344,7 +344,7 @@ Tested: npm test (5 new). Claps tuned on real recordings (ESC-50, not in the rep
 NOT tested: Marky's own claps and microphone (a noise gate can swallow them), a real Spotify account, coming in front of a full-screen game.
 - ponytail: a song file is stopped by "stop the music" in the HUD; other wordings reach the brain, which presses the media key. Clap numbers are set by hand at the top of `clap.js`.
 
-## On a real wall, through a projector (2026-12-27)
+## On a real wall, through a projector (3.19.0, 2026-12-27)
 Marky: "project him onto a wall and using your camera to figure out where the items are". He owns no projector or camera for it yet, so everything below was tried on simulated walls only.
 - `pc.js projector on | off | scan | items | look | name | point`, the tray, and plain spoken commands (instant.js), so it works on every brain. Its own window (`wall.html`), never takes the keyboard.
 - The projector shows 24 stripe patterns (Gray code). From what the camera sees, `wallmap.js` knows which part of the wall each square of a 64 x 36 grid lands on, then finds the plain wall, everything that differs from it (colour, or sticking out), and the biggest clear spaces. Plain arithmetic, no AI, no camera set-up; daylight cancels out.
