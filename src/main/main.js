@@ -17,6 +17,7 @@ const { Twitch } = require('./twitch');
 const { Nanoleaf, HOLD } = require('./nanoleaf');
 const { Calendar } = require('./calendar');
 const { Hands } = require('./hands');
+const { Projector } = require('./projector');
 const instant = require('./instant');
 const { Jobs } = require('./jobs');
 const { SpeakUp, LEVELS } = require('./speakup');
@@ -37,11 +38,11 @@ if (process.platform === 'win32') app.setAppUserModelId('Jarvis');   // notifica
 const root = path.join(__dirname, '..', '..');
 // Installed build: code lives in a read-only app.asar, voice files ship in resources/.
 const res = app.isPackaged ? process.resourcesPath : root;
-let win, tray, db;
+let win, tray, db, wall;
 const recoverLog = why => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'data', 'hud-recovery.log'), new Date().toISOString() + ' ' + why + '\n'); } catch {} };
 // Every message to the HUD goes through here. At quit the window is destroyed before Claude's process exits, and its last
 // 'tasks' event then threw "Object has been destroyed" (five times in hud-recovery.log, Nov 2026).
-const send = (ch, a) => { if (ch === 'notice') a = you(a); if (win && !win.isDestroyed()) win.webContents.send(ch, a); };
+const send = (ch, a) => { if (ch === 'notice') a = you(a); if (['delta', 'done', 'reminder', 'notice'].includes(ch)) wall?.send(ch, a); if (win && !win.isDestroyed()) win.webContents.send(ch, a); };
 const claude = new Claude();
 // Phone access (src/main/phone.js) calls the same handlers the HUD uses, so remember them as they're registered.
 const handlers = {}; const ipcHandle = ipcMain.handle.bind(ipcMain);
@@ -134,7 +135,7 @@ function showOverlay(c) {
   if (!overlay.isVisible()) overlay.showInactive();
   overlay.webContents.send('core', c);
 }
-ipcMain.on('core', (_e, c) => showOverlay(c && ['listening', 'thinking', 'speaking'].includes(c.mode) ? { mode: c.mode, energy: +c.energy || 0, mouth: { open: +c.mouth?.open || 0, wide: +c.mouth?.wide || 0, teeth: +c.mouth?.teeth || 0 } } : null));
+ipcMain.on('core', (_e, c) => { c = c && ['listening', 'thinking', 'speaking'].includes(c.mode) ? { mode: c.mode, energy: +c.energy || 0, mouth: { open: +c.mouth?.open || 0, wide: +c.mouth?.wide || 0, teeth: +c.mouth?.teeth || 0 } } : null; wall?.send('core', c); showOverlay(c); });
 
 app.on('second-instance', show);
 // A throw inside this setup used to vanish as an unhandled rejection, leaving a half-wired app (no bridge, no voice, no
@@ -465,6 +466,13 @@ app.whenReady().then(() => {
   const hands = new Hands((a, b) => a === 'spotify' ? (([, k, q]) => spotify.play(q, k))(/^play (\S+) (.+)$/.exec(b)) : require('../tools/pc').run(a, b));
   hands.pic = path.join(claude.cwd || root, 'temp_screenshots', 'jarvis_screen.png');   // where Claude may Read it
   setTimeout(() => hands.start(), 2500); app.on('will-quit', () => hands.stop());
+  // Jarvis on a real wall, through a projector (projector.js). A picture of the wall is only kept until he has answered, like the camera's.
+  wall = new Projector(dataDir);
+  const projector = async raw => {
+    const r = await wall.run(raw); if (!r.img) return r.text;
+    fs.mkdirSync(path.dirname(camFile), { recursive: true }); fs.writeFileSync(camFile, Buffer.from(r.img, 'base64'));
+    return `${r.text}. Picture saved: temp_screenshots/jarvis_camera.jpg (use the Read tool on it to look)`;
+  };
   // iCloud calendar (calendar.js): login encrypted in dataDir like the others; pc.js calendar reaches it through the bridge.
   const calendar = new Calendar(dataDir);
   ipcMain.handle('connect:calendar', async (_e, email, pw) => {
@@ -616,7 +624,7 @@ app.whenReady().then(() => {
     'app.restart': () => { setTimeout(restart, 200); return 'restarting'; },
     'app.update': () => updateNow(),
     'convo': on => { send('ui', on ? 'convo-on' : 'convo-off'); return on ? 'conversation mode is on' : 'conversation mode is off'; },
-    'camera': camera,
+    'camera': camera, 'projector': projector,
     'phone': async text => {
       if (!push.on) throw new Error('no phone is hooked up yet. He opens Jarvis on his phone, then Settings > Behaviour > Buzz this phone');
       if (!await push.send('Jarvis', text)) throw new Error('his phone could not be reached'); return 'sent to his phone';
@@ -736,6 +744,7 @@ app.whenReady().then(() => {
     { label: 'Talk (Ctrl+Shift+Space)', click: () => { show(); send('ptt'); } },
     { label: 'Conversation mode on / off', click: () => send('ui', 'convo') },
     { label: 'Hands board', click: () => openHands().catch(e => send('notice', e.message)) },
+    { label: 'Projector on / off', click: () => projector(wall.on ? 'off' : 'on').then(t => send('notice', t.split('. To learn')[0]), e => send('notice', 'Projector: ' + e.message)) },
     { label: 'Toggle voice', click: () => send('ui', 'voice') },
     // The chat is resumed across restarts for ever; this starts a clean one (the memory vault is not touched).
     { label: 'New conversation', click: () => { claude.cancel(true); claude.sessionId = null; claude.localHistory?.splice(0); fs.rm(sessFile, { force: true }, () => {}); send('notice', 'Fresh conversation started, sir. Everything in my memory core is still there.'); } },

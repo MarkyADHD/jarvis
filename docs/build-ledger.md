@@ -321,3 +321,12 @@ Tested: npm test (4 new). NOT tested: a real voice saying it, real lights, the n
 Marky's PC was off when 3.18.0 was approved. The voice files are not in git, but they are inside the last public installer, so `installer.yml` takes them from there (checked by sha256), builds, compares every file with that installer, installs it, makes the voice speak and runs `tests/windows/app.js` on the installed copy (`JARVIS_APP`). `publish.yml` then puts that exact file on the releases page and refuses a version that is already out. Both only run by hand.
 - 3.18.0 went out this way: only the 3.18.0 changes differ from 3.17.0, plus line endings in 6 files.
 - After a release, put its version and sha256 in `installer.yml` (OLD, OLD_SHA).
+
+## On a real wall, through a projector (2026-12-27)
+Marky: "project him onto a wall and using your camera to figure out where the items are". He owns no projector or camera for it yet, so everything below was tried on simulated walls only.
+- `pc.js projector on | off | scan | items | look | name | point`, the tray, and plain spoken commands (instant.js), so it works on every brain. Its own window (`wall.html`), never takes the keyboard.
+- The projector shows 24 stripe patterns (Gray code). From what the camera sees, `wallmap.js` knows which part of the wall each square of a 64 x 36 grid lands on, then finds the plain wall, everything that differs from it (colour, or sticking out), and the biggest clear spaces. Plain arithmetic, no AI, no camera set-up; daylight cancels out.
+- The right camera is the one that notices the projector flash. The camera is off again after each look. The layout and names are kept (`projector.json`); an update puts him back on the wall without looking again.
+- Naming things: one numbered picture for a brain that can see, or he tells him.
+- Tested: npm test (9 new; the wall ones on 9 different sets of camera grain, lights on, tilted, part of the picture out of view), and `tests/windows/wall.js`: the real app with pretend cameras, start to finish. NOT tested: any real projector or camera, picking the projector among real screens, switching Windows from copy to extend, naming by a real brain.
+- ponytail: one flat, fairly plain wall. Patterned wallpaper, corners and moving things are out; he has to be told to scan again. `SETTLE` in wall.js and `LIT` in wallmap.js are the knobs for slow or weak projectors.
