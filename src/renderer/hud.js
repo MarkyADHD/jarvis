@@ -602,7 +602,7 @@ if (location.search.includes('demo')) setTimeout(() => {
 
 // ---------- voice playback: in-order queue through an analyser that drives the reactor ----------
 const Voice = (() => {
-  let ctx, an, data, playing = null, queue = [], vol, deaf = false, text = '', endedAt = 0;
+  let ctx, an, data, playing = null, queue = [], vol, deaf = false, text = '', endedAt = 0, said = [];
   const busy = () => !!playing || queue.length > 0;
   function ensure() {
     if (ctx) return;
@@ -636,8 +636,8 @@ const Voice = (() => {
       const audio = await ctx.decodeAudioData(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength));
       if (playing !== claim) { if (!busy() && !live && S.mode === 'speaking') setMode('idle', 'Standing by'); return; }   // stopped while decoding
       const src = ctx.createBufferSource(); src.buffer = audio; src.connect(an);
-      playing = src; text = a.text || ''; setMode('speaking', 'Speaking');
-      src.onended = () => { endedAt = performance.now(); if (playing === src) playing = null; if (!busy() && !live) setMode('idle', 'Standing by'); pump(); };
+      playing = src; text = a.text || ''; const line = { text, to: 0 }; said = [...said.slice(-30), line]; setMode('speaking', 'Speaking');
+      src.onended = () => { endedAt = line.to = performance.now(); if (playing === src) playing = null; if (!busy() && !live) setMode('idle', 'Standing by'); pump(); };
       src.start();
     } catch { if (playing === claim) playing = null; pump(); }
   }
@@ -645,14 +645,15 @@ const Voice = (() => {
   const unlock = () => { ensure(); ctx.resume(); };
   ['pointerdown', 'touchend', 'keydown'].forEach(e => globalThis.addEventListener?.(e, unlock, { passive: true }));
   jarvis.onAudio(a => {
-    if (deaf) return;                       // made before he was cut off
+    if (deaf || Mic.active()) return;       // made before he was cut off, or he'd talk into the question being asked
     queue.push(a); showEngine(a.engine); pump();
   });
   function stop() { queue = []; if (playing) { const p = playing; playing = null; try { p.stop(); } catch {} } }
   return { busy, stop,
     // For conversation mode: what he is saying, up to a moment after he stops; talk quieter; and stop for good, together with whatever is still on its way.
     text: () => playing || performance.now() - endedAt < 800 ? text : '',
-    duck: on => vol?.gain.setTargetAtTime(on ? 0.25 : 1, ctx.currentTime, 0.04),
+    since: ms => said.filter(l => !l.to || performance.now() - l.to < ms + 800).map(l => l.text).join(' '),   // all he said in the last ms
+    duck: on => vol?.gain.setTargetAtTime((on ? 0.25 : 1) * (window.PHONE ? 3 : 1), ctx.currentTime, 0.04),
     async cut() { const heard = playing ? text : ''; stop(); endedAt = 0; deaf = true; try { await jarvis.convo('cut', heard); } finally { deaf = false; } } };
 })();
 
@@ -680,6 +681,19 @@ function to16k(d, rate) {
   return out;
 }
 
+// ---------- the microphone, with what the speakers play taken out of it ----------
+// Everything the PC plays if Windows can do that (main.js switches it on), otherwise his own voice. If listening in on the
+// PC's sound fails, the microphone dies with it a moment after it opened: then it's his own voice only until the next start.
+let micAll = !window.PHONE, micSure = false;
+async function openMic() {
+  const get = all => navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: all ? { ideal: 'all' } : true, noiseSuppression: true, autoGainControl: true } });
+  const s = await get(micAll), t = s.getAudioTracks()[0];
+  if (micSure || t.getSettings().echoCancellation !== 'all') return s;
+  await new Promise(r => { t.addEventListener('ended', r); setTimeout(r, 400); });   // only the first time
+  if (t.readyState !== 'ended') { micSure = true; return s; }
+  console.warn('[jarvis] microphone: cannot cancel the sound of other apps here, only his own voice'); micAll = false; return get(false);
+}
+
 // ---------- hearing: mic -> 16 kHz PCM -> local Whisper; auto-stops after you finish talking ----------
 const join = cs => { const pcm = new Float32Array(cs.reduce((n, c) => n + c.length, 0)); let o = 0; for (const c of cs) { pcm.set(c, o); o += c.length; } return pcm; };
 const Mic = (() => {
@@ -687,8 +701,9 @@ const Mic = (() => {
   async function start(hold = false) {
     if (on) return; held = hold; on = true; Voice.stop();
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      stream = await openMic();
     } catch { on = false; add('err', 'Microphone unavailable.'); return; }
+    if (!on) return stream.getTracks().forEach(t => t.stop());   // let go of the key while it was opening
     ctx = new AudioContext();   // device's native rate: forcing 16 kHz errors on some interfaces (e.g. GoXLR); we downsample instead
     const src = ctx.createMediaStreamSource(stream);
     node = ctx.createScriptProcessor(4096, 1, 1);
@@ -733,7 +748,7 @@ let pttT;
 jarvis.onPttHold(() => {
   if (Convo.active()) return;   // already listening
   const first = !Mic.active(); if (first) Mic.start(true);
-  clearTimeout(pttT); pttT = setTimeout(() => Mic.stop(), first ? 1100 : 300);   // first gap = Windows key-repeat delay
+  clearTimeout(pttT); pttT = setTimeout(() => Mic.stop(), first ? 1100 : 450);   // first gap = Windows key-repeat delay; echo cancelling holds the sound back 170 ms
 });
 // ---------- tool activity: show exactly what Jarvis ran ----------
 jarvis.onTool(t => {
@@ -812,7 +827,7 @@ const Convo = (() => {
     if (S.convo) return;
     if (window.PHONE) return void add('err', 'Conversation mode only works on the PC for now.');
     S.convo = true;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    try { stream = await openMic(); }
     catch { S.convo = false; add('err', 'Microphone unavailable.'); return; }
     if (!S.convo) return stream.getTracks().forEach(t => t.stop());   // changed his mind while it was opening
     stream.getTracks()[0].onended = () => { stop(); add('err', 'The microphone was disconnected, so the conversation ended.'); };
@@ -841,11 +856,14 @@ $('cvChip').onclick = () => Convo.active() ? Convo.stop() : Convo.start();
 
 // ---------- hands-free: always-on mic, VAD-segmented phrases; wake.js decides which ones are meant for Jarvis ----------
 const HandsFree = (() => {
-  let on = false, ctx, stream, node, seg = [], pre = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false, before = { text: '', at: 0 };
+  let on = false, ctx, stream, node, seg = [], pre = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false, ducked = false, loud = 0, before = { text: '', at: 0 };
   const SR = 16000, THR = 0.02;
   async function start() {
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    try { stream = await openMic(); }
     catch { add('err', 'Microphone unavailable for hands-free.'); return false; }
+    if (!on) { stream.getTracks().forEach(t => t.stop()); return false; }   // switched off while it was opening
+    // Lost (unplugged, or the sound it cancels against changed): open it again, once.
+    stream.getAudioTracks()[0].onended = async () => { if (!on) return; micSure = false; stop(); await new Promise(r => setTimeout(r, 1000)); if (on && !(await start())) set(false); };
     ctx = new AudioContext();   // native rate, downsampled to 16 kHz below
     const src = ctx.createMediaStreamSource(stream); node = ctx.createScriptProcessor(4096, 1, 1);
     src.connect(node); node.connect(ctx.destination);
@@ -856,31 +874,34 @@ const HandsFree = (() => {
       let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
       const rms = Math.sqrt(sum / d.length);
       WakeUp.feed(d);   // listening for two claps
-      if (rms > THR) { inSpeech = true; silent = 0; peeked = false; } else if (inSpeech) silent += d.length / 16;
+      if (rms > THR) { inSpeech = true; silent = 0; peeked = false; if (++loud > 1 && !ducked && Voice.text()) { ducked = true; Voice.duck(true); } }   // quieter while somebody talks over him: they are understood better
+      else { loud = 0; if (inSpeech) silent += d.length / 16; }
       // What came just before counts too: the p of "pair" is too quiet to notice, and without it he heard "air".
       if (inSpeech) { seg.push(...pre, d); pre = []; } else { pre.push(d); while (pre.length * d.length / SR > 0.4) pre.shift(); }
       const len = seg.reduce((n, c) => n + c.length, 0) / SR;
       if (inSpeech && silent > 350 && !peeked && !busy && len > 0.5 && !cutOff(leadIn(len))) {   // same early start as the mic button
-        peeked = true; const mine = seg;
-        jarvis.peek(join(seg), true).then(r => { if (r?.text && seg === mine && silent > 350) { seg = []; inSpeech = false; silent = 0; Voice.stop(); q.value = r.text; send(); } });
+        peeked = true; const mine = seg, his = Voice.since(len * 1000);
+        jarvis.peek(join(seg), true).then(r => { if (r?.text && !isEcho(r.text, his) && seg === mine && silent > 350) { seg = []; inSpeech = false; silent = 0; Voice.stop(); q.value = r.text; send(); } });
       }
-      if (inSpeech && (silent > 800 || len > 15)) { const s = seg; seg = []; inSpeech = false; silent = 0; if (len > 0.5) handle(s, leadIn(len)); }
+      if (ducked && (!inSpeech || silent > 800)) { ducked = false; Voice.duck(false); }
+      if (inSpeech && (silent > 800 || len > 15)) { const s = seg; seg = []; inSpeech = false; silent = 0; if (len > 0.5) handle(s, leadIn(len), Voice.since(len * 1000)); }
     };
     return true;
   }
   // What he was saying just before this phrase, if he only paused for breath: "I was telling my mate about ... Jarvis".
   const leadIn = len => Date.now() - len * 1000 - before.at < 2500 ? before.text : '';
-  async function handle(chunks, lead) {
+  async function handle(chunks, lead, his) {   // his: what he was saying himself meanwhile
     if (busy) return; busy = true; const at = Date.now();
     try {
       const pcm = new Float32Array(chunks.reduce((n, c) => n + c.length, 0)); let o = 0; for (const c of chunks) { pcm.set(c, o); o += c.length; }
-      const { text } = await jarvis.transcribe(pcm);
+      const text = notHim((await jarvis.transcribe(pcm)).text || '', his);
       if (!text) return;
+      if (his && pipeDown(text)) { jarvis.cancel(); Voice.stop(); return setMode('idle', 'Standing by'); }
       if (WakeUp.hear(text)) return;   // two claps and "wake up, daddy's home"
       const w = forMe(text, lead), waiting = Date.now() - armed < 8000; before = { text: w ? '' : text, at };
       if (w) {
         Voice.stop();                                   // talking to him always interrupts him
-        if (w.rest && !/^(stop|shut up|quiet|cancel)\.?$/i.test(w.rest)) { q.value = w.rest; send(); }
+        if (w.rest && !/^(stop(?: talking)?|shut up|quiet|cancel)[.!]?$/i.test(w.rest)) { q.value = w.rest; send(); }
         else if (!w.rest) { armed = Date.now(); setMode('listening', 'Listening'); S.energy = 1; }
         else jarvis.cancel();
       } else if (waiting) {           // "Jarvis." ... then the command
@@ -889,7 +910,7 @@ const HandsFree = (() => {
       }
     } finally { busy = false; }
   }
-  function stop() { try { node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close(); } catch {} seg = []; pre = []; inSpeech = false; }
+  function stop() { try { node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); } catch {} seg = []; pre = []; inSpeech = ducked = false; Voice.duck(false); }
   async function set(v) {
     if (v === on) return; on = v;
     if (on && !(await start())) on = false;

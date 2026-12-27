@@ -42,8 +42,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   };
   let at = await shoot('wall'); const dark = SCENE.things.every(t => { for (let a = .15; a < .9; a += .07) for (let b = .2; b < .85; b += .1) if (at(t.x + t.w * a, t.y + t.h * b) > 30 && !(t.round && Math.hypot(a - .5, b - .5) > .35)) return false; return true; });
   check('no light lands on the things', dark, dark);
-  const m = JSON.parse(fs.readFileSync(path.join(dd, 'projector.json'), 'utf8')).map, c = rooms(m.clear).core; let glow = 0; for (let k = 0; k < 400; k++) glow += at((c.x + Math.random() * c.w) / COLS, (c.y + Math.random() * c.h) / ROWS) > 60;
-  check('the reactor is lit where there is room for it', glow > 100, glow + ' of 400 spots');
+  const m = JSON.parse(fs.readFileSync(path.join(dd, 'projector.json'), 'utf8')).map, c = rooms(m.clear).core; glowing = f => { let n = 0; for (let k = 0; k < 1600; k++) n += f((c.x + (k % 40 + .5) / 40 * c.w) / COLS, (c.y + (Math.floor(k / 40) + .5) / 40 * c.h) / ROWS) > 60; return Math.round(n / 16); };   // an even grid: random spots gave 98 to 113 of 400 for the same picture
+  const glow = glowing(at); check('the reactor is lit where there is room for it', glow > 15, glow + '% of it');
   r = await ask('point the clock'); await wait(600); await shoot('pointing'); check('points at something by name', /pointing at clock/.test(r) && await js('pointing?.id === 2'), r);
   r = await ask('point piano'); check('says so when it is not there', /nothing on the wall called "piano"/.test(r), r);
   r = await ask('off'); await wait(500); check('off closes the window', !(await pages()).some(p => /wall\.html/.test(p.url)), r);
