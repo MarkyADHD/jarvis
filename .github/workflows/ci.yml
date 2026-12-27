@@ -77,3 +77,20 @@ jobs:
       - name: Whole app, by typed command
         if: always()
         run: node tests/windows/app.js
+
+  echo:
+    name: Jarvis on speakers, with a pretend sound card
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci || npm install
+      - uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925   # VB-CABLE: whatever is played comes back in at the microphone
+      - name: The microphone does not hear what the PC plays
+        run: node tests/windows/echo.js

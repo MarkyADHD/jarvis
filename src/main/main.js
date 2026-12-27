@@ -34,6 +34,10 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 // Windows' native occlusion check sometimes marks the window 'hidden' while it's on screen (e.g. after a display
 // change), and Chromium then stops painting: a black HUD. Turn it off and never throttle the HUD.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+// Speakers: take everything this PC plays out of the microphone, not only his own voice (openMic in hud.js asks for it).
+// Windows 11 only; elsewhere it quietly stays at his own voice. Newer Electrons have both switched on already.
+app.commandLine.appendSwitch('enable-features', 'SystemLoopbackAsAecReference');
+app.commandLine.appendSwitch('enable-blink-features', 'GetUserMediaEchoCancellationModes');
 if (process.platform === 'win32') app.setAppUserModelId('Jarvis');   // notifications say Jarvis, not electron.app.Electron
 
 const root = path.join(__dirname, '..', '..');

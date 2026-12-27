@@ -37,6 +37,8 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   readings and memory, and a dock for media, lights and talking to Jarvis.
 - **Talk to him:** type, push-to-talk (MIC or Ctrl+Shift+Space), or hands-free ("Jarvis, ...").
   Replies stream in and are spoken sentence by sentence (ElevenLabs, or a local offline voice).
+- **Speakers are fine:** he takes his own voice out of the microphone, so he doesn't answer himself. On Windows 11 music, videos and games
+  playing on the same PC are taken out too.
 - **Wake him like in the film:** with hands-free on, clap twice and say "wake up, daddy's home" (or just "wake up", "I'm home"...).
   "Wake up, Jarvis" works without the claps. He comes to the front of everything, powers up, says hello and plays a song:
   from your own Spotify, or a music file you pick in **Settings > Voice > Wake-up song**. "Stop the music" stops it.

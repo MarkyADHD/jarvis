@@ -185,10 +185,12 @@ const WAKE_NEAR = /^((?:hey|ok|okay|yo)[\s,]+)?(?:jar?v[ie]s|java's)(?=\s)/i;
 const NAME_LATER = /\b(?:javis|jarvice|[cs]harvis)\b|(?<=,\s*)(?:chavez|java's|joffice)(?=\s*(?:[,.!?]|$))/gi;
 // Words that sound the same as what he means when he's giving an order: "pear my nano leaf".
 const PAIR = /^((?:(?:hey|ok|okay|yo)[\s,]+)?(?:jarvis[\s,.]+)?(?:(?:can|could) you |please )?)(?:pear|pare|payer)(?=[.!?]*$| (?:the|my|a|with|it|up|new|nanoleaf)\b)/i;
+// "Jarvis, stop the music" often comes out as "Jarvis stopped the music".
+const STOP = /^((?:(?:hey|ok|okay|yo)[\s,]+)?jarvis[\s,.]+)stop(?:s|ped) (?=(?:(?:the |this |that )?(?:music|song)|talking)[\s.!?]*$)/i;
 function cleanTranscript(t) {
   const s = String(t || '').replace(/\s+/g, ' ').trim();
   return JUNK.test(s) ? '' : s.replace(WAKE_ISH, (_m, g) => (g ? g.replace(/^you\b/i, 'Yo') : '') + 'Jarvis').replace(WAKE_NEAR, '$1Jarvis').replace(NAME_LATER, 'Jarvis')
-    .replace(/\bnann?o[ -]?lea(?:f|ve)(s?)\b/gi, 'Nanoleaf$1').replace(/\bto morrow\b/gi, 'tomorrow').replace(PAIR, (_m, g) => g + (g ? 'pair' : 'Pair'));
+    .replace(/\bnann?o[ -]?lea(?:f|ve)(s?)\b/gi, 'Nanoleaf$1').replace(/\bto morrow\b/gi, 'tomorrow').replace(PAIR, (_m, g) => g + (g ? 'pair' : 'Pair')).replace(STOP, '$1stop ');
 }
 
 module.exports = { voice, setMode, engine: () => current, transcribe, cleanTranscript };
