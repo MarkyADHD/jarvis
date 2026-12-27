@@ -352,3 +352,11 @@ Marky: "project him onto a wall and using your camera to figure out where the it
 - Naming things: one numbered picture for a brain that can see, or he tells him.
 - Tested: npm test (9 new; the wall ones on 9 different sets of camera grain, lights on, tilted, part of the picture out of view), and `tests/windows/wall.js`: the real app with pretend cameras, start to finish. NOT tested: any real projector or camera, picking the projector among real screens, switching Windows from copy to extend, naming by a real brain.
 - ponytail: one flat, fairly plain wall. Patterned wallpaper, corners and moving things are out; he has to be told to scan again. `SETTLE` in wall.js and `LIT` in wallmap.js are the knobs for slow or weak projectors.
+
+## Laughs and emotion in his voice (27/12/2026)
+
+- Every brain writes stage directions ("[laughs] That's awful, sir."); `src/main/feel.js` decides what the voice in use does with them. The chat, the phone and the wall only ever get the words.
+- ElevenLabs: the default is now `eleven_v4_turbo`, which performs them. Same list price as Flash ($0.04 per 1,000 characters) and about the same speed (their figures: both around 100 ms; Dec 2026). It only works over a socket, so the first one is opened while the brain is thinking. If v4 fails, Flash says the sentence without the laugh and v4 is left alone for ten minutes; the local voice is still behind that.
+- Local voice: it can't really act. A laugh is spoken ("Ha ha ha!"), a sigh is "Haah" and slower, excited is faster and higher, a whisper is quieter.
+- At most two a reply. The Professional personality is never told about them. Off switch: Settings > Voice > Laughs and emotion (off = Flash, as before). `model` in elevenlabs.json still picks another voice model.
+- Tested: npm test (5 new, with a stand-in for ElevenLabs), and the real local voice model made the samples. NOT tested here: the real ElevenLabs, and how often a real Claude or local model laughs.

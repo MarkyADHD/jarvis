@@ -47,6 +47,7 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 - **Talk to him:** type, push-to-talk (MIC or Ctrl+Shift+Space), or hands-free ("Jarvis, turn it up" or "turn it up, Jarvis").
   Hands-free ignores you talking about him to somebody else. When he isn't sure he stays quiet; "Hey Jarvis" always gets him.
   Replies stream in and are spoken sentence by sentence (ElevenLabs, or a local offline voice).
+  He laughs, sighs and whispers when it fits: properly with ElevenLabs, simpler with the offline voice (**Settings > Voice > Laughs and emotion**).
 - **Wake him like in the film:** with hands-free on, clap twice and say "wake up, daddy's home" (or just "wake up", "I'm home"...).
   "Wake up, Jarvis" works without the claps. He comes to the front of everything, powers up, says hello and plays a song:
   from your own Spotify, or a music file you pick in **Settings > Voice > Wake-up song**. "Stop the music" stops it.

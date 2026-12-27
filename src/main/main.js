@@ -6,7 +6,7 @@ const os = require('os');
 const { Claude, PERSONA } = require('./claude');
 const store = require('./store');
 const vault = require('./vault');
-const { Speech, Sentencer, Quiet } = require('./voice');
+const { Speech, Sentencer, Quiet } = require('./voice'), feel = require('./feel');
 const stt = require('./stt');
 const vad = require('./vad');
 const { longTimeout } = require('./timer');
@@ -175,9 +175,10 @@ app.whenReady().then(() => {
   const say = s => {
     if (!voiceOn) return; s = you(s);
     const job = speech.speak(s), n = ++seq, gen = speech.gen;
-    chain = chain.then(() => job).then(r => { if (r && gen === speech.gen) send('audio', { n, engine: r.engine, buf: r.buf, text: s }); }).catch(() => {});
+    chain = chain.then(() => job).then(r => { if (r && gen === speech.gen) send('audio', { n, engine: r.engine, buf: r.buf, text: feel.plain(s) }); }).catch(() => {});
   };
-  const sentences = new Sentencer(say);
+  let acted = 0;   // two laughs or sighs a reply at most, whatever the brain writes
+  const sentences = new Sentencer(s => say(feel.tidy(s).replace(feel.TAG, t => ++acted > 2 ? '' : t)));
   let lastErr = '';
   speech.onError = msg => { if (msg !== lastErr) { lastErr = msg; send('notice', `Voice: ${msg}. Using the local voice instead.`); } };
 
@@ -302,7 +303,7 @@ app.whenReady().then(() => {
   let jobTouched = 0;
   const jobAway = () => { const idle = require('electron').powerMonitor.getSystemIdleTime(); return idle >= 120 || Date.now() - idle * 1000 <= jobTouched + 1500; };
   let reply = '';
-  const quiet = new Quiet(t => { reply += t; sentences.push(t); send('delta', t); });
+  const quiet = new Quiet(t => { sentences.push(t); shown.push(t); }), shown = new feel.Plain(t => { reply += t; send('delta', t); });
   claude.on('delta', t => { if (!tidy) quiet.push(you(t)); });
   // Once a chat has gone quiet he is asked, silently, to save anything lasting Marky said, so nobody has to say "remember
   // that". One short turn on whichever brain is in use, at most four a day, never during a game or when the allowance is low.
@@ -319,9 +320,10 @@ app.whenReady().then(() => {
     ring('idle'); if (usedTool || tidy) refreshMem();   // he may have saved something: the next new chat must know it, not the next restart
     usedTool = false;
     if (tidy) { tidy = false; reply = ''; return send('done', { text: '', error: null, cut: !!r.cut }); }
-    const hushed = quiet.end();
+    const hushed = quiet.end(); shown.end();
     if (r.error || r.cut) sentences.reset(); else sentences.flush();
-    const text = hushed ? '' : reply || you(r.text); reply = '';
+    acted = 0;
+    const text = hushed ? '' : reply || feel.plain(you(r.text)); reply = '';
     if (text) db.addChat('jarvis', text);
     send('done', { ...r, text });
   });
@@ -394,7 +396,7 @@ app.whenReady().then(() => {
   const toClaude = (text, imgs, extra = '') => {
     const notes = [...did.splice(0).map(d => 'You already did this for him: ' + d), ...news.splice(0), ...(extra ? [extra] : [])];
     if (convo) { notes.unshift('Live conversation' + (note ? '. ' + note : '')); note = ''; }
-    usedTool &&= claude.busy || claude.localBusy; ring('thinking'); claude.send(notes.length ? `[${notes.join('. ')}]\n${text}` : text, imgs);
+    usedTool &&= claude.busy || claude.localBusy; ring('thinking'); if (voiceOn) speech.eleven.warm(); claude.send(notes.length ? `[${notes.join('. ')}]\n${text}` : text, imgs);
   };
   const instantly = async (text, steps) => {
     const t0 = Date.now();
@@ -470,7 +472,7 @@ app.whenReady().then(() => {
     if (s.city) process.env.JARVIS_CITY = s.city;
     if (s.voiceId) { speech.eleven.voiceId = s.voiceId; speech.eleven.enabled = !process.env.JARVIS_NO_ELEVENLABS; }
     require('./local').configure({ url: s.localUrl, model: s.localModel }); claude.localOnly = s.brain === 'local' || (!s.brain && noClaude);
-    stt.setMode(s.stt); style.configure(s); claude.style = s;
+    stt.setMode(s.stt); style.configure(s); claude.style = s; speech.eleven.expressive = s.emotion !== false;
   };
   // A new personality, or a new name for him, counts from the very next reply, in the same conversation.
   const restyle = s => { style.configure(s); claude.style = s; const old = news.findIndex(n => n.startsWith('Your personality is now')); if (old >= 0) news.splice(old, 1); news.push(style.change(s)); claude.restyle(); };
@@ -672,7 +674,7 @@ app.whenReady().then(() => {
   ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', wakeSong: s.wakeSong ?? wakeup.SONG, voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
     personality: s.personality || 'classic', ownStyle: s.ownStyle || '', callMe: s.callMe || '', personalities: Object.entries(style.STYLES).map(([id, { name, blurb }]) => ({ id, name, blurb })),
-    hands: handsOn(), speakUp: speakLevel(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
+    emotion: s.emotion !== false, hands: handsOn(), speakUp: speakLevel(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
     calendarConnected: calendar.connected(), mail: mail.connected() ? mail.login().email : '', memoryDir: vault.root(), brain: s.brain || (noClaude ? 'local' : 'claude'), localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
   // Settings > Memory folder: pick a place, copy everything there, check it, and only then switch. The old folder is left alone.
   ipcMain.handle('memory:choose', async () => {
@@ -698,6 +700,7 @@ app.whenReady().then(() => {
     }
     if (['claude', 'local'].includes(s.brain)) next.brain = s.brain;
     if (typeof s.hands === 'boolean') next.hands = s.hands;
+    if (typeof s.emotion === 'boolean') next.emotion = s.emotion;
     const was = style.change(next);
     if (typeof s.personality === 'string' && Object.hasOwn(style.STYLES, s.personality)) next.personality = s.personality;
     if (typeof s.ownStyle === 'string') next.ownStyle = style.clean(s.ownStyle, 400);
