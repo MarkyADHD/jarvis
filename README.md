@@ -16,6 +16,11 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 *Every picture here is the real interface showing made-up sample data.*
 
+## New in 3.21
+
+- **He laughs, sighs and whispers** when it fits. ElevenLabs does it properly, the offline voice does a simpler version, and the
+  Professional personality doesn't. Switch it off in **Settings > Voice > Laughs and emotion**.
+
 ## New in 3.20
 
 - **Fine on speakers.** Jarvis doesn't answer his own voice, and on Windows 11 he doesn't hear the PC's music, videos or games either.
@@ -54,6 +59,7 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 - **Talk to him:** type, push-to-talk (MIC or Ctrl+Shift+Space), or hands-free ("Jarvis, turn it up" or "turn it up, Jarvis").
   Hands-free ignores you talking about him to somebody else. When he isn't sure he stays quiet; "Hey Jarvis" always gets him.
   Replies stream in and are spoken sentence by sentence (ElevenLabs, or a local offline voice).
+  He laughs, sighs and whispers when it fits: properly with ElevenLabs, simpler with the offline voice (**Settings > Voice > Laughs and emotion**).
 - **Speakers are fine:** he takes his own voice out of the microphone, so he doesn't answer himself. On Windows 11 music, videos and games
   playing on the same PC are taken out too.
 - **Wake him like in the film:** with hands-free on, clap twice and say "wake up, daddy's home" (or just "wake up", "I'm home"...).

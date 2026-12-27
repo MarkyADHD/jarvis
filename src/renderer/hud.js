@@ -967,7 +967,7 @@ const Settings = (() => {
     put('sDcMute', s.discord.mute); put('sDcDeaf', s.discord.deafen); put('sDcLeave', s.discord.leave);
     $('sEngine').textContent = s.engine === 'elevenlabs' ? 'Using ElevenLabs' : s.engine === 'piper' ? 'Using the voice on this PC' : 'No voice available';
     sw('sJump', jumpIn);
-    sw('sHands', s.hands);
+    sw('sHands', s.hands); sw('sEmotion', s.emotion);
     $('sSpeak').value = s.speakUp;
     if (jarvis.buzz) { $('buzzRow').hidden = false; sw('sBuzz', (await jarvis.buzz().catch(() => ({}))).on); }
     sw('sPtt', s.ptt); $('sPttKey').value = s.pttKey;
@@ -1021,6 +1021,7 @@ const Settings = (() => {
     $('sBuzzMsg').textContent = 'One second...'; const r = await jarvis.buzz(!isOn('sBuzz')).catch(e => ({ on: false, msg: 'That didn\'t work: ' + e.message }));
     sw('sBuzz', r.on); $('sBuzzMsg').textContent = r.msg;
   };
+  $('sEmotion').onclick = async () => { await jarvis.setSettings({ emotion: !isOn('sEmotion') }); refresh(); };
   $('sHands').onclick = async () => { await jarvis.setSettings({ hands: !isOn('sHands') }); refresh(); };
   $('sPtt').onclick = async () => { await jarvis.setSettings({ ptt: !isOn('sPtt'), pttKey: $('sPttKey').value || 'Home' }); refresh(); };
   $('sPttKey').onkeydown = async e => {   // capture a key as an Electron accelerator

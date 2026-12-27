@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const readline = require('readline');
+const feel = require('./feel');
 
 class Voice {
   constructor(root) {
@@ -27,10 +28,10 @@ class Voice {
   }
   // Resolves to a wav Buffer, or null if cancelled/failed.
   speak(text) {
-    const line = clean(text); if (!line) return Promise.resolve(null);
+    const how = feel.act(text), line = clean(how.text); if (!line) return Promise.resolve(null);
     this.start(); if (!this.proc) return Promise.resolve(null);
     const gen = this.gen;
-    return new Promise(res => { this.waiting.push(buf => res(gen === this.gen ? buf : null)); this.proc.stdin.write(line + '\n'); });
+    return new Promise(res => { this.waiting.push(buf => res(buf && gen === this.gen ? feel.shape(buf, how) : null)); this.proc.stdin.write(line + '\n'); });
   }
   cancel() { this.gen++; }   // in-flight lines still come back but are dropped
   stop() { this.proc?.kill(); }
@@ -85,7 +86,9 @@ class Eleven {
     try { own = JSON.parse(fs.readFileSync(path.join(dataDir || '', 'elevenlabs.json'), 'utf8')); } catch {}
     this.voiceId = own.voice_id || cfg.voice_id;
     this.enabled = own.enabled !== false && cfg.enabled !== false && !!this.voiceId && !process.env.JARVIS_NO_ELEVENLABS;
-    this.model = process.env.JARVIS_ELEVEN_MODEL || own.model || 'eleven_flash_v2_5';   // flash = lowest latency, same voice
+    // v4 Turbo laughs, sighs and whispers, at Flash's price and about its speed (elevenlabs.io/pricing/api, Dec 2026).
+    this.model = process.env.JARVIS_ELEVEN_MODEL || own.model || 'eleven_v4_turbo';
+    this.expressive = true; this.flatUntil = 0;   // Settings > Voice > Laughs and emotion; and a rest from v4 after it failed
     this.slots = ['jarvis-v3-elevenlabs', cfg.key_slot || 'backtalk-elevenlabs'];
     this._key = undefined; this.failed = false;
   }
@@ -95,11 +98,51 @@ class Eleven {
     return this._key;
   }
   ready() { return this.enabled && !this.failed && !!this.key(); }
+  acts() { return this.expressive && /^eleven_v[34]/.test(this.model) && Date.now() > this.flatUntil; }
+  // v4 Turbo only talks over a socket. One per sentence, since sentences are made side by side; warm() has the first one
+  // open before the brain has answered. An idle one costs nothing and ElevenLabs shuts it after 20 seconds.
+  open() {
+    const url = process.env.JARVIS_ELEVEN_WS || 'wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input';
+    const ws = new WebSocket(`${url}?model_id=${this.model}&output_format=mp3_44100_128`), voice = this.voiceId, key = this.key();
+    const up = new Promise((ok, fail) => {
+      ws.onopen = () => { ws.send(JSON.stringify({ voices: [voice], voice_settings: { stability: 0.5 }, xi_api_key: key })); ok(); };
+      ws.onerror = () => fail(new Error('could not connect')); ws.onclose = e => fail(new Error(e.reason || `closed (${e.code})`));
+    });
+    up.catch(() => {});
+    return { ws, up, voice, key, model: this.model };
+  }
+  warm() { if (this.ready() && this.acts() && !(this.spare?.ws.readyState <= 1)) this.spare = this.open(); }
+  async perform(line) {
+    let s = this.spare; this.spare = null;
+    if (!s || s.ws.readyState > 1 || s.voice !== this.voiceId || s.key !== this.key() || s.model !== this.model) { s?.ws.close(); s = this.open(); }
+    const { ws } = s, parts = []; let timer;
+    try {
+      return await new Promise((ok, fail) => {
+        const wait = () => { clearTimeout(timer); timer = setTimeout(() => fail(new Error('no answer')), 6000); };
+        wait();
+        s.up.then(() => {
+          ws.onmessage = e => {
+            wait(); const m = JSON.parse(e.data);
+            if (m.error) return fail(new Error(String(m.message || m.error)));
+            if (m.audio) parts.push(Buffer.from(m.audio, 'base64'));
+            if (m.is_final || m.isFinal) parts.length ? ok(Buffer.concat(parts)) : fail(new Error('no sound came back'));
+          };
+          ws.onclose = e => fail(new Error(e.reason || `closed (${e.code})`));   // half a sentence is no sentence: Flash says it whole
+          ws.send(JSON.stringify({ inputs: [{ text: line, voice_id: s.voice }] })); ws.send('{"close_socket":true}');
+        }).catch(fail);
+      });
+    } finally { clearTimeout(timer); ws.close(); }
+  }
   async speak(text) {
-    const line = clean(text); if (!line || !this.ready()) return null;
+    const line = clean(feel.plain(feel.tidy(text))); if (!line || !this.ready()) return null;   // a laugh and no words: not worth a request
+    if (this.acts()) {
+      try { return await this.perform(clean(feel.tidy(text))); }
+      catch (e) { if (this.acts()) console.warn('[jarvis] ElevenLabs v4 failed, using Flash for ten minutes:', e.message); this.flatUntil = Date.now() + 600000; }
+    }
+    const model = /^eleven_v[34]/.test(this.model) ? 'eleven_flash_v2_5' : this.model;
     const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${this.voiceId}/stream?output_format=mp3_44100_128&optimize_streaming_latency=3`, {
       method: 'POST', headers: { 'xi-api-key': this.key(), 'content-type': 'application/json', accept: 'audio/mpeg' },
-      body: JSON.stringify({ text: line, model_id: this.model }), signal: AbortSignal.timeout(15000),   // a hung request would block every later sentence
+      body: JSON.stringify({ text: line, model_id: model }), signal: AbortSignal.timeout(15000),   // a hung request would block every later sentence
     });
     if (r.status === 401 || r.status === 402 || r.status === 403) this.failed = true;   // bad key / out of credit: stop trying, use Piper
     if (!r.ok) { const t = await r.text().catch(() => ''); const why = /voice_not_found|not found/i.test(t) ? 'voice ID not found in your account' : r.status === 401 ? 'API key rejected' : /quota|credit/i.test(t) ? 'out of credits' : ''; throw new Error(`ElevenLabs ${r.status}${why ? ': ' + why : ''} ${t.slice(0, 200)}`.trim()); }
@@ -136,6 +179,8 @@ class Speech {
   engine() { return this.eleven.ready() ? 'elevenlabs' : this.piper.available() ? 'piper' : 'none'; }
   async speak(text) {
     text = String(text).replace(/\s*[—–]\s*/g, ', ');
+    if (!this.eleven.expressive) text = feel.plain(feel.tidy(text));
+    if (!feel.plain(feel.tidy(text)).trim()) return null;
     const gen = this.gen;
     let buf = null, engine = 'elevenlabs';
     if (this.eleven.ready()) { try { buf = await this.eleven.speak(text); } catch (e) { buf = null; console.warn('[jarvis] ElevenLabs failed, using local voice:', e.message); this.onError?.(e.message); } }

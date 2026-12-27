@@ -22,7 +22,7 @@ function dress(persona, s = {}) {
   if (!t) return persona;
   persona = persona.replace(/^Tone: .*$/m, () => `Tone: ${t.replace(/\.$/, '')}. He picked this personality himself: it replaces anything else you have read about your tone, CLAUDE.md included, and you keep to it in every reply.`)
     .replace('You are also his mate: warm, witty, British, never a list-dumper.', 'You are British and never a list-dumper.');
-  return s.personality === 'professional' ? persona.replace(', like mates down the pub', '').replace('React, tease, disagree, have opinions', 'React, disagree, have opinions') : persona;
+  return s.personality === 'professional' ? persona.replace(/^Your voice can act\. .*\n/m, '').replace(', like mates down the pub', '').replace('React, tease, disagree, have opinions', 'React, disagree, have opinions') : persona;
 }
 
 // The lines written into the app say "sir" or "boss"; this puts his own choice in their place.
