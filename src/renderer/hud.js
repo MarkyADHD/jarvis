@@ -653,7 +653,7 @@ const Voice = (() => {
     // For conversation mode: what he is saying, up to a moment after he stops; talk quieter; and stop for good, together with whatever is still on its way.
     text: () => playing || performance.now() - endedAt < 800 ? text : '',
     since: ms => said.filter(l => !l.to || performance.now() - l.to < ms + 800).map(l => l.text).join(' '),   // all he said in the last ms
-    duck: on => vol?.gain.setTargetAtTime(on ? 0.25 : 1, ctx.currentTime, 0.04),
+    duck: on => vol?.gain.setTargetAtTime((on ? 0.25 : 1) * (window.PHONE ? 3 : 1), ctx.currentTime, 0.04),
     async cut() { const heard = playing ? text : ''; stop(); endedAt = 0; deaf = true; try { await jarvis.convo('cut', heard); } finally { deaf = false; } } };
 })();
 
@@ -856,7 +856,7 @@ $('cvChip').onclick = () => Convo.active() ? Convo.stop() : Convo.start();
 
 // ---------- hands-free: always-on mic, VAD-segmented phrases; wake.js decides which ones are meant for Jarvis ----------
 const HandsFree = (() => {
-  let on = false, ctx, stream, node, seg = [], pre = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false, before = { text: '', at: 0 };
+  let on = false, ctx, stream, node, seg = [], pre = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false, ducked = false, loud = 0, before = { text: '', at: 0 };
   const SR = 16000, THR = 0.02;
   async function start() {
     try { stream = await openMic(); }
@@ -874,7 +874,8 @@ const HandsFree = (() => {
       let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
       const rms = Math.sqrt(sum / d.length);
       WakeUp.feed(d);   // listening for two claps
-      if (rms > THR) { inSpeech = true; silent = 0; peeked = false; } else if (inSpeech) silent += d.length / 16;
+      if (rms > THR) { inSpeech = true; silent = 0; peeked = false; if (++loud > 1 && !ducked && Voice.text()) { ducked = true; Voice.duck(true); } }   // quieter while somebody talks over him: they are understood better
+      else { loud = 0; if (inSpeech) silent += d.length / 16; }
       // What came just before counts too: the p of "pair" is too quiet to notice, and without it he heard "air".
       if (inSpeech) { seg.push(...pre, d); pre = []; } else { pre.push(d); while (pre.length * d.length / SR > 0.4) pre.shift(); }
       const len = seg.reduce((n, c) => n + c.length, 0) / SR;
@@ -882,6 +883,7 @@ const HandsFree = (() => {
         peeked = true; const mine = seg, his = Voice.since(len * 1000);
         jarvis.peek(join(seg), true).then(r => { if (r?.text && !isEcho(r.text, his) && seg === mine && silent > 350) { seg = []; inSpeech = false; silent = 0; Voice.stop(); q.value = r.text; send(); } });
       }
+      if (ducked && (!inSpeech || silent > 800)) { ducked = false; Voice.duck(false); }
       if (inSpeech && (silent > 800 || len > 15)) { const s = seg; seg = []; inSpeech = false; silent = 0; if (len > 0.5) handle(s, leadIn(len), Voice.since(len * 1000)); }
     };
     return true;
@@ -894,6 +896,7 @@ const HandsFree = (() => {
       const pcm = new Float32Array(chunks.reduce((n, c) => n + c.length, 0)); let o = 0; for (const c of chunks) { pcm.set(c, o); o += c.length; }
       const text = notHim((await jarvis.transcribe(pcm)).text || '', his);
       if (!text) return;
+      if (his && pipeDown(text)) { jarvis.cancel(); Voice.stop(); return setMode('idle', 'Standing by'); }
       if (WakeUp.hear(text)) return;   // two claps and "wake up, daddy's home"
       const w = forMe(text, lead), waiting = Date.now() - armed < 8000; before = { text: w ? '' : text, at };
       if (w) {
@@ -907,7 +910,7 @@ const HandsFree = (() => {
       }
     } finally { busy = false; }
   }
-  function stop() { try { node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); } catch {} seg = []; pre = []; inSpeech = false; }
+  function stop() { try { node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); } catch {} seg = []; pre = []; inSpeech = ducked = false; Voice.duck(false); }
   async function set(v) {
     if (v === on) return; on = v;
     if (on && !(await start())) on = false;

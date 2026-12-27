@@ -22,6 +22,8 @@ function notHim(heard, spoken) {
   if (isEcho(heard, spoken)) return '';
   const at = heard.search(NAMED); return at > 0 && !NAMED.test(spoken) && isEcho(heard.slice(0, at), spoken) ? heard.slice(at) : heard;
 }
+// Said over him, his name often gets lost ("Corbus, stop talking", "Don't just stop"). Four words or fewer ending in stop: stop.
+const pipeDown = t => words(t).length <= 4 && /\b(?:stop(?:ped|s)?(?: talking| it)?|shut up|(?:be )?quiet)[\s.!?]*$/i.test(t);
 // How long a silence means "your turn" (ms). Longer when the words sound unfinished. Tune here if he feels slow or pushy.
 const patience = t => !t ? 300 : DANGLING.test(t) ? 1500 : /\?$/.test(t) ? 500 : 700;
 const LOOK = 300, RAMBLE = 20000, LONGEST = 60000, LULL = 15000, GONE = 90000;
@@ -81,4 +83,4 @@ class Turns {
     else if (this.lull >= LULL && this.talked && !this.nudged && this.io.jump()) { this.nudged = true; this.io.nudge(); }
   }
 }
-if (typeof module !== 'undefined') module.exports = { Turns, isEcho, notHim, patience, END, START, HUSH, NOD };
+if (typeof module !== 'undefined') module.exports = { Turns, isEcho, notHim, pipeDown, patience, END, START, HUSH, NOD };

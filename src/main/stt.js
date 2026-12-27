@@ -179,8 +179,8 @@ const JUNK = /^(\[.*\]|\(.*\)|you\.?|thank you\.?|thanks for watching!?|\.+)$/i;
 // when it's the first word (after an optional greeting) so the hands-free wake word still matches.
 // ponytail: sound-alike regex; train a hotword boost into the decoder if he keeps getting misses.
 const WAKE_ISH = /^((?:hey|ok|okay|yo|you)[\s,]+)?(?:j|ch|g|dj|sh)\w{0,4}(?:v|f)\w{0,3}[szc]e?(?=[,.!?]|$)/i;
-// So near his name that it needs no comma after it: "Javis pair", "Java's open OBS".
-const WAKE_NEAR = /^((?:hey|ok|okay|yo)[\s,]+)?(?:jar?v[ie]s|java's)(?=\s)/i;
+// So near his name that it needs no comma after it: "Javis pair", "Java's open OBS", and "Jorvis" or "Darvis" when said over his own voice.
+const WAKE_NEAR = /^((?:hey|ok|okay|yo)[\s,]+)?(?:j[ao]r?v[ie]s|[dg][ao]rv[iu]s|[cs]h[ao]rvis|java's)(?=\s)/i;
 // Later in the sentence only spellings that aren't words, or that stand alone after a comma: "next song Javis", "turn it up, Chavez".
 const NAME_LATER = /\b(?:javis|jarvice|[cs]harvis)\b|(?<=,\s*)(?:chavez|java's|joffice)(?=\s*(?:[,.!?]|$))/gi;
 // Words that sound the same as what he means when he's giving an order: "pear my nano leaf".

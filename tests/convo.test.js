@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const { Turns, isEcho, notHim, patience, END, START, HUSH } = require('../src/renderer/convo.js');
+const { Turns, isEcho, notHim, pipeDown, patience, END, START, HUSH } = require('../src/renderer/convo.js');
 const MS = 40, bit = new Float32Array(MS * 16), tick = () => new Promise(r => setImmediate(r));
 // A pretend room: say(ms, words) is someone talking, hush(ms) is no voice (silence, or noise the voice detector ignores).
 function room(o = {}) {
@@ -65,6 +65,8 @@ test('on speakers: his own voice is dropped, whoever calls him by name is not', 
   assert.equal(notHim('Jarvis, open Spotify.', 'Say "Jarvis, open Spotify" and I will.'), '');
   assert.equal(notHim('the music and you tell more place sir', his), 'the music and you tell more place sir');   // same words, but not what he said
   assert.equal(notHim('What is the time?', ''), 'What is the time?');
+  for (const t of ['Jarvis stopped.', 'Corbus, stop talking.', 'Don\'t just stop.', 'Shut up!']) assert.ok(pipeDown(t), t);
+  for (const t of ['Stop the music.', 'I told him he really had to stop.', 'It stopped raining']) assert.ok(!pipeDown(t), t);
 });
 test('an echo running over several of his sentences is still his', async () => {
   const r = room({ mode: 'speaking', spoken: 'Grey with some rain.' });

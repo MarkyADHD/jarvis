@@ -322,7 +322,7 @@ Marky's PC was off when 3.18.0 was approved. The voice files are not in git, but
 - 3.18.0 went out this way: only the 3.18.0 changes differ from 3.17.0, plus line endings in 6 files.
 - After a release, put its version and sha256 in `installer.yml` (OLD, OLD_SHA).
 
-## Knows when he isn't being talked to (2026-12-27)
+## Knows when he isn't being talked to (3.19.0, 2026-12-27)
 Marky: "when using hands free maybe make it detect when not talking to jarvis even if you mention jarvis's name mid sentence". Before: any phrase starting with "Jarvis" set him off, "Jarvis is brilliant" included, and "turn it up, Jarvis" did nothing.
 - `src/renderer/wake.js`: plain rules on the words heard, no AI call, so it is instant, free and the same on every brain. In doubt he stays quiet; "Hey Jarvis" always gets him.
 - His name may now come after an order ("turn it up, Jarvis"), or after a sentence to somebody else ("... yesterday. Jarvis, turn it down").
@@ -333,7 +333,7 @@ Measured with the real speech model on 88 phrases in 3 computer voices. Talking 
 Tested: npm test (4 new); the real HUD page in Chromium with a recording as its microphone, three scenes with pauses, all right. NOT tested: a real person's voice, a real microphone, game or video sound in the background, the installed app on Windows.
 - ponytail: English rules, so some odd wordings will slip through either way; add them to `tests/wake.test.js`.
 
-## Woken like in the film: two claps and "wake up, daddy's home" (2026-12-27)
+## Woken like in the film: two claps and "wake up, daddy's home" (3.19.0, 2026-12-27)
 Marky: a feature like the scene where Tony walks in, claps twice and says wake up, daddy's home; any line like it, even just "wake up"; he puts himself in front of everything; an extra cool animation; the song; "stop the music" stops it.
 - Hands-free only (the microphone is off otherwise). Two claps (`clap.js`, plain sums on the sound) let "wake up", "daddy's home", "I'm home" and the like through for 10 s; the claps alone do nothing. Without claps his name has to be in it: "wake up, Jarvis". Typing "wake up" works too.
 - `wakeup.js` (renderer): the window comes to the front (on top of everything for 6 s, then normal again), goes dark, powers up, he says one fixed line with the next thing in today's diary, then the song. No brain is asked; ElevenLabs reads one short line.
@@ -344,12 +344,22 @@ Tested: npm test (5 new). Claps tuned on real recordings (ESC-50, not in the rep
 NOT tested: Marky's own claps and microphone (a noise gate can swallow them), a real Spotify account, coming in front of a full-screen game.
 - ponytail: a song file is stopped by "stop the music" in the HUD; other wordings reach the brain, which presses the media key. Clap numbers are set by hand at the top of `clap.js`.
 
+## On a real wall, through a projector (3.19.0, 2026-12-27)
+Marky: "project him onto a wall and using your camera to figure out where the items are". He owns no projector or camera for it yet, so everything below was tried on simulated walls only.
+- `pc.js projector on | off | scan | items | look | name | point`, the tray, and plain spoken commands (instant.js), so it works on every brain. Its own window (`wall.html`), never takes the keyboard.
+- The projector shows 24 stripe patterns (Gray code). From what the camera sees, `wallmap.js` knows which part of the wall each square of a 64 x 36 grid lands on, then finds the plain wall, everything that differs from it (colour, or sticking out), and the biggest clear spaces. Plain arithmetic, no AI, no camera set-up; daylight cancels out.
+- The right camera is the one that notices the projector flash. The camera is off again after each look. The layout and names are kept (`projector.json`); an update puts him back on the wall without looking again.
+- Naming things: one numbered picture for a brain that can see, or he tells him.
+- Tested: npm test (9 new; the wall ones on 9 different sets of camera grain, lights on, tilted, part of the picture out of view), and `tests/windows/wall.js`: the real app with pretend cameras, start to finish. NOT tested: any real projector or camera, picking the projector among real screens, switching Windows from copy to extend, naming by a real brain.
+- ponytail: one flat, fairly plain wall. Patterned wallpaper, corners and moving things are out; he has to be told to scan again. `SETTLE` in wall.js and `LIT` in wallmap.js are the knobs for slow or weak projectors.
+
 ## On speakers: he doesn't hear himself (2026-12-27)
 Marky's ask: echo protection for people who use Jarvis on a speaker. State: see "Tested".
 - Chromium already took his own voice out of the microphone. New: on Windows 11 everything the PC plays is taken out (Spotify, videos, games, the wake-up song), with Chromium's own echo canceller fed by the PC's sound (`SystemLoopbackAsAecReference`, switched on in main.js; `openMic` in hud.js asks for it with `echoCancellation: 'all'`). On Windows 10 and on the phone it stays at his own voice. If Windows refuses, the microphone dies at once and is reopened the old way. It holds the sound back 170 ms.
 - Second line, on the words (`isEcho`, `notHim` in convo.js), for hands-free as well as conversation mode: a phrase he was saying himself is dropped, now compared in order and over all the sentences he said meanwhile. Someone saying "Jarvis" when he didn't say it is always let through, and his own words before it are cut off.
 - Sentences still arriving from an old answer no longer play into the microphone after MIC is pressed.
 - Hands-free reopens the microphone once if it is lost (it used to go deaf silently). "Jarvis stopped the music", as speech recognition often writes it, counts as "stop the music". "Jarvis, stop talking" just stops him.
-Tested: npm test (2 new, 2 extended). A pretend room on Linux (his voice from a "speaker" back into the microphone, also 300 ms late, plus a second voice): without cancelling everything he says is transcribed; with it nothing is, and "Jarvis, stop talking", "stop the music" and "turn the lights off" said over him or over music are understood. `tests/windows/echo.js`: another program's speech on a real Windows with a pretend sound card.
-Weak spots measured: in the first seconds after the microphone opens, a short order said over him can be lost while the canceller learns the room, and so can a double clap (3 of 4 heard over music, 2 of 4 over his voice).
+- Hands-free turns his voice down while somebody talks over him, like conversation mode does, and a phrase of four words or fewer ending in "stop" (or "stop talking", "shut up", "quiet") stops him even when his name was misheard: over his own voice it comes out as "Corbus" or "Darvis".
+Tested: npm test (2 new, 3 extended). A pretend room on Linux, his voice or music going from a "speaker" back into the microphone with a second person on top: without cancelling, all he says is transcribed; with it none of it is, also 300 ms late. The whole app in that room: he ignored his own "Jarvis, turn the lights off" and stopped on "Jarvis, stop talking"; with cancelling switched off on purpose he still never obeyed himself. `tests/windows/echo.js`: another program's speech on a real Windows with a pretend sound card, level at the microphone 0.052 down to 0.000.
+Weak spots measured: orders said over him or over music lose his name now and then (lowering his voice helped most), worst in the first seconds after the microphone opens. A double clap was caught 3 times in 4 over music, 2 in 4 over his voice.
 NOT tested: real speakers and microphones, a GoXLR, Bluetooth speakers. Sound from another device (a TV, a phone) can't be cancelled.
