@@ -907,7 +907,7 @@ const HandsFree = (() => {
       }
     } finally { busy = false; }
   }
-  function stop() { try { node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close(); } catch {} seg = []; pre = []; inSpeech = false; }
+  function stop() { try { node.disconnect(); stream.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); } catch {} seg = []; pre = []; inSpeech = false; }
   async function set(v) {
     if (v === on) return; on = v;
     if (on && !(await start())) on = false;
