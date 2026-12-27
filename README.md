@@ -16,6 +16,11 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 *Every picture here is the real interface showing made-up sample data.*
 
+## New in 3.21
+
+- **He laughs, sighs and whispers** when it fits. ElevenLabs does it properly, the offline voice does a simpler version, and the
+  Professional personality doesn't. Switch it off in **Settings > Voice > Laughs and emotion**.
+
 ## New in 3.20
 
 - **Fine on speakers.** Jarvis doesn't answer his own voice, and on Windows 11 he doesn't hear the PC's music, videos or games either.
