@@ -41,7 +41,7 @@ function one(t, c) {
   if (is(/^(?:(?:turn|put) )?(?:the |my )?(?:volume|sound|it|that|this|music)(?: volume)? (up|down)(?: a (?:bit|little))?$/) || is(/^(?:turn|put) (up|down) (?:the )?(?:volume|sound|music)(?: a (?:bit|little))?$/)) return ['volume ' + m[1]];
   if (is(/^(louder|quieter)$/)) return ['volume ' + (m[1] === 'louder' ? 'up' : 'down')];
   if (is(/^(?:mute|unmute)(?: (?:the )?(?:sound|volume|pc|computer|audio))?$/)) return ['volume mute'];
-  if (is(/^(?:pause|stop)(?: (?:the |this |my )?(?:music|song|track|video|spotify|playback))$/) || l === 'pause' || l === 'pause it') return ['media pause'];
+  if (is(/^(?:pause|stop)(?: (?:the |this |my )?(?:music|song|track|video|spotify|playback))$/) || /^(?:turn|switch|shut) (?:off (?:the |this |that )?(?:music|song)|(?:the |this |that )?(?:music|song) off)$/.test(l) || l === 'pause' || l === 'pause it') return ['media pause'];
   if (is(/^(?:play|resume|unpause|start)(?: (?:the |my |some )?(?:music|song|track|video|spotify|playback))$/) || /^(?:play|resume|unpause)(?: it)?$/.test(l)) return ['media play'];
   if (is(/^(?:next|skip)(?: (?:the |this |to the next )?(?:song|track|one))?$/) || /^skip (?:it|this|that)$/.test(l)) return ['media next'];
   if (is(/^(?:previous|last)(?: (?:song|track))$/) || /^go back (?:a|one) (?:song|track)$/.test(l)) return ['media previous'];
@@ -49,6 +49,10 @@ function one(t, c) {
   if (is(/^(?:(?:set|turn|dim|put) )?(?:the |my )?lights (?:to |at |down to |up to )(.+)$/) && percent(m[1]) != null) return ['lights ' + percent(m[1])];
   if (is(/^scroll (up|down)(?: (a (?:bit|little)|a lot|more|again))?$/)) return [`scroll ${m[1]} ${/bit|little/.test(m[2] || '') ? 3 : m[2] === 'a lot' ? 20 : 7}`];
   if (/^(?:minimi[sz]e (?:everything|all|all (?:the |my )?windows)|show (?:me )?(?:the |my )?desktop)$/.test(l)) return ['desktop'];
+  if (/^(?:(?:go|get|jump|come|put yourself|show yourself|project yourself) (?:up )?(?:on|onto|on to) (?:the |my )?(?:wall|projector)|(?:(?:turn|switch) (?:on )?|start |open )?(?:the |my )?projector(?: mode)?(?: on)?)$/.test(l) && !/^(?:turn|switch) (?:the |my )?projector$/.test(l)) return ['projector on'];
+  if (/^(?:(?:get|come|go) off (?:the |my )?(?:wall|projector)|(?:(?:turn|switch) (?:off )?|stop |close )?(?:the |my )?projector(?: mode)?(?: off)?)$/.test(l) && /off|stop|close/.test(l)) return ['projector off'];
+  if (/^(?:re-?)?scan (?:the |my )?wall(?: again)?$/.test(l)) return ['projector scan'];
+  if (is(/^(?:where is|where's|point (?:at|to)|show me|find) (?:the |my )?(.+?) on (?:the|my) wall$/)) return ['projector point ' + m[1]];
   if (/^lock (?:the |my )?(?:pc|computer|screen)$/.test(l)) return ['lock'];
   if (/^(?:open )?(?:a )?new tab$/.test(l)) return ['key ctrl+t'];
   if (/^close (?:this |the |that )?tab$/.test(l)) return ['key ctrl+w'];

@@ -23,6 +23,12 @@ test('anything unsure goes to Claude', () => {
     if (say !== 'pause') assert.equal(match(say, ctx), null, say);
 });
 
+test('the projector', () => {
+  for (const [say, want] of Object.entries({ 'Jarvis, get on the wall': 'on', 'projector on': 'on', 'turn on the projector': 'on', 'turn the projector on': 'on', 'projector mode': 'on', 'turn the projector off': 'off', 'get off the wall': 'off', 'projector off': 'off', 'scan the wall again': 'scan', "where's my guitar on the wall?": 'point guitar' }))
+    assert.deepEqual(match(say, ctx), ['projector ' + want], say);
+  for (const say of ['which projector should I buy', 'turn the projector', 'turn the projector on at nine', 'write on the wall']) assert.equal(match(say, ctx), null, say);
+});
+
 test('acting early is only for harmless commands, numbers in words work', () => {
   assert.ok(early(['open discord', 'volume 20'])); assert.ok(!early(['close discord'])); assert.ok(!early(['type hi'])); assert.ok(!early(null));
   assert.equal(percent('forty-five'), 45); assert.equal(percent('250'), null); assert.equal(percent('loud'), null);

@@ -1,0 +1,63 @@
+// Hands-free: is he talking TO Jarvis, or only about him? Plain rules on the words heard, so it is instant, costs nothing
+// and works the same on every brain. A wrong yes interrupts a stream, a wrong no means saying it again, so doubt is a no.
+// "Hey Jarvis" is always for him. ponytail: English rules; ask the brain about the doubtful ones if these aren't enough.
+const NAME = /\bjarvis\b(?!['’-]\w)/gi;
+// What may come before his name and still open the sentence: "right, Jarvis ...".
+const OPENER = /^(?:(?:hey|hi|hello|oi|yo|ok|okay|right|write|alright|so|oh|well|now|then|um+|uh+|er+|and|but|please|no|good (?:morning|afternoon|evening)|morning|evening)[\s,.!]*)*$/i;
+const HEY = /\b(?:hey|hi|hello|oi|yo)[\s,]*$/i;
+// How an order or a question to him starts.
+const ASK = new RegExp('^(?:(?:ok|okay|right|alright|so|oh|well|now|no|and|then|just|please|actually|quickly|quick|go on)[\\s,]+)*(?:'
+  + '(?:can|could|would|will) (?:you|we|i)\\b(?! (?:believe|imagine|hear|see))|(?:do|did|are|have) you\\b|am i\\b|(?:do|did|should|have) i\\b|(?:is|are|was|were|will|does|did|has) (?:it|there|that|this|my|the|any\\w*)\\b'
+  + '|(?:what|who|when|where|why|how|which)(?:[\'’]?(?:s|re|ll|d))?\\b|i (?:need|want)\\b|i[\'’]?d like\\b|let[\'’]?s\\b|don[\'’]?t\\b'
+  + '|(?:turn|switch|set|put|play|pause|stop|skip|resume|unpause|next|previous|mute|unmute|open|close|quit|exit|launch|load|start|fire up|run|show|find|search|look|google|check|read|write|type|press|hit|click|scroll|minimi[sz]e|maximi[sz]e'
+  + '|lock|shut|restart|remind|remember|forget|add|remove|delete|cancel|send|save|make|create|build|draft|give|tell|say|take|get|go|call|book|order|move|change|dim|brighten|pair|connect|disconnect|help|explain|translate|calculate|work out|figure out'
+  + '|fix|update|clip|record|join|leave|bring|focus|wake|sleep|louder|quieter|quiet|enough|wait|hang on|hold on|never ?mind|good ?night|volume|lights)\\b)', 'i');
+// "Jarvis is brilliant", "Jarvis told me": what follows makes him the subject. Only when no comma was heard after his name.
+const ABOUT = /^(?:['’]s\b|(?:and|or|but|who|which|that|as|with|from|in|on|at|for|to|just|also|always|never|actually|really|basically|even|still|already|probably|keeps?|kept|said|says|told|tells|did|does|doesn['’]?t|didn['’]?t|do|had|has|hasn['’]?t|was|wasn['’]?t|is|isn['’]?t|can|can['’]?t|could|couldn['’]?t|will|won['’]?t|would|wouldn['’]?t|should|might|must|may|got|gets|goes|went|came|comes|thinks|thought|knows|knew|wants|wanted|needs|needed|uses|used|runs|ran|works|worked|makes|made|gave|gives|started|stopped|broke|crashed|talks|talked|heard|hears|sounds|looks|seems|replied|answered|yesterday|again|himself|itself|app|project|video|cartoon|thing|stuff|stream|updates?)\b|\w+ed\b.*\b(?:yesterday|last (?:night|week|time|year)|earlier|himself|itself|on me|because|when)\b)/i;
+// "turned the lights off" alone stays an order: that is also how "turn the lights off" is misheard.
+// ... unless it is a question: "Jarvis can you", "Jarvis is it raining", "Jarvis is the door locked?"
+const TURNED = /^(?:(?:can|can['’]?t|could|will|would|won['’]?t|should|might|may|do|did|does|is|was|has|had|isn['’]?t|didn['’]?t) (?:you|i|we|they|he|she|there|any\w*)|(?:is|was|will|would|could) it|has (?:my|the|this|that|it)\b.*(?:ed|come|gone|done|been))\b/i;
+// Said after his name, comma or not, these describe him to somebody else.
+const HIM = /^(?:or|he|he['’](?:s|ll|d)|his|him|who['’]s (?:my|a|an|the)|the one (?:i|we|he|that|from|in)|(?:that|it)['’]s (?:what|who|how|where) (?:he|i|we|it)|which (?:is|was)|(?:he['’]s |it['’]s |that['’]s |is |was )?(?:my|our|this|an?|the|like an?)(?: [\w-]+){0,3} (?:ai|a\.i|assistant|chat ?bot|bot|butler|app|program|robot))\b/i;
+// Ending on one of these, the name about to come is what the sentence was about: "I was telling my mate about ... Jarvis".
+const LEADS = /\b(?:about|to|with|called|named|says?|said|saying|ask(?:ed|ing)?|told|tell(?:ing)?|like|by|for|of|my|our|the|this|is|was|and|or|from|than|use|using|used|on|in|at|as|it['’]s|that['’]s|he['’]s|i['’]m|love|hate|call|calling|meet|met|got|have|has|had|see|seen|tried|try|open|close|quit|exit|launch|start|restart|update|fix|mute|show|stop|if|when|because|not|just|them|him|her|me|you|people|everyone)[\s.,…"“']*$/i;
+
+// Questions that "Jarvis" is the answer to.
+const NAMING = /\b(?:called?|names?|named|who(?:['’]s| is| was| did| made| does)|favou?rite|which)\b/i;
+
+const cutOff = text => LEADS.test(text || '');
+// Straight after a bare "Jarvis": anything goes, except carrying on about him.
+const stillAbout = text => HIM.test(text) || /^(?:yeah|yep|which|and|that['’]s (?:his|what|my)|it['’]s (?:my|a|an)|i (?:built|made|called|named)|we (?:built|made|call))\b/i.test(text);
+
+// heard: one phrase. before: what was said just before it, if the pause was short. Returns { rest: what he should do }
+// ('' = only his name), or null when it isn't for him.
+function forMe(heard, before = '') {
+  const t = String(heard || '').trim();
+  for (const m of t.matchAll(NAME)) {
+    const lead = t.slice(0, m.index), raw = t.slice(m.index + m[0].length), rest = raw.replace(/^[\s,.!?:;…-]+/, '');
+    const head = lead.split(/(?<=[.!?])\s+/).pop(), first = !lead.trim();   // head: same sentence, before his name
+    if (HEY.test(head) && OPENER.test(head)) return { rest };
+    const comma = /^\s*[,.!?:;-]/.test(raw), question = /^[^.!]*\?/.test(rest);
+    if (OPENER.test(head)) {
+      if ((first || !lead.replace(head, '').trim()) && cutOff(before)) continue;
+      if (!rest) {
+        if (head === lead) return { rest };
+        const asked = lead.trim().split(/(?<=[.!?])\s+/).pop();   // "Who won last night? Jarvis."
+        if (!head && /\?$/.test(asked) && ASK.test(asked) && !NAMING.test(asked)) return { rest: asked };
+        continue;
+      }
+      if (HIM.test(rest) && !(question && ASK.test(rest))) continue;
+      if (!comma && ABOUT.test(rest) && !question && !TURNED.test(rest)) continue;
+      if (head !== lead && !ASK.test(rest)) continue;   // after chat to somebody else it has to be a clear order
+      return { rest };
+    }
+    // His name after the order: "turn it up, Jarvis", "what's the time, Jarvis?", "turn it up, Jarvis, I can't hear it".
+    const ask = head.replace(/[\s,]+$/, ''), paused = /,\s*$/.test(head);
+    if (!ASK.test(ask) || (!paused && cutOff(ask))) continue;
+    if (!paused && /^(?:turn|switch|shut|fire|start) (?:on|off|up|down)$/i.test(ask)) continue;   // "turn off Jarvis"
+    if (!rest || /^(?:please|mate|thanks|thank you|now|will you|would you)\b[\s.!?]*$/i.test(rest) || /^\s*[.!?]/.test(raw)) return { rest: ask };
+    if (paused && comma && !HIM.test(rest) && !ABOUT.test(rest)) return { rest: ask + ', ' + rest };
+  }
+  return null;
+}
+if (typeof module !== 'undefined') module.exports = { forMe, cutOff, stillAbout };

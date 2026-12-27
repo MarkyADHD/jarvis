@@ -16,6 +16,15 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 *Every picture here is the real interface showing made-up sample data.*
 
+## New in 3.19
+
+- **Knows when you're talking to him.** Hands-free ignores you chatting about Jarvis, and "turn it up, Jarvis" now works too.
+- **Wake him like in the film.** Clap twice and say "wake up, daddy's home".
+- **On your wall.** Experimental: he draws himself around the things on a real wall, through a projector.
+
+More on each under [What he does](#what-he-does). Not tested yet: a real person's voice and claps on a real microphone, the
+wake-up song on a real Spotify account, coming in front of a full-screen game, and any real projector or camera.
+
 ## New in 3.3: the end of year update
 
 - **A new look.** Floating glass panels around the arc reactor, and one bar at the bottom for music, lights, typing and talking.
@@ -35,8 +44,12 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 
 - **HUD:** animated arc reactor projected over a glowing floor, with tilted glass panels for chat, live CPU/RAM/disk
   readings and memory, and a dock for media, lights and talking to Jarvis.
-- **Talk to him:** type, push-to-talk (MIC or Ctrl+Shift+Space), or hands-free ("Jarvis, ...").
+- **Talk to him:** type, push-to-talk (MIC or Ctrl+Shift+Space), or hands-free ("Jarvis, turn it up" or "turn it up, Jarvis").
+  Hands-free ignores you talking about him to somebody else. When he isn't sure he stays quiet; "Hey Jarvis" always gets him.
   Replies stream in and are spoken sentence by sentence (ElevenLabs, or a local offline voice).
+- **Wake him like in the film:** with hands-free on, clap twice and say "wake up, daddy's home" (or just "wake up", "I'm home"...).
+  "Wake up, Jarvis" works without the claps. He comes to the front of everything, powers up, says hello and plays a song:
+  from your own Spotify, or a music file you pick in **Settings > Voice > Wake-up song**. "Stop the music" stops it.
 - **Have a proper chat:** say "let's have a chat" or click **Conversation**, and just talk. No button, no "Jarvis" first.
   Talk over him and he shuts up and listens; go quiet or ramble on and he may jump in (**Settings > Behaviour > Let him jump in**).
   Say "that's all" to finish. It also ends after 90 seconds of silence. The microphone is only open while the button says
@@ -48,6 +61,11 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   not a constant feed. With a local model they stay on your PC, and he needs one that can see pictures (such as `qwen2.5vl:7b` in Ollama); if yours
   can't, he says so instead of guessing. With Claude, those pictures go to Claude like any image you attach. It switches off when you say "camera off", hide
   Jarvis, or leave it five minutes.
+- **On your wall:** plug in a projector, point a webcam at the same wall and say "get on the wall". He flashes stripes for about
+  15 seconds, works out where your shelves, frames and TV are, and draws himself in the space between them. Then "where's my
+  guitar on the wall?" lights it up. Say "scan the wall" if anything moves, "get off the wall" to stop. The measuring is done on
+  your PC with no AI; the camera is only on while he looks. To name things he takes one numbered picture (it goes to Claude if
+  Claude is his brain), or you just tell him ("number 2 is the clock"). Best on a plain, light wall with the lights down. New, and so far only tested on simulated walls.
 - **Use your apps:** "open Notepad and type hello", "click Save", "switch to Spotify", "scroll down". He finds buttons by
   their names, and won't touch the Windows Security window.
 - **Control your PC:** media, volume, any app in your Start menu or Steam library, websites, windows, clipboard,

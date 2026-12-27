@@ -366,7 +366,7 @@ function fire() {
   for (let i = 0; i < 60; i++) burst.push({ x: a.left + Math.random() * a.width, y: a.top + a.height / 2, tx, ty, t: -Math.random() * 0.4, sp: 0.018 + Math.random() * 0.02, c: Math.random() * 60 - 30 });
 }
 function drawFx() {
-  const { g, w, h } = fit(fx); g.clearRect(0, 0, w, h);
+  const { g, w, h } = fit(fx); g.clearRect(0, 0, w, h); WakeUp.draw(g, w, h);
   if (!burst.length) return;
   g.globalCompositeOperation = 'lighter';
   burst = burst.filter(p => (p.t += p.sp) < 1);
@@ -503,6 +503,7 @@ let sent = Promise.resolve();
 async function send() {
   const text = q.value.trim(); if (!text && !files.length) return;
   if (!files.length && START.test(text)) { q.value = ''; Convo.start(); return; }
+  if (!files.length && WakeUp.hear(text, true)) { q.value = ''; return; }
   const imgs = files.map(f => f.data); q.value = ''; files = []; $('chips').innerHTML = '';
   const body = add('user', text || 'Look at this'); fire(); setMode('thinking', 'Processing');
   const before = sent; let done; sent = new Promise(r => { done = r; });   // a picture takes a second: what he says next must not overtake it
@@ -515,10 +516,10 @@ async function send() {
 }
 $('f').onsubmit = e => { e.preventDefault(); send(); };
 q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
-$('stop').onclick = () => { jarvis.cancel(); Voice.stop(); };
+$('stop').onclick = () => { jarvis.cancel(); Voice.stop(); WakeUp.stop(); };
 $('core').onclick = () => q.focus();
 // Esc with Settings open only closes that (its own listener); it used to cut Jarvis off mid-sentence as well.
-addEventListener('keydown', e => { if (e.key === 'Escape' && $('setModal').hidden && $('jobModal').hidden && $('brainModal').hidden) { jarvis.cancel(); Voice.stop(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('setModal').hidden && $('jobModal').hidden && $('brainModal').hidden) { jarvis.cancel(); Voice.stop(); WakeUp.stop(); } });
 
 function showBrain() {
   const b = S.status?.brain; if (!b) return;
@@ -838,11 +839,9 @@ const Convo = (() => {
 $('cvChip').hidden = !!window.PHONE;
 $('cvChip').onclick = () => Convo.active() ? Convo.stop() : Convo.start();
 
-// ---------- hands-free: always-on mic, VAD-segmented phrases, wake word "Jarvis" ----------
-const WAKE = /^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*(.*)$/i;
-function parseWake(text) { const m = WAKE.exec(text || ''); return m ? { rest: m[1].trim() } : null; }
+// ---------- hands-free: always-on mic, VAD-segmented phrases; wake.js decides which ones are meant for Jarvis ----------
 const HandsFree = (() => {
-  let on = false, ctx, stream, node, seg = [], pre = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false;
+  let on = false, ctx, stream, node, seg = [], pre = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false, before = { text: '', at: 0 };
   const SR = 16000, THR = 0.02;
   async function start() {
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -856,32 +855,37 @@ const HandsFree = (() => {
       const d = to16k(e.inputBuffer.getChannelData(0), ctx.sampleRate);
       let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
       const rms = Math.sqrt(sum / d.length);
+      WakeUp.feed(d);   // listening for two claps
       if (rms > THR) { inSpeech = true; silent = 0; peeked = false; } else if (inSpeech) silent += d.length / 16;
       // What came just before counts too: the p of "pair" is too quiet to notice, and without it he heard "air".
       if (inSpeech) { seg.push(...pre, d); pre = []; } else { pre.push(d); while (pre.length * d.length / SR > 0.4) pre.shift(); }
       const len = seg.reduce((n, c) => n + c.length, 0) / SR;
-      if (inSpeech && silent > 350 && !peeked && !busy && len > 0.5) {   // same early start as the mic button
+      if (inSpeech && silent > 350 && !peeked && !busy && len > 0.5 && !cutOff(leadIn(len))) {   // same early start as the mic button
         peeked = true; const mine = seg;
         jarvis.peek(join(seg), true).then(r => { if (r?.text && seg === mine && silent > 350) { seg = []; inSpeech = false; silent = 0; Voice.stop(); q.value = r.text; send(); } });
       }
-      if (inSpeech && (silent > 800 || len > 15)) { const s = seg; seg = []; inSpeech = false; silent = 0; if (len > 0.5) handle(s); }
+      if (inSpeech && (silent > 800 || len > 15)) { const s = seg; seg = []; inSpeech = false; silent = 0; if (len > 0.5) handle(s, leadIn(len)); }
     };
     return true;
   }
-  async function handle(chunks) {
-    if (busy) return; busy = true;
+  // What he was saying just before this phrase, if he only paused for breath: "I was telling my mate about ... Jarvis".
+  const leadIn = len => Date.now() - len * 1000 - before.at < 2500 ? before.text : '';
+  async function handle(chunks, lead) {
+    if (busy) return; busy = true; const at = Date.now();
     try {
       const pcm = new Float32Array(chunks.reduce((n, c) => n + c.length, 0)); let o = 0; for (const c of chunks) { pcm.set(c, o); o += c.length; }
       const { text } = await jarvis.transcribe(pcm);
       if (!text) return;
-      const w = parseWake(text);
+      if (WakeUp.hear(text)) return;   // two claps and "wake up, daddy's home"
+      const w = forMe(text, lead), waiting = Date.now() - armed < 8000; before = { text: w ? '' : text, at };
       if (w) {
-        Voice.stop();                                   // "Jarvis" always interrupts him
+        Voice.stop();                                   // talking to him always interrupts him
         if (w.rest && !/^(stop|shut up|quiet|cancel)\.?$/i.test(w.rest)) { q.value = w.rest; send(); }
         else if (!w.rest) { armed = Date.now(); setMode('listening', 'Listening'); S.energy = 1; }
         else jarvis.cancel();
-      } else if (Date.now() - armed < 8000) {           // "Jarvis." ... then the command
-        armed = 0; q.value = text; send();
+      } else if (waiting) {           // "Jarvis." ... then the command
+        armed = 0; if (stillAbout(text)) return setMode('idle', 'Standing by');
+        q.value = text; send();
       }
     } finally { busy = false; }
   }
@@ -899,7 +903,7 @@ $('hfChip').onclick = () => HandsFree.toggle();
 try { if (localStorage.getItem('jarvis.handsfree') === 'on') HandsFree.set(true); } catch {}
 
 // tray actions
-jarvis.onUi(a => { if (a === 'voice') $('voiceChip').click(); if (a === 'handsfree') $('hfChip').click(); if (a === 'stop') Voice.stop();
+jarvis.onUi(a => { if (a === 'voice') $('voiceChip').click(); if (a === 'handsfree') $('hfChip').click(); if (a === 'stop') { Voice.stop(); WakeUp.stop(); }
   if (!window.PHONE && /^convo/.test(a)) (a === 'convo-on' || (a === 'convo' && !Convo.active()) ? Convo.start : Convo.stop)(); });
 // spoken welcome once the boot sequence has finished
 setTimeout(() => { if (!back && voiceOn && !location.search.includes('demo')) jarvis.say(S.status?.brain.ok ? 'Welcome back, sir. All systems online.' : 'Sir, I need a brain before I can think. Pick one on the screen and I\'ll sort it out.'); }, 3600);
@@ -916,7 +920,7 @@ jarvis.onNowPlaying(n => {
 // ---------- settings ----------
 const Settings = (() => {
   const m = $('setModal');
-  const typed = new Set(), SAVED = ['sCity', 'sOwn', 'sCallMe', 'sVoiceId', 'sKey', 'sNlIp', 'sSpId', 'sTwId', 'sTwSecret', 'sDcMute', 'sDcDeaf', 'sDcLeave'];   // fields that wait for Save
+  const typed = new Set(), SAVED = ['sCity', 'sWakeSong', 'sOwn', 'sCallMe', 'sVoiceId', 'sKey', 'sNlIp', 'sSpId', 'sTwId', 'sTwSecret', 'sDcMute', 'sDcDeaf', 'sDcLeave'];   // fields that wait for Save
   const put = (id, v) => { if (!typed.has(id)) $(id).value = v || ''; };   // flipping a switch must not wipe what he's halfway through typing
   const sw = (id, on) => $(id).setAttribute('aria-checked', !!on), isOn = id => $(id).getAttribute('aria-checked') === 'true';
   const linked = (id, on) => { $(id).classList.toggle('linked', !!on); $(id).querySelector('em').textContent = on ? 'Connected' : 'Not connected'; };
@@ -932,7 +936,7 @@ const Settings = (() => {
   async function refresh() {
     const s = await jarvis.getSettings();
     $('sStyle').replaceChildren(...s.personalities.map(p => opt(p.id, p.name))); $('sStyle').value = s.personality; styles = s.personalities; showStyle(); put('sOwn', s.ownStyle); put('sCallMe', s.callMe);
-    put('sCity', s.city); put('sVoiceId', s.voiceId); put('sKey', '');
+    put('sCity', s.city); put('sWakeSong', s.wakeSong); put('sVoiceId', s.voiceId); put('sKey', '');
     $('sKeyState').textContent = s.hasKey ? 'Saved, encrypted' : 'No key saved'; $('sClearKey').hidden = !s.hasKey;
     put('sSpId', s.spotifyClientId); put('sTwId', s.twitchClientId); put('sTwSecret', '');
     linked('cSp', s.spotifyConnected); linked('cTw', s.twitchConnected); linked('cNl', s.nanoleafPaired); linked('cCal', s.calendarConnected); linked('cMail', s.mail);
@@ -1004,7 +1008,7 @@ const Settings = (() => {
     $('sPttKey').value = [...mods, k].join('+'); await jarvis.setSettings({ pttKey: $('sPttKey').value }); msg('Push-to-talk key: ' + $('sPttKey').value);
   };
   $('sSave').onclick = async () => {
-    const r = await jarvis.setSettings({ city: $('sCity').value, ownStyle: $('sOwn').value, callMe: $('sCallMe').value, voiceId: $('sVoiceId').value, key: $('sKey').value,
+    const r = await jarvis.setSettings({ city: $('sCity').value, ...(typed.has('sWakeSong') && { wakeSong: $('sWakeSong').value }), ownStyle: $('sOwn').value, callMe: $('sCallMe').value, voiceId: $('sVoiceId').value, key: $('sKey').value,
       nanoleafIp: $('sNlIp').value, spotifyClientId: $('sSpId').value, twitchClientId: $('sTwId').value, twitchSecret: $('sTwSecret').value,
       discord: { mute: $('sDcMute').value, deafen: $('sDcDeaf').value, leave: $('sDcLeave').value } });
     if (r.error) return msg(r.error, true);
@@ -1021,6 +1025,10 @@ const Settings = (() => {
       await jarvis.setSettings({ nanoleafIp: $('sNlIp').value }); typed.delete('sNlIp'); edited(); say('Looking for your Nanoleaf. Now hold its power button for 5 to 7 seconds, until the light flashes...');
       const r = await jarvis.connect('nanoleaf'); await refresh(); say(r.error || r.msg);
     } catch { say('Lost touch with Jarvis. Press Pair again.'); } finally { b.disabled = false; }
+  };
+  $('sWakePick').onclick = async () => {
+    if (!jarvis.wakePick) return msg('Pick the song on the PC, not the phone.', true);
+    const r = await jarvis.wakePick(); if (r.file) { $('sWakeSong').value = r.file; $('sWakeSong').oninput(); await $('sSave').onclick(); }
   };
   $('sMemPick').onclick = async () => {
     if (!jarvis.chooseMemory) return msg('Change the memory folder from the PC, not the phone.', true);
