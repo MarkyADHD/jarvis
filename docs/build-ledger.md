@@ -363,3 +363,10 @@ Marky's ask: echo protection for people who use Jarvis on a speaker. State: see 
 Tested: npm test (2 new, 3 extended). A pretend room on Linux, his voice or music going from a "speaker" back into the microphone with a second person on top: without cancelling, all he says is transcribed; with it none of it is, also 300 ms late. The whole app in that room: he ignored his own "Jarvis, turn the lights off" and stopped on "Jarvis, stop talking"; with cancelling switched off on purpose he still never obeyed himself. `tests/windows/echo.js`: another program's speech on a real Windows with a pretend sound card, level at the microphone 0.052 down to 0.000.
 Weak spots measured: orders said over him or over music lose his name now and then (lowering his voice helped most), worst in the first seconds after the microphone opens. A double clap was caught 3 times in 4 over music, 2 in 4 over his voice.
 NOT tested: real speakers and microphones, a GoXLR, Bluetooth speakers. Sound from another device (a TV, a phone) can't be cancelled.
+
+## Remarks that end on his name (2026-12-27)
+Marky: "you can talk and say jarvis afterwards for example 'Turn the light off jarvis' 'At least i go to work jarvis' and he will respond now?" The first worked, the second was ignored, because only orders and questions counted.
+- `wake.js`: any remark ending on his name is now to him, comma or not, unless the last word reaches for the name ("I downloaded Jarvis", "my mate about Jarvis") or introduces him ("my assistant, Jarvis", "Siri, Alexa, and now Jarvis").
+Measured with the real speech model, 90 new phrases in 3 computer voices: remarks to him 128 of 132, talk about him ending on his name 0 of 138 false. Written in four rounds, adjusting after each; before adjusting, all rounds together: 118 of 132 and 30 false. The last round: 30 of 30 and 3 of 30 false. The 88 phrases from the first version still come out right.
+Tested: npm test; the real HUD page in Chromium with a recording of both of Marky's sentences. NOT tested: a real voice and microphone.
+- ponytail: a list of words that take a name after them, so a rare verb ("I adore Jarvis") slips through and he answers.
