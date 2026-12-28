@@ -46,3 +46,13 @@ test('a [quiet] reply is never shown or spoken, anything else is untouched', () 
   assert.deepStrictEqual(go(['[qu', 'iet', ']']), [true, '']); assert.deepStrictEqual(go(['[Quiet].']), [true, '']);
   assert.deepStrictEqual(go(['Even', 'ing, sir.']), [false, 'Evening, sir.']); assert.deepStrictEqual(go(['[q', 'uite] a day']), [false, '[quite] a day']); assert.deepStrictEqual(go(['[']), [false, '[']);
 });
+
+test('what he says before he starts working is spoken there and then, once, not when the job ends', async () => {
+  const out = [], s = new Sentencer(x => out.push(x.trim())), wait = ms => new Promise(r => setTimeout(r, ms));
+  s.push('On it, '); s.push('sir.'); assert.deepStrictEqual(out, [], 'more may still be coming');
+  await wait(700); assert.deepStrictEqual(out, ['On it, sir.']);
+  s.push('Found it: version 3.'); await wait(700); assert.equal(out.length, 1, 'half a number is not the end of a sentence');
+  s.push('5 is out.'); s.flush(); await wait(700);
+  assert.deepStrictEqual(out, ['On it, sir.', 'Found it: version 3.5 is out.']);
+  s.push('Never mind.'); s.reset(); await wait(700); assert.equal(out.length, 2, 'cut off means cut off');
+});

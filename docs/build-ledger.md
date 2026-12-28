@@ -353,6 +353,15 @@ Marky: "project him onto a wall and using your camera to figure out where the it
 - Tested: npm test (9 new; the wall ones on 9 different sets of camera grain, lights on, tilted, part of the picture out of view), and `tests/windows/wall.js`: the real app with pretend cameras, start to finish. NOT tested: any real projector or camera, picking the projector among real screens, switching Windows from copy to extend, naming by a real brain.
 - ponytail: one flat, fairly plain wall. Patterned wallpaper, corners and moving things are out; he has to be told to scan again. `SETTLE` in wall.js and `LIT` in wallmap.js are the knobs for slow or weak projectors.
 
+## He talks while he works (unreleased, 2026-12-28)
+
+Marky: "when jarvis talks while also working on something, the text to speech doesnt actually work until the thing he is working on has finished".
+- Cause: a sentence was only spoken once the next one started. "On it, sir." followed by a tool has nothing after it, so it waited for the job to end, then ran into the next words ("On it, sir.All done, sir.").
+- `Sentencer` (voice.js) now lets a finished sentence go after half a second of quiet, and main.js sends whatever is left when a tool starts. This sits before the voice, so it is the same for ElevenLabs, the local voice, Claude and local models.
+- hud.js: while he works on after talking, the HUD says Working, not Speaking.
+Tested: npm test (1 new); the real app on Linux with a stand-in Claude and a stand-in local model, a 6 second job, before and after: first words heard at 0.6 s instead of 6.1 s, each line once. NOT tested: a real voice, a real brain, Windows.
+- ponytail: a sentence ending in a digit ("it's 5.") waits for the tool, since "3." may become 3.5. A local model's short remark before a tool ("Let me look") is still dropped on purpose, as before: small models claim things there they haven't done.
+
 ## Barehands tab, and the board in Jarvis's look (3.22.0, 2026-12-28)
 
 Marky: "Update the barehands UI to match current Jarvis. Also add a barehands tab in Jarvis so it's easier to access."
