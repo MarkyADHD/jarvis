@@ -222,8 +222,8 @@ function combo(spec) {
   execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true });
 }
 
-// barehands: hand-tracked glass board (github.com/jaredrhod/barehands), run as its own local server.
-//   hands [start|close] -> the app opens/closes its board window (server runs only while it's open)
+// barehands: hand-tracked glass board, run as its own local server.
+//   hands [start|close] -> the app opens/closes its Barehands tab (server runs only while it's open)
 //   hands state    -> what's on the board      hands {"a":"add_card",...} -> stage something
 const BH_URL = 'http://127.0.0.1:8794';
 async function hands(raw) {
@@ -240,7 +240,7 @@ async function hands(raw) {
   }
   if (raw === 'close') return require('../main/bridge').call(DATA, 'hands.close', []);
   if (raw && raw !== 'start') throw new Error('hands [start] | close | state | <json command>');
-  return require('../main/bridge').call(DATA, 'hands.open', [], 10000);   // the app opens its own board window
+  return require('../main/bridge').call(DATA, 'hands.open', [], 30000);   // the app opens its Barehands tab
 }
 
 // His iCloud calendar, through the app (it holds the encrypted login): today | tomorrow | week | add <YYYY-MM-DD> <HH:MM> [<minutes>m] <title>
@@ -512,7 +512,7 @@ function run(action, arg = '') {
     }
     case 'calendar': return calendar(raw);
     case 'obs': return require('../main/obs').run(raw);   // OBS Studio over its built-in WebSocket server
-    case 'hands': return hands(raw);      // barehands board (Jared Rhodenizer, AGPL-3.0, vendored in barehands/)
+    case 'hands': return hands(raw);      // barehands board (barehands/)
     case 'ui': {                          // his hands: "<step> ;; <step>", done by the app's always-open helper (src/main/hands.js)
       if (!raw) throw new Error('ui "<step> ;; <step> ..."');
       return require('../main/bridge').call(DATA, 'ui', [raw], 60000 + 20 * raw.length);

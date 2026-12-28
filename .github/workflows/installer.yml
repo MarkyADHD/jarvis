@@ -13,8 +13,8 @@ permissions:
 
 env:
   REF: ${{ inputs.ref }}
-  OLD: "3.20.0"
-  OLD_SHA: 6787265eca6cad7e94c2aa18613d763eaaaea69a4a3cde98a3b4270e7b76f622
+  OLD: "3.21.0"
+  OLD_SHA: 7fcd08926514d60b88054c7556e8052a4637ed2293b1cee333deb7e235f621de
 
 jobs:
   build:
@@ -74,6 +74,9 @@ jobs:
       - name: The installed Jarvis starts and does what he is told
         working-directory: ci
         run: node tests/windows/app.js
+      - name: The Barehands board opens in the installed Jarvis
+        working-directory: ci
+        run: node tests/windows/board.js
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: installer, path: out, compression-level: 0, retention-days: 5 }

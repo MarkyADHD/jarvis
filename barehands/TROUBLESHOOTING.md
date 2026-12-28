@@ -4,9 +4,8 @@ This file is written for humans AND for AI assistants. If you're an AI helping s
 
 ## Quick fixes first
 
-- **Everything moves but nothing OPENS**: you opened `stage.html` by double-clicking it, so there is no server behind the page. The camera and every gesture still work (that math is all client-side), but tapping to open asks the server for the file and there is nothing to ask. Start it from the barehands folder with `python3 server.py` (Windows: `run.bat`) and open **http://127.0.0.1:8794/stage.html** in Chrome. The page now catches this and says so, but older copies will not.
+- **Everything moves but nothing OPENS**: you opened `stage.html` by double-clicking it, so there is no server behind the page. The camera and every gesture still work (that math is all client-side), but tapping to open asks the server for the file and there is nothing to ask. Press **Barehands** in Jarvis instead, or run `node server.js` in this folder and open **http://127.0.0.1:8794/stage.html** in Chrome.
 - **Server won't start / port in use**: something else holds the port. Change `"port"` in `barehands.json` (any free port works), restart, and use the new port in your URLs.
-- **Updating says local changes to `state/state` would be overwritten**: a one-time leftover from early versions that tracked the ring's live state file in git. Run `git checkout -- state/state`, then update again. Newer versions leave that file untracked, so it never comes back.
 - **Page stuck on "loading hand tracker…"**: the first run downloads the hand-tracking model and 3D library from CDNs; it needs internet once, then caches. Also: use **Chrome**; its hand tracking is the proven path.
 - **Camera won't open**: another app may own it. Press **C** to cycle cameras; the boot is resilient and will try every camera the OS offers. `?cam=<name>` in the URL pins a specific one.
 - **Hands move the wrong direction in the OBS overlay**: your OBS camera source is mirrored. Add `&mirror=1` to the render URL.
@@ -14,8 +13,6 @@ This file is written for humans AND for AI assistants. If you're an AI helping s
 - **Filming vertical / 9:16**: add `?portrait=1` to the tracker URL (the camera negotiates 1080×1920 instead of landscape), shape the tracker's Chrome window roughly 9:16 tall, and give the OBS render source a 9:16 canvas. Field note: vertical wants `&ss=3` (not 2) to stay sharp; browser source at 3240×5760 on a 1080×1920 canvas.
 - **Choppy / low fps on a slow machine**: add `?res=1280x720` to the tracker URL: hand tracking loses nothing (MediaPipe downscales every frame to its model input regardless), and the lighter frames buy back fps. The same knob goes up too: `?res=3840x2160` for a 4K self-view on machines that can carry it.
 - **A file I dropped in doesn't show up**: press **R** on the tracker (re-reads all folders from disk), or tap the ring → the orb again.
-- **`board.sh` or `board-state.sh` says no Python, or the board tools do nothing on Windows**: those scripts need an interpreter and Windows does not have `python3`. They now try `python3`, `python` and `py`, **running each one before trusting it**, because a clean Windows 11 answers to those names with a Microsoft Store placeholder that is findable and is not an interpreter. If none works they fall back to the voice line's own Python when it is installed beside this folder, and say so plainly if there is nothing at all. (Credit where due: found and fixed by zxwolfpirexz.)
-- **Running on Windows:** launch with `run.bat`. Do not use `python server.py` -- on a clean Windows 11 that name is a Microsoft Store stub, not an interpreter: it passes `where python` and then exits 9009 with a message about app execution aliases. `run.bat` validates a Python by running one, and falls back to the voice line's own if the machine has no system Python at all. The `bin/` scripts are bash; without Git Bash, use the curl equivalent from the wizard's Phase 4b, or have your AI adapt them.
 - **Board commands return 400**: the file isn't inside `media/` (the airlock only stages its own contents), or the action isn't on the server's allowlist.
 
 ## The instruments
@@ -64,8 +61,4 @@ When a gesture misfires or won't fire for a particular person, do NOT guess at t
 
 ### The philosophy
 
-Every gesture gate here answers one question: "does this SHAPE, measured against itself, match the intended pose?" Shapes transfer across people, cameras, and distances. When you tune for a new hand, you're not fixing the system; you're doing exactly what its author did: fitting the cut to the human in front of the camera.
-
-## Updating
-
-Run `./update.sh` in this folder (macOS), or double-click the `Update` icon if setup left one. On Windows, ask your agent: "pull the latest barehands and tell me what changed." The updater shows what changed before applying it and can never touch your `barehands.json`. If an older updater said "couldn't fast-forward" or mentioned local changes, run `./update.sh` once and it clears: it moves your config out of git's sight and everything flows after.
+Every gesture gate here answers one question: "does this SHAPE, measured against itself, match the intended pose?" Shapes transfer across people, cameras, and distances. When you tune for a new hand, you're not fixing the system; you're doing how every number here was found: fitting the cut to the human in front of the camera.

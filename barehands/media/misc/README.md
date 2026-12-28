@@ -1,3 +1,3 @@
 # misc/
 
-Images land here. Stage with `board.sh` as `misc/<file>`, or tap the ring, then the Props orb.
+Images land here. Ask Jarvis to put one up, or tap the ring, then the Props orb.

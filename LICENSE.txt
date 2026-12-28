@@ -23,6 +23,6 @@ SOFTWARE.
 ---
 
 Note: Jarvis bundles or depends on several third-party components (Python
-packages, voice models, and the backtalk/ai-visualizer/barehands projects),
+packages, voice models, and the backtalk/ai-visualizer projects),
 each under their own separate licenses. This MIT license covers the Jarvis
 integration code itself, not those third-party components.

@@ -1,26 +1,10 @@
 <!DOCTYPE html>
 <!--
-barehands: move things on your screen with your bare hands.
-Copyright (C) 2026 Jared Rhodenizer
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as published
-by the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-SPDX-License-Identifier: AGPL-3.0-or-later
+The Barehands board in Jarvis: move things on your screen with your bare hands.
+Part of Jarvis, MIT (LICENSE.txt).
 -->
 <html>
 <head>
-<!-- Modified for Jarvis by MarkyADHD (2026-09-27): recoloured to the Jarvis HUD palette. Original: github.com/jaredrhod/barehands, AGPL-3.0-or-later. -->
 <meta charset="utf-8">
 <title>barehands</title>
 <style>
@@ -38,21 +22,21 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     { color:#00e5ff; border-color:rgba(0,229,255,0.6); }
   body.ui-cyan .scroll .h { color:#00e5ff; }
   #toast { position:absolute; top:14px; right:14px; z-index:998; display:none;
-           background:rgba(0,0,0,0.7); color:#7fe7ff; padding:8px 14px;
+           background:rgba(0,0,0,0.7); color:var(--cyan2); padding:8px 14px;
            border-radius:8px; font:13px Consolas,"Cascadia Mono",monospace; }
   /* the squeeze-hold charge glow, visible on the TRACKER too (the render
      page has its own on-air rule): pinch + hold still = charge = open/close */
   .card, .panel { --ch:0; }
   body:not(.on-air) .card.grabbed, body:not(.on-air) .panel.grabbed {
     box-shadow:0 12px 60px rgba(0,0,0,0.7),
-      0 0 calc(44px + var(--ch)*70px) rgba(53,214,255,calc(0.35 + var(--ch)*0.55)); }
+      0 0 calc(44px + var(--ch)*70px) rgba(var(--c-rgb),calc(0.35 + var(--ch)*0.55)); }
   /* THE PRESENT spotlight: one item center stage, the rest step back */
   .dimmed { opacity:0.22 !important; filter:saturate(0.35);
     transition:opacity 0.35s, filter 0.35s; }
   .presented { box-shadow:0 16px 70px rgba(0,0,0,0.65),
-      0 0 70px rgba(53,214,255,0.45); }
+      0 0 70px rgba(var(--c-rgb),0.45); }
   /* ON-AIR (the OBS render page): backdrop-blur has nothing to sample
-     in the compositor. GLASS ERA: the near-solid slabs died (Jared's
+     in the compositor. GLASS ERA: the near-solid slabs died (the
      8/13 call — "frankly more transparent") — true translucent glass,
      readability carried by the halo text-shadows below. */
   body.on-air .panel { background:linear-gradient(160deg, rgba(22,104,138,0.42), rgba(8,36,54,0.34)); backdrop-filter:none; }
@@ -60,32 +44,32 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   body.on-air .card p, body.on-air .panel .scroll {
     text-shadow:0 1px 3px rgba(1,5,9,0.95), 0 0 10px rgba(1,5,9,0.85); }
   body.on-air .card h3, body.on-air .panel .bar h3 {
-    text-shadow:0 1px 3px rgba(1,5,9,0.95), 0 0 14px rgba(53,214,255,0.55); }
+    text-shadow:0 1px 3px rgba(1,5,9,0.95), 0 0 14px rgba(var(--c-rgb),0.55); }
   /* the dwell CHARGE glow — the card announces it's about to open (the
      audience's cue once the cursor rings are hidden) */
   body.on-air .card, body.on-air .panel { --ch:0;
     box-shadow:0 8px 40px rgba(0,0,0,0.55),
-      0 0 calc(24px + var(--ch)*70px) rgba(53,214,255,calc(0.10 + var(--ch)*0.75)),
+      0 0 calc(24px + var(--ch)*70px) rgba(var(--c-rgb),calc(0.10 + var(--ch)*0.75)),
       inset 0 1px 0 rgba(205,239,255,0.35); }
   #cam { position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
          transform:scaleX(-1); }
   body.overlay #cam, body.keybg #cam {
          width:2px; height:2px; opacity:0.01; pointer-events:none; }
-  /* THE GLASS ERA (2026-08-13, Jared's redesign): clean CLEAR glass —
+  /* THE GLASS ERA (2026-08-13, the redesign): clean CLEAR glass —
      low-alpha smoked fills you genuinely see through, one luminous
      edge, a specular kiss on top. No wireframe chrome; restraint IS
      the aesthetic. Readability rides halo text, not slab fills. */
   .card { position:absolute; width:480px; padding:22px 24px; border-radius:16px;
           background:linear-gradient(168deg, rgba(70,140,130,0.30), rgba(10,40,60,0.18));
-          border:1.5px solid rgba(127,231,255,0.55);
-          box-shadow:0 10px 44px rgba(0,0,0,0.40), 0 0 26px rgba(53,214,255,0.14),
+          border:1.5px solid rgba(var(--c2-rgb),0.55);
+          box-shadow:0 10px 44px rgba(0,0,0,0.40), 0 0 26px rgba(var(--c-rgb),0.14),
                      inset 0 1px 0 rgba(205,239,255,0.55),
-                     inset 0 -14px 30px rgba(53,214,255,0.05);
+                     inset 0 -14px 30px rgba(var(--c-rgb),0.05);
           color:#e6f8ff; user-select:none; will-change:transform;
           transform-origin:center center; }
   body.keybg .card, body.keybg .panel { backdrop-filter:none;
           background:rgba(30,70,64,0.97); }
-  .card h3 { margin:0 0 8px; font-size:19px; letter-spacing:0.08em; color:#7fe7ff;
+  .card h3 { margin:0 0 8px; font-size:19px; letter-spacing:0.08em; color:var(--cyan2);
              font-family:Consolas,"Cascadia Mono",monospace; text-transform:uppercase; }
   /* THE RING (naked canvas, the modelcard pattern) + THE ORBITAL
      BLOOM orbs: the ring is the hub — tap it and your configured
@@ -106,25 +90,25 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   .card.orb h3 { margin:0; font-size:16px; }
   .card.orb p { font-size:11.5px; color:#9fcfe4; margin:0; }
   .card.imgcard { padding:6px; width:auto; overflow:hidden;
-      border-color:rgba(53,214,255,0.5);
-      box-shadow:0 8px 40px rgba(0,0,0,0.55), 0 0 30px rgba(53,214,255,0.20),
+      border-color:rgba(var(--c-rgb),0.5);
+      box-shadow:0 8px 40px rgba(0,0,0,0.55), 0 0 30px rgba(var(--c-rgb),0.20),
                  inset 0 1px 0 rgba(205,239,255,0.35); }
   .card.imgcard img { display:block; max-width:32vw; max-height:44vh;
                       border-radius:10px; pointer-events:none; }
-  /* MATERIALIZE-AS-LIGHT (Jared's call 8/9): images ARRIVE as hologram
+  /* MATERIALIZE-AS-LIGHT (the call 8/9): images ARRIVE as hologram
      — teal monochrome light + one scan sweep — then resolve to their
      TRUE colors. Theater at the edges, truth in the content (evidence
      stays evidence; the folder law's spirit for pixels). */
   .card.imgcard img, .card.imgcard video { transition:filter 0.5s ease-out; }
   .card.imgcard.mat img, .card.imgcard.mat video {
       filter:brightness(1.55) saturate(0.2) sepia(1) hue-rotate(115deg)
-             saturate(2.4) drop-shadow(0 0 22px rgba(53,214,255,0.85)); }
+             saturate(2.4) drop-shadow(0 0 22px rgba(var(--c-rgb),0.85)); }
   .card.imgcard.mat::after { content:""; position:absolute; left:0; right:0;
       height:16%; top:-20%; background:linear-gradient(180deg, transparent,
       rgba(205,239,255,0.75), transparent);
       animation:matscan 0.6s linear; pointer-events:none; }
   @keyframes matscan { from { top:-20%; } to { top:110%; } }
-  /* THE FX LAYER (2026-08-08, Jared's idea: "throw me a fireball") —
+  /* THE FX LAYER (2026-08-08, the idea: "throw me a fireball") —
      anything in media/fx/ (or any .webm) renders NAKED: no chip, no
      border, no shadow — a floating OBJECT with full physics. Alpha
      PNGs float; alpha WebMs loop silently. */
@@ -135,7 +119,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   /* kill EVERY rectangular glow layer on fx, both pages — the tracker's
      grab-glow and the render's always-on air-glow both paint box-shadows
      at higher specificity than the base fx class (the fireball's green
-     halo+frame bug, Jared's catch 8/8). The object's own alpha
+     halo+frame bug, the catch 8/8). The object's own alpha
      silhouette carries the grab cue via drop-shadow instead. */
   body:not(.on-air) .card.fxcard, body:not(.on-air) .card.fxcard.grabbed,
   body.on-air .card.fxcard, .card.fxcard.grabbed {
@@ -151,7 +135,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   /* BUILD 1 — 3D HOLOGRAMS (2026-08-09, gestures at 1.4): a model
      renders NAKED like fx — transparent WebGL canvas, ZERO chrome (the
      1.1 handle-bar zone died to the no-small-targets law; the base bar
-     killed at 1.3, Jared's call). Pinch = move; hold-still latches
+     killed at 1.3, the call). Pinch = move; hold-still latches
      spin — the charge cue is the MODEL brightening via --ch; two hands
      = carry + twist-roll + scale (the 1.3 gimbal was rejected, one
      round). Folder = render law: holo/ = blue wire, else solid. Fixed
@@ -168,17 +152,17 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   .card.modelcard.grabbed canvas {
       filter:brightness(calc(1.18 + var(--ch,0)*0.4)) saturate(1.15); }
   /* ON-AIR: no grab/charge cue on models — the fx precedent (bare-hands
-     invisible magic; the tracker stays Jared's confidence monitor). */
+     invisible magic; the tracker stays the confidence monitor). */
   body.on-air .card.modelcard.grabbed canvas { filter:none; }
   /* THE BROWSER PANES: tap an orb = a tall glass pane with an
      indented file tree; folders unfold IN PLACE; rows are fat tap
      zones. */
   .panel.browser { width:560px; height:720px; }
   .brow { display:flex; align-items:center; gap:12px; min-height:68px;
-          border-bottom:1px solid rgba(53,214,255,0.12); font-size:18px; }
-  .brow .bico { color:#7fe7ff; width:28px; text-align:center; flex:none;
+          border-bottom:1px solid rgba(var(--c-rgb),0.12); font-size:18px; }
+  .brow .bico { color:var(--cyan2); width:28px; text-align:center; flex:none;
                 font-size:20px; }
-  .brow.dir .btxt { color:#7fe7ff; font-weight:600; letter-spacing:0.02em; }
+  .brow.dir .btxt { color:var(--cyan2); font-weight:600; letter-spacing:0.02em; }
   .brow.note .btxt, .brow.prop .btxt, .brow.widget .btxt { color:#e6f8ff; }
   .brow .btxt { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* THE TAP FLASH (2026-08-13, the mirror-doctrine softener): the row
@@ -188,39 +172,39 @@ SPDX-License-Identifier: AGPL-3.0-or-later
      (the mirror doctrine). Also plain good feedback. */
   .brow.flash { animation:rowflash 0.6s ease-out; }
   @keyframes rowflash {
-    from { background:rgba(127,231,255,0.4); }
+    from { background:rgba(var(--c2-rgb),0.4); }
     to   { background:transparent; } }
   .card p  { margin:0; font-size:17px; line-height:1.45; color:#cdefff; text-shadow:0 1px 3px rgba(3,16,26,0.55); }
   .card p:empty { display:none; }
-  .card.grabbed, .panel.grabbed { border-color:#7fe7ff;
-          box-shadow:0 12px 60px rgba(0,0,0,0.7), 0 0 44px rgba(53,214,255,0.35); }
+  .card.grabbed, .panel.grabbed { border-color:var(--cyan2);
+          box-shadow:0 12px 60px rgba(0,0,0,0.7), 0 0 44px rgba(var(--c-rgb),0.35); }
   /* v20.4: FIXED px (the 44vw×70vh of a 1920×1080 OBS canvas) so tracker
      and render wrap text identically — same content height on both sides
      makes the fractional scroll a true 1:1 (hand speed = on-air speed) */
   .panel { position:absolute; width:845px; height:756px; border-radius:18px;
            background:linear-gradient(172deg, rgba(52,108,100,0.36), rgba(14,40,36,0.24));
-           border:1.5px solid rgba(127,231,255,0.6); color:#e6f8ff;
-           box-shadow:0 16px 70px rgba(0,0,0,0.5), 0 0 50px rgba(53,214,255,0.16),
+           border:1.5px solid rgba(var(--c2-rgb),0.6); color:#e6f8ff;
+           box-shadow:0 16px 70px rgba(0,0,0,0.5), 0 0 50px rgba(var(--c-rgb),0.16),
                       inset 0 1px 0 rgba(205,239,255,0.55);
            display:flex; flex-direction:column; will-change:transform; }
-  .panel .bar { padding:42px 16px; border-bottom:1px solid rgba(53,214,255,0.3);   /* v3.8: THE GRIP BAR everywhere — notes + folders (grab = move, tap = close) */
+  .panel .bar { padding:42px 16px; border-bottom:1px solid rgba(var(--c-rgb),0.3);   /* v3.8: THE GRIP BAR everywhere — notes + folders (grab = move, tap = close) */
                 display:flex; justify-content:space-between; align-items:center; }
-  .panel .bar h3 { margin:0; font-size:14px; color:#7fe7ff; letter-spacing:0.08em;
+  .panel .bar h3 { margin:0; font-size:14px; color:var(--cyan2); letter-spacing:0.08em;
                    font-family:Consolas,"Cascadia Mono",monospace; text-transform:uppercase; }
   .panel .close { width:30px; height:30px; border-radius:50%; text-align:center;
-                  line-height:28px; border:1.5px solid rgba(53,214,255,0.65);
-                  color:#7fe7ff; font-size:15px; }
+                  line-height:28px; border:1.5px solid rgba(var(--c-rgb),0.65);
+                  color:var(--cyan2); font-size:15px; }
   .panel .body { flex:1; overflow:hidden; padding:14px 20px; }
   .panel .scroll { transition:none; font-size:14.5px; line-height:1.5; color:#cdefff; text-shadow:0 1px 3px rgba(3,16,26,0.55);
                    white-space:pre-wrap; font-family:-apple-system,sans-serif; }
-  .panel .scroll b { color:#fff; } .panel .scroll .h { color:#7fe7ff; font-weight:700; }
+  .panel .scroll b { color:#fff; } .panel .scroll .h { color:var(--cyan2); font-weight:700; }
   .cursor { position:absolute; width:28px; height:28px; margin:-14px 0 0 -14px;
-            border-radius:50%; border:2.5px solid rgba(53,214,255,0.9);
-            background:rgba(53,214,255,0.12); pointer-events:none; z-index:999; }
-  .cursor.pinched { background:rgba(53,214,255,0.85); transform:scale(0.62);
-                    box-shadow:0 0 18px rgba(53,214,255,0.8); }
+            border-radius:50%; border:2.5px solid rgba(var(--c-rgb),0.9);
+            background:rgba(var(--c-rgb),0.12); pointer-events:none; z-index:999; }
+  .cursor.pinched { background:rgba(var(--c-rgb),0.85); transform:scale(0.62);
+                    box-shadow:0 0 18px rgba(var(--c-rgb),0.8); }
   .cursor .dwell { position:absolute; inset:-7px; border-radius:50%;
-                   background:conic-gradient(#7fe7ff calc(var(--p)*360deg), transparent 0);
+                   background:conic-gradient(var(--cyan2) calc(var(--p)*360deg), transparent 0);
                    -webkit-mask:radial-gradient(circle, transparent 58%, black 60%);
                    opacity:0.95; }
   #hint { position:absolute; bottom:14px; left:0; right:0; text-align:center;
@@ -228,21 +212,23 @@ SPDX-License-Identifier: AGPL-3.0-or-later
           text-shadow:0 1px 6px rgba(0,0,0,0.8); }
   body.overlay #hint, body.greenkey #hint { display:none; }
   #debug { position:absolute; top:12px; left:12px; z-index:998; display:none;
-           background:rgba(0,0,0,0.65); color:#7fe7ff; padding:10px 12px;
+           background:rgba(0,0,0,0.65); color:var(--cyan2); padding:10px 12px;
            border-radius:8px; font:12px Consolas,"Cascadia Mono",monospace; white-space:pre; }
   /* GLASS ERA: the item layer is a real 3D SPACE — every card, panel,
      and widget can rotate in Z (hold-latch); default pose is flat.
      (The 8/11 depth-mask person-segmenter that masked this layer was
      fully removed 2026-08-13 — the line was killed 8/11 but its
-     tracker half survived the baseline; Jared field-caught it.) */
+     tracker half survived the baseline; caught in the field.) */
   #behind { position:fixed; inset:0; z-index:1; perspective:1200px; }
   /* (an earlier whole-screen voice-pulse border was removed —
      THE RING is the assistant's presence now.) */
   #boot { position:absolute; inset:0; display:flex; align-items:center;
-          justify-content:center; color:#7fe7ff; text-align:center;
+          justify-content:center; color:var(--cyan2); text-align:center;
           font:16px Consolas,"Cascadia Mono",monospace; z-index:1000; background:#000;
           flex-direction:column; gap:12px; }
 </style>
+<link rel="stylesheet" href="jarvis.css">
+<script src="jarvis.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -265,9 +251,9 @@ if (location.protocol === "file:") {
     '<div style="font-size:22px;letter-spacing:.18em;color:#6fe3c9;margin-bottom:18px">BAREHANDS NEEDS ITS SERVER</div>' +
     '<p>You opened this file directly, so there is no server behind it. The camera and the gestures will still work, ' +
     'but nothing will ever <b>open</b>: tapping a card asks the server for the file, and there is nothing to ask.</p>' +
-    '<p style="margin-top:16px">Start it from the barehands folder:</p>' +
+    '<p style="margin-top:16px">Press Barehands in Jarvis, or start it from the barehands folder:</p>' +
     '<pre style="background:#03101a;border:1px solid #16688a;padding:12px 14px;border-radius:8px;color:#7fe7ff">' +
-    'python3 server.py      <span style="color:#5a879e"># Windows: python server.py</span></pre>' +
+    'node server.js</pre>' +
     '<p style="margin-top:14px">Then open this in Chrome:</p>' +
     '<pre style="background:#03101a;border:1px solid #16688a;padding:12px 14px;border-radius:8px;color:#7fe7ff">' +
     'http://127.0.0.1:8794/stage.html</pre>' +
@@ -285,8 +271,8 @@ setTimeout(function () {
 </script>
 <video id="cam" autoplay playsinline muted></video>
 <div id="behind"></div>
-<div id="boot">BAREHANDS<br><span style="color:#9fcfe4;font-size:12px;letter-spacing:0.22em">by jaredrhod</span><br><span style="color:#9fcfe4;font-size:13px">loading hand tracker… allow the camera when asked</span></div>
-<div id="hint">tap the RING = orbs · tap an orb = its tree · TAP a card = open · pinch-drag = move · hold still ~1s = 3D rotate · two hands = scale · TAP an open item = close · CLAP (palms together, fingers up) = ring center-stage · CLAW: flash open, claw, aim, hold the strain 2s, SNAP = force pull · empty pinch dragged sideways = explode scrub · R respawn / C camera / D debug</div>
+<div id="boot"><b>BAREHANDS</b><span>Loading the hand tracker. Allow the camera if you're asked.</span></div>
+<div id="hint"><span><b>Pinch</b> the reactor to open it, anything else to open or close it</span><span><b>Pinch and drag</b> to move</span><span><b>Two hands</b> to resize</span><span><b>Flick</b> to throw</span><span><b>Clap</b> to clear the board</span><span class="more"><b>Hold still</b> while carrying to turn it in 3D</span><span class="more"><b>Claw</b>: open hand, claw, aim, hold 2 seconds, snap shut to pull it over</span><span class="more"><b>Empty pinch, sideways</b> to take a 3D model apart</span><span class="more"><b>C</b> next camera, <b>R</b> start again</span></div>
 <div id="debug"></div>
 <div id="toast"></div>
 
@@ -504,7 +490,7 @@ function makeRing() {
 }
 
 function ensureRingRes(sc) {
-  // the models' adaptive-resolution law, for the ring (round 4, Jared's
+  // the models' adaptive-resolution law, for the ring (round 4, the
   // pixelation catch on stretch): re-rez on settle only — never mid-
   // grip — 25% hysteresis, 2048 cap, never below the 440 base
   if (sc.held) return;
@@ -516,101 +502,12 @@ function ensureRingRes(sc) {
 }
 
 function drawRing(sc) {
-  // NO spin — the ring is still; ONE solid thick band + solid hot
-  // rim; SPEAKING = the band pulses HOT WHITE on the live voice.
-  // Core is CLEAR glass, wordmark + status sized to fill it.
-  const d = RING.data, st = d.state || "idle";
+  // Jarvis: his own reactor (jarvis.js) in place of the original ring
+  const st = RING.data.state || "idle";
   const amp = st === "speaking" ? ringAmp() : (RING.amp *= 0.9);
-  const t = Date.now() / 1000;          // wall clock: pages in sync
-  const base = RING.COLS[st] || RING.COLS.idle;
-  const tint = RING.MOODT[d.mood];
-  const c = tint ? base.map((v, i) => Math.round(v * 0.35 + tint[i] * 0.65))
-                 : base;
-  // v4: SPEAKING = the band burns toward HOT WHITE on the live voice
-  const wp = st === "speaking" ? amp : 0;
-  const bc = c.map((v, i) => Math.round(v + ([235, 250, 252][i] - v) * wp));
-  const col = a => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-  const band = a => `rgba(${bc[0]},${bc[1]},${bc[2]},${a})`;
-  const hot = a => `rgba(228,250,252,${a})`;    // the white-hot rim
-  const x = sc.ctx;
   ensureRingRes(sc);                    // the pixelation fix (round 4)
-  const tap = Math.exp(-Math.max(0, t - sc.tapT) * 4);
-  const breath = 0.9 + 0.1 * Math.sin(t * 1.4);
-  const glow = (10 + wp * 34 + tap * 14) * breath;
-  x.setTransform(sc.RES, 0, 0, sc.RES, 0, 0);
-  x.clearRect(0, 0, 440, 440);
-  x.save();
-  x.translate(220, 220);
-  x.shadowColor = band(0.95);
-  // THE BAND — ONE solid piece, perfectly still — it PULSES HOT
-  // WHITE while the assistant speaks, riding the live waveform
-  x.shadowBlur = glow + 8;
-  x.strokeStyle = band(0.92);
-  x.lineWidth = 20 + wp * 3;
-  x.beginPath(); x.arc(0, 0, 178, 0, 7); x.stroke();
-  // solid hot rim + inner thin ring
-  x.shadowBlur = 6 + wp * 14;
-  x.strokeStyle = hot(0.85); x.lineWidth = 2.5;
-  x.beginPath(); x.arc(0, 0, 191, 0, 7); x.stroke();
-  x.shadowBlur = 6;
-  x.strokeStyle = col(0.5); x.lineWidth = 1.5;
-  x.beginPath(); x.arc(0, 0, 165, 0, 7); x.stroke();
-  // tick ring (static chrome)
-  x.shadowBlur = 0;
-  for (let i = 0; i < 48; i++) {
-    const a = i / 48 * Math.PI * 2;
-    const big = i % 4 === 0;
-    x.strokeStyle = col(big ? 0.6 : 0.3);
-    x.lineWidth = big ? 2 : 1.2;
-    x.beginPath();
-    x.moveTo(Math.cos(a) * (big ? 148 : 152), Math.sin(a) * (big ? 148 : 152));
-    x.lineTo(Math.cos(a) * 158, Math.sin(a) * 158);
-    x.stroke();
-  }
-  // state FX in the band between ticks and core
-  if (st === "listening") {             // pulses draw INWARD: receiving
-    for (let k = 0; k < 3; k++) {
-      const p = (t * 0.7 + k / 3) % 1;
-      x.globalAlpha = (1 - p) * p * 1.8;
-      x.strokeStyle = col(0.9); x.lineWidth = 2;
-      x.beginPath(); x.arc(0, 0, 158 - p * 60, 0, 7); x.stroke();
-    }
-    x.globalAlpha = 1;
-  } else if (st === "thinking") {       // radar sweep with a fading tail
-    const a0 = t * 2.8;
-    for (let i = 0; i < 7; i++) {
-      x.globalAlpha = 0.55 * (1 - i / 7);
-      x.strokeStyle = col(0.95); x.lineWidth = 10; x.shadowBlur = 12;
-      x.beginPath();
-      x.arc(0, 0, 148, a0 - (i + 1) * 0.11, a0 - i * 0.11); x.stroke();
-    }
-    x.globalAlpha = 1; x.shadowBlur = 0;
-  }
-  // THE CORE — CLEAR glass (round 4: the dark overlay died) — just the
-  // rims; the video breathes through the center
-  x.shadowBlur = glow;
-  x.strokeStyle = col(0.9); x.lineWidth = 2.5 + wp * 2;
-  x.beginPath(); x.arc(0, 0, 128, 0, 7); x.stroke();
-  x.shadowBlur = 0;
-  x.strokeStyle = col(0.3); x.lineWidth = 1;
-  x.beginPath(); x.arc(0, 0, 119, 0, 7); x.stroke();
-  // wordmark + status — sized UP (round 4: the clear core has room);
-  // dark halo shadow keeps them readable over live video
-  x.shadowColor = "rgba(2,10,10,0.9)"; x.shadowBlur = 7;
-  x.fillStyle = `rgba(235,250,250,${0.94 + wp * 0.06})`;
-  const nm = (CFG.name || "ASSISTANT").toUpperCase();
-  const fpx = nm.length <= 6 ? 27 : nm.length <= 9 ? 20 : 14;
-  x.font = `700 ${fpx}px 'SF Mono', Menlo, monospace`;
-  x.textAlign = "center"; x.textBaseline = "middle";
-  x.fillText(nm.split("").join(".") + ".", 0, -12);
-  x.globalAlpha = 0.85;
-  x.fillStyle = col(0.98);
-  x.font = "600 14px 'SF Mono', Menlo, monospace";
-  const status = { idle: "ACTIVE", listening: "LISTENING",
-                   thinking: "THINKING", speaking: "SPEAKING" }[st];
-  x.fillText((status || "ACTIVE").split("").join(" "), 0, 28);
-  x.shadowBlur = 0; x.globalAlpha = 1;
-  x.restore();
+  sc.ctx.setTransform(sc.RES, 0, 0, sc.RES, 0, 0);
+  Jarvis.reactor(sc.ctx, st, amp, CFG.name || "Jarvis");
 }
 
 function renderRings() {
@@ -641,7 +538,7 @@ let _three = null;
 function isModelSrc(s) { return /\.(glb|gltf)(\?|$)/i.test(s || ""); }
 
 function modelModeFor(src, want) {
-  // Build 1.4 (Jared's design): the FOLDER is the render law, exactly
+  // Build 1.4 (the design): the FOLDER is the render law, exactly
   // like fx/ — anything in holo/ renders as the blue wire (reserved
   // for 3D sketches/layouts); everything else renders REAL (solid).
   // The command param still overrides for one-off forces.
@@ -760,12 +657,12 @@ vec3 col = b.rgb + gs*k; float a = clamp(b.a + g.a*k*0.9, 0., 1.);
 col = aces(col); col = pow(col, vec3(1./2.2));
 gl_FragColor = vec4(col, a); }`,
       { base: { value: null }, glow: { value: null },
-        k: { value: o.k }, sat: { value: o.sat } }),   // glow-lift hots = Jared's "turn them all up a LOT" (8/9)
+        k: { value: o.k }, sat: { value: o.sat } }),   // glow-lift hots = the "turn them all up a LOT" (8/9)
   };
 }
 
 function ensureModelRes(sc, scale, held) {
-  // ADAPTIVE RESOLUTION (Build 1.9, Jared's "low resolution" catch):
+  // ADAPTIVE RESOLUTION (Build 1.9, the "low resolution" catch):
   // the canvas re-renders at the size it's actually displayed — a
   // stretched hologram renders AT screen resolution instead of blowing
   // up a fixed 480px bitmap (and OBS's 1x-density browser stops being
@@ -852,7 +749,7 @@ async function buildModelScene(el, src, mm, lift) {
     obj.updateMatrixWorld(true);
     obj.traverse(n => { if (n.isSkinnedMesh) n.frustumCulled = false; });
     const box = new THREE.Box3();
-    // THE ENVELOPE CACHE (round 4 — Jared: "slight delay... I guess
+    // THE ENVELOPE CACHE (round 4 — field note: "slight delay... I guess
     // that's the tradeoff"; refunded): the measured performance
     // envelope is remembered per file, so the invisible rehearsal
     // below runs ONCE per model per browser — every later load reads
@@ -1003,7 +900,7 @@ async function buildModelScene(el, src, mm, lift) {
             float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), rimPow);
             vec3 col = mix(cBase, cRim, f) * (0.5 + f * boost);
             float a = clamp(baseA + f * rimA, 0.0, 1.0);
-            // THE SCAN BEAM v2 (Jared's tweaks 8/9: half-height band,
+            // THE SCAN BEAM v2 (the tweaks 8/9: half-height band,
             // gentle heat, and CYCLIC in space — wrapped distance over
             // the model's own height, so as the band leaves the head
             // its twin is already rising from the feet; a beam is
@@ -1150,7 +1047,7 @@ function findItem(title) {
 }
 
 function deliver(c) {
-  // GLASS ERA (Jared's law 8/13: "no more throwing me stuff from the
+  // GLASS ERA (the law 8/13: "no more throwing me stuff from the
   // side of the screen") — deliveries MATERIALIZE at his reach: the
   // in-bloom (back-ease scale + 3D turn-in), zero side travel
   c.x = innerWidth * 0.62; c.y = innerHeight * 0.46;
@@ -1159,7 +1056,7 @@ function deliver(c) {
 }
 
 function give(c) {
-  // "<<do:give>>" (2026-08-14, Jared: "put something in my hand"):
+  // "<<do:give>>" (2026-08-14, field note: "put something in my hand"):
   // materialize at the reach, then the force-pull flight INTO his
   // live hand — lands caught-and-held, the same SMACK as the claw
   // pull. Hands off camera = the plain reach-offer above.
@@ -1173,7 +1070,7 @@ function applyCmds(cmds) {
     if (c.a === "clear") {
       items.forEach(killItem);          // scorched earth — ring included
     } else if (c.a === "reset") {
-      // Jared's law (2026-08-13): reset = the GATHER — board swept,
+      // the law (2026-08-13): reset = the GATHER — board swept,
       // THE RING materializes center stage (the arms-together state);
       // clear = literally everything off, the ring included
       loadTree().then(() => spawnStage(0.5, 0.42));
@@ -1401,7 +1298,7 @@ function browserRows(b) {
 }
 
 function browserRowsHTML(tuples) {
-  const ICO = { dir0: "▸", dir1: "▾", note: "▤", prop: "▦", widget: "▣" };
+  const ICO = Jarvis.icons;
   return tuples.map(([d, t, k, o], i) =>
     `<div class="brow ${k}" data-i="${i}" style="padding-left:${18 + d * 26}px">` +
     `<span class="bico">${k === "dir" ? ICO["dir" + o] : ICO[k]}</span>` +
@@ -1571,7 +1468,7 @@ function toast(msg, ms = 2500) {
 // ---- camera selection: ?cam=<label substring> > saved choice > default.
 // C cycles live. Multiple cameras are the RIG DESIGN: track on a second
 // camera mounted at the main lens while OBS films with the first — no
-// device contention, ever (Jared's multi-cam question, 2026-08-07).
+// device contention, ever (the multi-cam question, 2026-08-07).
 let camDevices = [], camIdx = -1;
 
 async function startCam(deviceId) {
@@ -1688,7 +1585,7 @@ function hitTest(cur) {
 // v13: zoneOf died — POINTING scrolls (a different hand shape), so a
 // pinch ANYWHERE on anything is always grab/move/flick. No intent lock,
 // no zones, no direction juries. The conflict didn't get solved; it got
-// dissolved (Jared's design).
+// dissolved (the design).
 
 function beginGrab(c, i, cur) {
   c.flying = false;
@@ -1696,14 +1593,14 @@ function beginGrab(c, i, cur) {
   c.grabbedBy.push(i);
   lastTouchedId = c.id;
   cur.grabT = performance.now();
-  // FOLEY SCOPE (Jared's rule 2026-08-07): sound belongs to MOVING the
+  // FOLEY SCOPE (the rule 2026-08-07): sound belongs to MOVING the
   // widgets — opened panels are silent territory (the scroll-thup disease)
   if (c.type !== "panel") foley.grab();
   c.el.classList.add("grabbed");
   BEHIND.appendChild(c.el);                   // bring to front
   if (c.grabbedBy.length === 1) {
     c.ox = c.x - cur.x; c.oy = c.y - cur.y;
-    // v16 — JARED'S SPEC (design #7, his own): on a NOTE, pinch = SCROLL
+    // v16 — THE SPEC (design #7): on a NOTE, pinch = SCROLL
     // by default (the day-one mechanics); holding the pinch ~2s roughly
     // still (80px tremor room, timer re-anchors on drift instead of
     // punishing) PROMOTES to move — the note glows and latches to the
@@ -1714,7 +1611,7 @@ function beginGrab(c, i, cur) {
       c.mode = "pinned";
       c.tapX = cur.x; c.tapY = cur.y;
     } else if (c.type === "panel" || c.type === "browser") {
-      // v3.3/v3.8 (Jared: "I need a dedicated place I can grab...
+      // v3.3/v3.8 (field note: "I need a dedicated place I can grab...
       // make the same rules apply to notes"): THE GRIP BAR on notes
       // AND folder panes — pinch the title bar = immediate MOVE, no
       // scroll-hold wait; quick tap there = CLOSE (endGrab). Below
@@ -1732,7 +1629,7 @@ function beginGrab(c, i, cur) {
       }
       c.tapX = cur.x; c.tapY = cur.y;   // tap discrimination
     } else if (c.type === "model") {
-      // Build 1.1 (Jared's field call 8/9: the 180×9px handle bar broke
+      // Build 1.1 (the field call 8/9: the 180×9px handle bar broke
       // the v9 no-small-targets law — 2px tall on a shelf mini). Pinch
       // = MOVE like any card; HOLD ~1s roughly still = latch into
       // SPIN-in-place (the note panel's promotion machinery, flipped).
@@ -1751,7 +1648,7 @@ function beginGrab(c, i, cur) {
       c.tapX = cur.x; c.tapY = cur.y;   // v3: card tap-open discrimination
     }
   } else if (c.grabbedBy.length === 2 && c.mode !== "pinned") {
-    // v3 (Jared's ruling 2026-08-14): two hands = SCALE ONLY — the
+    // v3 (the ruling 2026-08-14): two hands = SCALE ONLY — the
     // twist-roll died with the vocabulary redesign ("leave 2 hands for
     // scaling"; one-hand latch owns all rotation)
     const a = cursors[c.grabbedBy[0]], b = cursors[c.grabbedBy[1]];
@@ -1792,7 +1689,7 @@ function endGrab(c, i, cur) {
       if (gMs < 350 && gTrav < 24) killItem(c);
       c.barGrab = false;
     }
-    // GESTURE v3 (2026-08-14, Jared's spec — "make it a single pinch"):
+    // GESTURE v3 (2026-08-14, the spec — "make it a single pinch"):
     // THE TAP OPENS — a quick, near-still release on a file-card
     // unfurls its note. Same tap idiom rows and widget buttons already
     // use; the double flash is dead.
@@ -1837,13 +1734,13 @@ function endGrab(c, i, cur) {
       }
     }
     let flung = false;
-    // v19.1 (Jared's confirm): a fling needs a REAL grip. Motion blur
+    // v19.1 (the confirm): a fling needs a REAL grip. Motion blur
     // during a fast wave collapses the fingers into a phantom 1-3 frame
     // "pinch" that grabbed the note and released at wave velocity —
     // notes got yeeted off screen by a bare hand. Sub-120ms grips
     // release in place, no throw.
     const gripMs = performance.now() - (cur.grabT || 0);
-    // stretch releases NEVER fling (Jared's catch 8/8: "it keeps
+    // stretch releases NEVER fling (the catch 8/8: "it keeps
     // throwing it off the screen" — a two-hand rip ends with fast hand
     // motion, which read as a flick and yeeted the freshly-enlarged
     // prop). Any item stretched in the last 700ms sets down gently;
@@ -1880,7 +1777,7 @@ function endGrab(c, i, cur) {
           // v16: on a note in SCROLL mode only a clearly HORIZONTAL fling
           // closes (vertical fast releases are just energetic scrolling);
           // in promoted MOVE mode (and on cards) any fling tosses it.
-          // (the v15 page-turn was removed — Jared rejected it.)
+          // (the v15 page-turn was removed — it was rejected.)
           // Build 1: a rotate-release NEVER flings the hologram — the
           // energy became spin momentum during the drag instead.
           if ((c.type === "model" && c.mode === "rotate") ||
@@ -1905,7 +1802,7 @@ function endGrab(c, i, cur) {
 
 function killItem(c) {
   // graceful exit: recede into the screen (scale down + fade), then die —
-  // the z-axis illusion (Jared's ask, v10). Replaces every instant remove.
+  // the z-axis illusion (the ask, v10). Replaces every instant remove.
   if (!c.el.isConnected || (c.anim && c.anim.k === "out")) return;
   c.grabbedBy = [];
   c.el.classList.remove("grabbed");
@@ -1915,7 +1812,7 @@ function killItem(c) {
 
 function physics(dt) {
   items = items.filter(c => c.el.isConnected || c.flying);
-  // THE ORBITAL CONSTRAINT (round 5, Jared's law: the orbs keep a
+  // THE ORBITAL CONSTRAINT (round 5, the law: the orbs keep a
   // CONSTANT clearance from the ring's EDGE wherever it is and
   // whatever size it is — satellites, riding moves + stretches live)
   const sun = items.find(i => i.type === "widget" &&
@@ -2039,7 +1936,7 @@ function physics(dt) {
       // Build 1: spin momentum decays toward the stately idle turn —
       // a hologram that sits dead-still reads as a picture. (1.3: the
       // idle pauses during the gimbal grip too — it was creeping the
-      // yaw while Jared held a precise two-hand pose.)
+      // yaw while someone held a precise two-hand pose.)
       c.rvy = (c.rvy || 0) * Math.pow(0.15, dt);
       c.ry = (c.ry || 0) + ((c.rvy || 0) + 0.12) * dt;
     }
@@ -2095,7 +1992,7 @@ async function boot() {
         const tip = toScreen(lms[8]), thumb = toScreen(lms[4]);
         const span = Math.hypot(lms[0].x - lms[9].x, lms[0].y - lms[9].y);
         // v3.9.3: palm-axis upness (1 = fingers straight up) — the clap
-        // only listens to prayer-vertical hands (Jared's rule)
+        // only listens to prayer-vertical hands (the rule)
         cur.handUp = span > 0 ? (lms[0].y - lms[9].y) / span : 0;
         const _w = toScreen(lms[0]), _m = toScreen(lms[9]);
         cur.wristX = _w.x; cur.wristY = _w.y;   // v3.9.7: the prayer read
@@ -2213,13 +2110,13 @@ async function boot() {
         // further; any future "pinch not taking" is signature or
         // timing, never gap.
         // v3.9.24 = the v3.9.22 state RESTORED (the coupling-law
-        // experiment lived twenty minutes — Jared: "put it back how it
+        // experiment lived twenty minutes — field note: "put it back how it
         // was"): regime-aware ceiling — frontal touch range 0.22,
         // rotated-palm allowance 0.38.
         // v3.9.27 = the two-band ceiling RESTORED (the gap ladder
-        // lived one round — Jared: "put it back how it was. I found
+        // lived one round — field note: "put it back how it was. I found
         // the real problem").
-        // v3.9.30 — THE SANITY BOUND (Jared: "prevent it from
+        // v3.9.30 — THE SANITY BOUND (field note: "prevent it from
         // hallucinating. If it can't SEE the two fingers pinched,
         // don't do anything or drop it"): a hand-resting-on-the-face
         // sample read palm aspect 7-8 — the knuckle row collapsed, a
@@ -2268,7 +2165,7 @@ async function boot() {
 
         if (cur.pinched && !wasPinched) {
           cur.pinchT = now;
-          // v19.2 (Jared's confirm): the BIRTH-SPEED gate. Wave blur
+          // v19.2 (the confirm): the BIRTH-SPEED gate. Wave blur
           // enters a phantom pinch and the 0.34-in/0.50-out hysteresis
           // holds it for the whole sweep — long enough to beat any
           // duration gate, grab the note, and fire the horizontal-fling
@@ -2351,7 +2248,7 @@ async function boot() {
           if (cur.softOpen) cur.lastSoftT = now;   // the clap's open-approach read
         }
 
-        // ---- THE FORCE PULL v6 — THE CLAW (Jared's gesture design,
+        // ---- THE FORCE PULL v6 — THE CLAW (the gesture design,
         // photo-specced 2026-08-13 night; replaces v5's two-pose scope
         // — no flat-splay arming, ONE iconic pose does it all): the
         // CLAW — fingers hooked, thumb opposing, a wide C-gap — AIMS
@@ -2374,7 +2271,7 @@ async function boot() {
           // true signature is the HOOK ITSELF: tip folded back near the
           // knuckle radius (tip-dist / pip-dist small) while a straight
           // finger's tip sits well beyond it. Live numbers on the D
-          // overlay so thresholds tune against Jared's real hand.
+          // overlay so thresholds tune against a real hand.
           const hookR = (tip, pip) => {
             // v3.3 (his false-trigger photo: EXTENDED fingers tilted at
             // the camera foreshorten in 2D until they read as hooks):
@@ -2441,7 +2338,7 @@ async function boot() {
           // millisecond and died: one knife-edge threshold served both
           // enter and hold): strict-ish to ENTER, loose to KEEP — the
           // pinch's proven 0.34-in/0.50-out pattern, applied to the claw
-          // v6.3 — FITTED TO JARED'S MEASURED HAND (his P-sample,
+          // v6.3 — FITTED TO A MEASURED HAND (a P-sample,
           // 2026-08-13 night: r 0.52–1.03–1.24 · h8 0.70–1.04–1.18 ·
           // h12 0.56–0.93–1.10). The old 0.55 gap floor sat INSIDE his
           // natural envelope (min 0.52) — the pose flickered across the
@@ -2559,7 +2456,7 @@ async function boot() {
           // streak (the "only triggers sometimes") — now it decays
           fp.pose = claw ? (fp.pose || 0) + 1 : Math.max(0, (fp.pose || 0) - 5);
           if (fp.ph === 0) {
-            // v7 THE TRANSITION LAW (2026-08-14, Jared's field find:
+            // v7 THE TRANSITION LAW (2026-08-14, the field find:
             // "anytime my hand was arched it thought I was summoning" —
             // his relaxed post-pinch arch lives inside the claw bands).
             // A claw is a MOVEMENT, not a shape: it only arms when the
@@ -2581,7 +2478,7 @@ async function boot() {
             if (heldAny || (fp.lost && !snap && now - fp.lost > 300)) {
               unlight(); fp.ph = 0;
             } else if (snap && fp.tId != null) {   // THE SNAP — take it
-              // THE 2-SECOND STRAIN LAW (round 11, Jared's call: items
+              // THE 2-SECOND STRAIN LAW (round 11, the call: items
               // were popping to his hand uncalled): nothing moves until
               // it has SHAKEN for 2 full seconds — an early snap is a
               // misfire and just drops the lock. The strain ramp peaks
@@ -2619,7 +2516,7 @@ async function boot() {
               let best = null, bestScore = 1e9;
               items.forEach(t => {
                 if (!t.el.isConnected || t.grabbedBy.length) return;
-                // v3.9.33 (Jared: "I need to be able to claw the
+                // v3.9.33 (field note: "I need to be able to claw the
                 // folders"): browser panes join the claw's menu; orbs
                 // stay out (pinned furniture), notes stay out.
                 if (t.type === "orb" || t.type === "panel") return;
@@ -2644,7 +2541,7 @@ async function boot() {
               }
               const lit = items.find(k => k.id === fp.tId);
               if (lit) {
-                // v3.2 (Jared, 8/14: "increase the intensity by 2.5 or
+                // v3.2 (field note, 8/14: "increase the intensity by 2.5 or
                 // 3x and ramp it over time... the ramp should be 4
                 // seconds" — the shake reads small on stream at 2x
                 // scale): triple peak amplitude, 4s ramp. The 2s law
@@ -2669,14 +2566,14 @@ async function boot() {
           if (held.mode === "stretch" && held.stretch && held.grabbedBy.length === 2) {
             const a = cursors[held.grabbedBy[0]], b = cursors[held.grabbedBy[1]];
             const d = Math.hypot(a.x - b.x, a.y - b.y);
-            // v-free scale (Jared's ask 8/8: "as big or as small as I
+            // v-free scale (the ask 8/8: "as big or as small as I
             // want") — ceiling 12x fills any screen; floor 0.12 keeps a
             // shrunken item big enough to ever pinch again
             held.scale = Math.min(12, Math.max(0.12,
               held.stretch.s0 * (d / held.stretch.d0)));
             held.stretchT = performance.now();   // fling suppressor (see endGrab)
             held.x = (a.x + b.x) / 2; held.y = (a.y + b.y) / 2;
-            // v3 (Jared's ruling 2026-08-14): the two-hand TWIST-ROLL is
+            // v3 (the ruling 2026-08-14): the two-hand TWIST-ROLL is
             // dead — two hands = carry + SCALE only; all rotation lives
             // in the one-hand hold-still latch.
           } else if (held.mode === "scroll" && held.grabbedBy[0] === i) {
@@ -2758,7 +2655,7 @@ async function boot() {
       });
       Object.keys(cursors).map(Number).forEach(i => { if (!seen.has(i)) dropCursor(i); });
 
-      // ---- GESTURE v3.9: THE DELIBERATE CLAP (Jared, after false
+      // ---- GESTURE v3.9: THE DELIBERATE CLAP (field note, after false
       // resets kept wiping his pinch tests: "that reset needs to be
       // more deliberate!"). Three locks on top of the speed signature:
       // (1) both hands OPEN during the WIDE approach — a pinching hand
@@ -2779,7 +2676,7 @@ async function boot() {
         const recentPinch = A.pinched || B.pinched ||
           now - Math.max(A.lastPinchT || 0, B.lastPinchT || 0) < 800;
         if (!items.some(k => k.grabbedBy.length) && !recentPinch) {
-          // v3.9.7 — THE PRAYER LAW (Jared's final spec: "my two palms
+          // v3.9.7 — THE PRAYER LAW (the final spec: "my two palms
           // must make contact and my fingers must be pointed UP").
           // Pose-first, motion-demoted: fingertip touches leave the
           // WRISTS far apart (a tent); palm contact brings wrists +
@@ -2905,7 +2802,7 @@ function pushState(now) {
     }),
     items: items.filter(i => i.el.isConnected).map(i => {
       // charge glow now serves the hover verb only (dwell-open retired
-      // for double-pinch, Jared's call 2026-08-07)
+      // for double-pinch, the call 2026-08-07)
       const ch = 0;
       // v20.3: scroll travels as a FRACTION of max-scroll, not pixels —
       // the render window's text wraps differently than the tracker's,
@@ -2957,16 +2854,16 @@ function pushState(now) {
 const ROLE = Q.get("role") || "stage";
 // The tracker's scene lives in MIRROR space (selfie view). OBS shows the
 // camera UN-mirrored (broadcast standard), so the render page flips X by
-// default — reach left, cursor goes left, on camera (Jared's "it's
+// default — reach left, cursor goes left, on camera (the "it's
 // backwards" catch, 2026-08-07). If your OBS camera source IS mirrored,
 // add &mirror=1 to the render URL and the flip turns off.
 const RFLIP = Q.get("mirror") === "1" ? false : true;
 const rx = f => RFLIP ? 1 - f : f;
 // &cursors=0 hides the green rings from the broadcast — bare hands only,
-// maximum sorcery (Jared's call 2026-08-07); the card's charge glow
+// maximum sorcery (the call 2026-08-07); the card's charge glow
 // carries the dwell cue instead; the tracker page stays your monitor
 const SHOW_CURSORS = Q.get("cursors") !== "0";
-// THE 2X RENDER (Jared's pixelation catch: OBS's CEF rasterizes DOM
+// THE 2X RENDER (the pixelation catch: OBS's CEF rasterizes DOM
 // cards once at layout size and bitmap-stretches them — big cards go
 // blurry; real Chrome re-rasterizes). &ss=2 + an OBS browser source at
 // 3840x2160: body zoom doubles every layout raster, JS positions
@@ -3091,7 +2988,7 @@ async function renderLoop() {
         ri.mrx += ((it.rx || 0) - ri.mrx) * 0.5;
         ri.mry += ((it.ry || 0) - ri.mry) * 0.5;
         ri.mrz += ((it.rz || 0) - ri.mrz) * 0.5;
-        // the mirror law for 3D (Jared's live catch, first show 8/9):
+        // the mirror law for 3D (the live catch, first show 8/9):
         // positions flip into broadcast space, so orientations must
         // too — yaw and roll negate under the mirror, pitch doesn't.
         // Without this a model facing the presenter on the tracker

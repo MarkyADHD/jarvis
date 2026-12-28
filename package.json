@@ -1,6 +1,6 @@
 {
   "name": "jarvis",
-  "version": "3.21.0",
+  "version": "3.22.0",
   "private": true,
   "description": "Jarvis desktop assistant (Electron rebuild, no Python)",
   "main": "src/main/main.js",
@@ -56,6 +56,16 @@
       {
         "from": "jarvis_icon.ico",
         "to": "jarvis_icon.ico"
+      },
+      {
+        "from": "barehands",
+        "to": "barehands",
+        "filter": [
+          "**/*",
+          "!barehands.json",
+          "!state/{state,*.json}",
+          "!**/__pycache__/**"
+        ]
       }
     ],
     "win": {
