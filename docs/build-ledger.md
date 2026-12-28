@@ -353,7 +353,8 @@ Marky: "project him onto a wall and using your camera to figure out where the it
 - Tested: npm test (9 new; the wall ones on 9 different sets of camera grain, lights on, tilted, part of the picture out of view), and `tests/windows/wall.js`: the real app with pretend cameras, start to finish. NOT tested: any real projector or camera, picking the projector among real screens, switching Windows from copy to extend, naming by a real brain.
 - ponytail: one flat, fairly plain wall. Patterned wallpaper, corners and moving things are out; he has to be told to scan again. `SETTLE` in wall.js and `LIT` in wallmap.js are the knobs for slow or weak projectors.
 
-## He talks while he works (unreleased, 2026-12-28)
+## He talks while he works (3.22.1, 2026-12-28)
+Also in 3.22.1: with the Barehands board open, the HUD's own reactor is emptied (board.js), so the black-screen watchdog can't take it for a fault. A guard only: Marky's HUD "keeps refreshing itself", but 6 forced reloads with the board open on Linux never started a loop, and the cause on the PC is not known yet.
 
 Marky: "when jarvis talks while also working on something, the text to speech doesnt actually work until the thing he is working on has finished".
 - Cause: a sentence was only spoken once the next one started. "On it, sir." followed by a tool has nothing after it, so it waited for the job to end, then ran into the next words ("On it, sir.All done, sir.").

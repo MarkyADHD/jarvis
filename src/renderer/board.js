@@ -15,6 +15,7 @@ const Board = (() => {
     Cam.off();                                            // one camera picture at a time
     view = document.createElement('iframe'); view.title = 'Barehands board'; view.allow = 'camera'; view.src = HOME + '/stage.html';
     box.append(view); show();
+    $('reactor').width = 0;                               // not drawn meanwhile: main.js would take an old empty one for a black screen and reload. drawReactor sizes it again
   }
   function off() { if (!want) return; want = false; view?.remove(); view = null; show(); jarvis.board(false); }
   // His mood, voice and colours for the reactor on the board.
