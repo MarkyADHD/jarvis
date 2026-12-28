@@ -16,6 +16,13 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 *Every picture here is the real interface showing made-up sample data.*
 
+## New in 3.22
+
+- **Barehands tab.** Press **Barehands** at the top, or say "open the board", and move notes, pictures and 3D models around your
+  webcam picture with your bare hands. It now looks like the rest of Jarvis, and nobody needs Python for it any more.
+
+Not tested yet: a real hand on a real webcam since the new look. More under [Barehands](#barehands-hand-tracked-board).
+
 ## New in 3.21
 
 - **He laughs, sighs and whispers** when it fits. ElevenLabs does it properly, the offline voice does a simpler version, and the

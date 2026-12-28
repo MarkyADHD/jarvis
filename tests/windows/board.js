@@ -1,13 +1,13 @@
 // The Barehands tab in the real app, with a pretend camera: opens by command, the board loads and shows his reactor, follows
 // his mood and theme, takes a card, and closing it stops the server. Needs the internet (the hand tracker).
-// node tests/windows/board.js [folder for pictures]   (on Linux run it under xvfb-run)
+// node tests/windows/board.js [folder for pictures]   (on Linux run it under xvfb-run; JARVIS_APP=<Jarvis.exe> tests an installed copy)
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const br = require('../../src/main/bridge'), root = path.join(__dirname, '..', '..'), pics = process.argv[2], wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'jboard-')), dd = path.join(data, 'data'); fs.mkdirSync(dd);
   fs.writeFileSync(path.join(dd, 'settings.json'), JSON.stringify({ brain: 'local', localUrl: 'http://127.0.0.1:9/v1', localModel: 'none' }));   // no Claude needed
   const [w, h] = (process.env.SIZE || '1600x900').split('x');
-  const app = spawn(require('electron'), ['.', '--remote-debugging-port=9336', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
+  const app = spawn(process.env.JARVIS_APP || require('electron'), [...(process.env.JARVIS_APP ? [] : ['.']), '--remote-debugging-port=9336', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
     { cwd: root, env: { ...process.env, JARVIS_USER_DATA: data, JARVIS_NO_ELEVENLABS: '1', JARVIS_CLAUDE_BIN: path.join(data, 'no-claude-here') } });
   app.stderr.on('data', d => /\[renderer\]/.test(d) && process.stderr.write(d));
   const pages = () => fetch('http://127.0.0.1:9336/json').then(r => r.json()).catch(() => []);

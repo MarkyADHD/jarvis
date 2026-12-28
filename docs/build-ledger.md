@@ -353,7 +353,7 @@ Marky: "project him onto a wall and using your camera to figure out where the it
 - Tested: npm test (9 new; the wall ones on 9 different sets of camera grain, lights on, tilted, part of the picture out of view), and `tests/windows/wall.js`: the real app with pretend cameras, start to finish. NOT tested: any real projector or camera, picking the projector among real screens, switching Windows from copy to extend, naming by a real brain.
 - ponytail: one flat, fairly plain wall. Patterned wallpaper, corners and moving things are out; he has to be told to scan again. `SETTLE` in wall.js and `LIT` in wallmap.js are the knobs for slow or weak projectors.
 
-## Barehands tab, and the board in Jarvis's look (unreleased, 2026-12-28)
+## Barehands tab, and the board in Jarvis's look (3.22.0, 2026-12-28)
 
 Marky: "Update the barehands UI to match current Jarvis. Also add a barehands tab in Jarvis so it's easier to access."
 - `src/renderer/board.js`: a Barehands button in the top row. The board fills the window behind the clock, the buttons and the talk bar; his latest answer shows above the bar for 12 seconds. It replaces the separate window. "Open the board" and "close the board" are done without a brain (instant.js). Not on the phone: camera and board are the PC's.
