@@ -1,5 +1,4 @@
-/* Jarvis's glass on the board, to match src/renderer/hud.html. Loaded after the styles in stage.html. Jarvis's own work, not
-   part of barehands: Copyright (c) 2026 MarkyADHD, MIT licence like the rest of Jarvis. Card and panel sizes stay as they are
+/* Jarvis's glass on the board, to match src/renderer/hud.html. Loaded after the styles in stage.html. Card and panel sizes stay as they are
    in stage.html: the hand gestures are measured against them. */
 @font-face{font-family:Kumbh;src:url(KumbhSans.woff2);font-weight:100 900}
 :root{--bg:#050a1f;--cyan:#35d6ff;--cyan2:#9cecff;--c-rgb:53,214,255;--c2-rgb:127,231,255;--text:#e8f4ff;--muted:#a9c3e4;--sheet:rgba(9,22,58,.86);

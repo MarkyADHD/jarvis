@@ -62,7 +62,6 @@
         "to": "barehands",
         "filter": [
           "**/*",
-          "!stage.orig.html",
           "!barehands.json",
           "!state/{state,*.json}",
           "!**/__pycache__/**"

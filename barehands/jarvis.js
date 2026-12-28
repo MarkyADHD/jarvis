@@ -1,6 +1,5 @@
 // Jarvis's look on the board: his reactor as the ring, his icons, and what his app tells the board while it is open in the
-// Barehands tab. With jarvis.css this is Jarvis's own work, not part of barehands. Copyright (c) 2026 MarkyADHD, MIT licence
-// like the rest of Jarvis. The reactor is the one in src/renderer/core.js, cut down to a 440 px card.
+// Barehands tab. The reactor is the one in src/renderer/core.js, cut down to a 440 px card.
 const Jarvis = (() => {
   const TAU = Math.PI * 2, rad = d => d * Math.PI / 180;
   const LOOK = {   // same colours as src/renderer/theme.js

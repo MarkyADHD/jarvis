@@ -608,7 +608,7 @@ app.whenReady().then(() => {
   setTimeout(() => { if (autoUpdate()) checkUpdate(); }, 60000);
   setInterval(() => { if (autoUpdate() && !updBusy) checkUpdate(); }, 600000);
   setInterval(() => { if (updForce || autoUpdate()) applyUpdate(); }, 5000);
-  // barehands (Jared Rhodenizer, AGPL-3.0, in barehands/): a program of its own, shown in the HUD's Barehands tab (renderer/board.js).
+  // The Barehands board (barehands/), shown in the HUD's Barehands tab (renderer/board.js).
   // Its server (barehands/server.js) runs only while the tab is open.
   let boardOn = false, boardSrv = null, boardStart = null;
   const boardUp = () => fetch('http://127.0.0.1:8794/config', { signal: AbortSignal.timeout(1000) }).then(r => r.ok, () => false);

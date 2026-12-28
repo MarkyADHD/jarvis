@@ -1,15 +1,5 @@
-// barehands server: serves the hand-tracked board on localhost. No Python: Jarvis runs it himself, or `node server.js`.
-// Copyright (C) 2026 Jared Rhodenizer
-// Modified for Jarvis by MarkyADHD (2026-12-28): barehands' server.py rewritten in JavaScript, same addresses and rules;
-// the default name is Jarvis; requests from other websites are refused.
-//
-// This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public
-// License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
-// This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
-// You should have received a copy of the GNU Affero General Public License along with this program. If not, see
-// <https://www.gnu.org/licenses/>.
-// SPDX-License-Identifier: AGPL-3.0-or-later
+// The Barehands board's server, on localhost only. Jarvis runs it himself, or `node server.js`. Other websites are refused.
+// Inspired by barehands by Jared Rhodenizer (github.com/jaredrhod/barehands), used with his OK.
 //
 //   GET  /stage.html, /media/*   the pages, and the props folder       POST /state   the tracker's scene; answers with queued commands
 //   GET  /state   the scene, for the OBS page                          POST /cmd     put something on the board

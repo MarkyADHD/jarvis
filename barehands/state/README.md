@@ -1,6 +1,6 @@
 # state/
 
-The ring reads three tiny files from this folder. Your AI (or backtalk) writes them. Missing files are fine: the ring just idles.
+The ring reads three tiny files from this folder. Jarvis writes them. Missing files are fine: the ring just idles.
 
 - `state`: one word, `idle` | `listening` | `thinking` | `speaking`
 - `mood.json`: `{"mood": "green"|"amber"|"red", "ts": <unix time>}`
