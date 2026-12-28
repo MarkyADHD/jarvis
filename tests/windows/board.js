@@ -39,6 +39,7 @@ const br = require('../../src/main/bridge'), root = path.join(__dirname, '..', '
   check('he can put a card up', await until(() => board.js(`[...document.querySelectorAll('.card h3')].some(h => h.textContent === 'Shopping')`)));
   await hud.js(`add('jarvis', 'Board is up, sir. Try not to throw anything at me.'); 1`); await wait(600); await shot('2-card');
   await br.call(dd, 'hands.close', []); check('closing it takes it down', await until(() => hud.js(`!Board.active() && document.getElementById('board').hidden`)));
+  check('his reactor is back on the HUD', await until(() => hud.js(`(() => { const c = document.getElementById('reactor'); return c.width > 0 && c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data[3] > 0; })()`)));
   if (mine) check('and stops its server', await until(async () => !(await up()), 6));
   await hud.js(`document.getElementById('boardChip').click(); 1`); check('the button opens it again', await until(() => hud.js(`Board.active()`), 30));
   if (process.env.STAY) return console.log('staying up');

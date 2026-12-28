@@ -43,19 +43,21 @@ function clean(t) {
     .replace(/[*_#>|~]/g, '').replace(/\s+/g, ' ').trim();
 }
 
-// Splits streamed text into sentences as they complete.
+// Splits streamed text into sentences as they complete. A sentence normally ends where the next one starts; when he goes quiet
+// to work ("On it, sir." and then a tool, or minutes of writing a file) nothing follows, so a finished one goes after half a second.
 class Sentencer {
   constructor(onSentence) { this.buf = ''; this.on = onSentence; this.code = false; }
   push(t) {
-    this.buf += t;
+    clearTimeout(this.wait); this.buf += t;
     let m;
     while ((m = this.buf.match(/^([\s\S]*?[.!?])(\s+)|^([\s\S]*?)\n\s*\n/))) {
       const s = m[1] ?? m[3]; this.buf = this.buf.slice(m[0].length);
       if (s.trim()) this.on(s);
     }
+    if (/[^\d\s][.!?:…]["')\]*]*\s*$/.test(this.buf)) this.wait = setTimeout(() => this.flush(), 500);   // not after a digit: "3." may become 3.5
   }
-  flush() { if (this.buf.trim()) this.on(this.buf); this.buf = ''; }
-  reset() { this.buf = ''; }
+  flush() { clearTimeout(this.wait); if (this.buf.trim()) this.on(this.buf); this.buf = ''; }
+  reset() { clearTimeout(this.wait); this.buf = ''; }
 }
 
 // In conversation mode Claude answers "[quiet]" to words that weren't meant for him. Holds the start of a reply back until

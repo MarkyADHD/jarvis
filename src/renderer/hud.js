@@ -639,7 +639,7 @@ const Voice = (() => {
       if (playing !== claim) { if (!busy() && !live && S.mode === 'speaking') setMode('idle', 'Standing by'); return; }   // stopped while decoding
       const src = ctx.createBufferSource(); src.buffer = audio; src.connect(an);
       playing = src; text = a.text || ''; const line = { text, to: 0 }; said = [...said.slice(-30), line]; setMode('speaking', 'Speaking');
-      src.onended = () => { endedAt = line.to = performance.now(); if (playing === src) playing = null; if (!busy() && !live) setMode('idle', 'Standing by'); pump(); };
+      src.onended = () => { endedAt = line.to = performance.now(); const ended = playing === src; if (ended) playing = null; if (!busy() && !live) setMode('idle', 'Standing by'); else if (ended && !busy()) setMode('thinking', 'Working'); pump(); };
       src.start();
     } catch { if (playing === claim) playing = null; pump(); }
   }

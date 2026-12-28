@@ -256,7 +256,7 @@ app.whenReady().then(() => {
   // barehands ring mirrors Jarvis (thinking while working, idle when done); harmless if the board isn't running.
   const boardDir = app.isPackaged ? path.join(app.getPath('userData'), 'data', 'barehands') : path.join(root, 'barehands');
   const ring = s => fs.writeFile(path.join(boardDir, 'state', 'state'), s, () => {});
-  claude.on('tool', t => { usedTool = true; ring('thinking'); send('tool', t); });
+  claude.on('tool', t => { sentences.flush(); usedTool = true; ring('thinking'); send('tool', t); });
   // Work still running after the reply (Claude's background jobs) -> HUD "WORKING" light.
   let claudeWork = [];
   // Conversation mode (src/renderer/convo.js decides who talks when; the HUD holds the microphone). note = told to Claude with his next words.
