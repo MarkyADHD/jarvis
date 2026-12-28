@@ -32,7 +32,7 @@ const br = require('../../src/main/bridge'), root = path.join(__dirname, '..', '
   check('the hand tracker loads and his reactor appears', await until(() => board.js(`!document.getElementById('boot') && !!document.querySelector('.ringcard canvas')`), 90), await board.js(`document.getElementById('boot')?.innerText`));
   check('the camera is running in it', await board.js(`document.getElementById('cam').videoWidth > 0`));
   const px = async () => await board.js(`(() => { const c = document.querySelector('.ringcard canvas'), d = c.getContext('2d').getImageData(c.width / 2, c.height * .5 - c.height * .335, 1, 1).data; return [...d].join(); })()`) || '';
-  check('the reactor is drawn', +(await px()).split(',')[3] > 100, await px());
+  check('the reactor is drawn', await until(async () => +(await px()).split(',')[3] > 100), await px());   // the tracker's first frame can be slow
   await hud.js(`document.documentElement.classList.add('vice'); 1`); await wait(400);
   check('it follows the theme', await board.js(`document.documentElement.classList.contains('vice')`)); await shot('1-vice'); await hud.js(`document.documentElement.classList.remove('vice'); 1`);
   await fetch('http://127.0.0.1:8794/cmd', { method: 'POST', body: JSON.stringify({ a: 'add_card', title: 'Shopping', body: 'Milk, bread, a second arc reactor' }) }); await wait(1500);
