@@ -1,3 +1,5 @@
+> **This copy belongs to Jarvis** (changed by MarkyADHD, 2026-12-28). It has Jarvis's look, and `server.js`, run by Jarvis himself, in place of `server.py`, so it needs no Python: where the text below says `python3 server.py` or `run.bat`, press **Barehands** in Jarvis or run `node server.js`. It updates with Jarvis. The rest of this file is the original, by Jared Rhodenizer.
+
 # barehands
 
 > **Never used Claude Code?** Start at [jaredrhod.com](https://jaredrhod.com): pick your situation and it routes you to the right path.

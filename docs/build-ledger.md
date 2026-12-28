@@ -357,10 +357,11 @@ Marky: "project him onto a wall and using your camera to figure out where the it
 
 Marky: "Update the barehands UI to match current Jarvis. Also add a barehands tab in Jarvis so it's easier to access."
 - `src/renderer/board.js`: a Barehands button in the top row. The board fills the window behind the clock, the buttons and the talk bar; his latest answer shows above the bar for 12 seconds. It replaces the separate window. "Open the board" and "close the board" are done without a brain (instant.js). Not on the phone: camera and board are the PC's.
-- The camera and the Python server run only while the tab is open; hiding Jarvis closes it, like camera mode. The HUD's own drawing pauses meanwhile.
+- Marky: "So it has to run through python and can't run through electron?" It doesn't: `barehands/server.js` replaces `server.py` and the app runs it (utilityProcess), so nobody needs Python. A translation of Jared's file, so his copyright and AGPL stay on it. New: other websites can't reach it.
+- The camera and the server run only while the tab is open; hiding Jarvis closes it, like camera mode. The HUD's own drawing pauses meanwhile.
 - Look: `barehands/jarvis.css` and `jarvis.js` (our own work, MIT): the HUD's glass, font, icons and Vice City theme, and the reactor in place of the ring. It follows his real mood and voice. No gesture code or card size changed. Jared's credit, copyright and licence are untouched; the README wrongly said the copy was unmodified, corrected.
-- The installer never contained `barehands/`, so the board could not open for anyone but Marky. It does now, and runs from `%APPDATA%\jarvis\data\barehands` so an update keeps the pictures and models people add. Without Python he says what to install.
-Tested: npm test (1 new); the real app on Linux with a pretend camera at 900x600, 1100x700 and 1600x900; pinching the reactor, a folder and a note open with a scripted hand; no Python; the server stops with the tab. `tests/windows/board.js` does it on Windows with the real hand tracker. NOT tested: a real hand and webcam, the installed app, frame rate on a real graphics card.
+- The installer never contained `barehands/`, so the board could not open for anyone but Marky. It does now, and runs from `%APPDATA%\jarvis\data\barehands` so an update keeps the pictures and models people add.
+Tested: npm test (2 new); the real app on Linux with a pretend camera at 900x600, 1100x700 and 1600x900; pinching the reactor, a folder and a note open with a scripted hand; the server stops with the tab. `tests/windows/board.js` does it on Windows with the real hand tracker. NOT tested: a real hand and webcam, the installed app, frame rate on a real graphics card.
 - ponytail: the board still loads its tracker from the internet each time, as before.
 
 ## Laughs and emotion in his voice (3.21.0, 2026-12-27)

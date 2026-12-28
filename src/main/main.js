@@ -609,21 +609,17 @@ app.whenReady().then(() => {
   setInterval(() => { if (autoUpdate() && !updBusy) checkUpdate(); }, 600000);
   setInterval(() => { if (updForce || autoUpdate()) applyUpdate(); }, 5000);
   // barehands (Jared Rhodenizer, AGPL-3.0, in barehands/): a program of its own, shown in the HUD's Barehands tab (renderer/board.js).
-  // Its Python server runs only while the tab is open.
+  // Its server (barehands/server.js) runs only while the tab is open.
   let boardOn = false, boardSrv = null, boardStart = null;
   const boardUp = () => fetch('http://127.0.0.1:8794/config', { signal: AbortSignal.timeout(1000) }).then(r => r.ok, () => false);
   const startBoard = async () => {
     if (await boardUp()) return;
     // Installed: run it from his data folder, so an update never wipes the pictures and models he put in it.
     if (app.isPackaged) fs.cpSync(path.join(res, 'barehands'), boardDir, { recursive: true });
-    // A PC without Python can still have a "python" that only opens the Microsoft Store, so each one has to prove itself.
-    for (const [cmd, ...args] of [['python'], ['py', '-3'], ['python3']]) {
-      let dead = false; const p = boardSrv = require('child_process').spawn(cmd, [...args, 'server.py'], { cwd: boardDir, windowsHide: true, stdio: 'ignore' });
-      p.on('error', () => { dead = true; }); p.on('exit', () => { dead = true; });
-      for (let i = 0; i < 32 && !dead && boardOn; i++) { if (await boardUp()) return; await new Promise(r => setTimeout(r, 250)); }
-      p.kill(); boardSrv = null; if (!boardOn) throw new Error('closed again');
-    }
-    throw new Error('The board needs Python, and I can\'t find it on this PC. Get it from python.org/downloads, tick "Add python.exe to PATH" while installing, then press Barehands again.');
+    let dead = false; const p = boardSrv = require('electron').utilityProcess.fork(path.join(boardDir, 'server.js'), [], { serviceName: 'Barehands board', stdio: 'ignore' });
+    p.on('exit', () => { dead = true; });
+    for (let i = 0; i < 40 && !dead && boardOn; i++) { if (await boardUp()) return; await new Promise(r => setTimeout(r, 100)); }
+    p.kill(); throw new Error(boardOn ? 'The board did not start. Something else may be using its address (port 8794); restart the PC and try again.' : 'closed again');
   };
   const openBoard = async () => {
     boardOn = true;

@@ -1,5 +1,5 @@
 // The Barehands tab in the real app, with a pretend camera: opens by command, the board loads and shows his reactor, follows
-// his mood and theme, takes a card, and closing it stops the server. Needs Python and the internet (the hand tracker).
+// his mood and theme, takes a card, and closing it stops the server. Needs the internet (the hand tracker).
 // node tests/windows/board.js [folder for pictures]   (on Linux run it under xvfb-run)
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const br = require('../../src/main/bridge'), root = path.join(__dirname, '..', '..'), pics = process.argv[2], wait = ms => new Promise(r => setTimeout(r, ms));
