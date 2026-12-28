@@ -29,6 +29,11 @@ test('the projector', () => {
   for (const say of ['which projector should I buy', 'turn the projector', 'turn the projector on at nine', 'write on the wall']) assert.equal(match(say, ctx), null, say);
 });
 
+test('the Barehands board', () => {
+  for (const [say, want] of Object.entries({ 'open the board': 'start', 'Jarvis, open barehands': 'start', 'bring up my hand board': 'start', 'close the board': 'close', 'close bare hands': 'close' })) assert.deepEqual(match(say, ctx), ['hands ' + want], say);
+  for (const say of ['open the board meeting notes', 'what is barehands', 'close the dashboard']) assert.equal(match(say, ctx), null, say);
+});
+
 test('acting early is only for harmless commands, numbers in words work', () => {
   assert.ok(early(['open discord', 'volume 20'])); assert.ok(!early(['close discord'])); assert.ok(!early(['type hi'])); assert.ok(!early(null));
   assert.equal(percent('forty-five'), 45); assert.equal(percent('250'), null); assert.equal(percent('loud'), null);

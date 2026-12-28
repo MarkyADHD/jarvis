@@ -219,7 +219,9 @@ DPAPI. Memory is a folder of plain text notes you can read yourself, in `C:\User
 
 ## Barehands (hand-tracked board)
 
-Say "open the board" and Jarvis starts **[barehands](https://github.com/jaredrhod/barehands)** by **Jared Rhodenizer** (@jaredrhod): move glass cards, notes, images and 3D models around your webcam feed with your bare hands. Jarvis can put things on the board for you (`pc.js hands`), and its ring shows when Jarvis is thinking. It lives unmodified in `barehands/` as a separate program under its own license, **AGPL-3.0-or-later** (see `barehands/LICENSE`); the rest of Jarvis stays MIT. Needs Python 3 and Chrome with a webcam.
+Press **Barehands** at the top of Jarvis's window, or say "open the board": your webcam fills the window and you move glass cards, notes, pictures and 3D models around with your bare hands. Jarvis's reactor floats on it and shows when he is listening, thinking or talking, and he can put things on the board for you. It works with any brain, Claude or local. The camera is only on while the tab is open. Needs a webcam, and the internet to load the hand tracker.
+
+Inspired by **[barehands](https://github.com/jaredrhod/barehands)** by **Jared Rhodenizer** (@jaredrhod), used with his OK. Thanks, Jared.
 
 ## Support me
 

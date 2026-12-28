@@ -353,6 +353,18 @@ Marky: "project him onto a wall and using your camera to figure out where the it
 - Tested: npm test (9 new; the wall ones on 9 different sets of camera grain, lights on, tilted, part of the picture out of view), and `tests/windows/wall.js`: the real app with pretend cameras, start to finish. NOT tested: any real projector or camera, picking the projector among real screens, switching Windows from copy to extend, naming by a real brain.
 - ponytail: one flat, fairly plain wall. Patterned wallpaper, corners and moving things are out; he has to be told to scan again. `SETTLE` in wall.js and `LIT` in wallmap.js are the knobs for slow or weak projectors.
 
+## Barehands tab, and the board in Jarvis's look (unreleased, 2026-12-28)
+
+Marky: "Update the barehands UI to match current Jarvis. Also add a barehands tab in Jarvis so it's easier to access."
+- `src/renderer/board.js`: a Barehands button in the top row. The board fills the window behind the clock, the buttons and the talk bar; his latest answer shows above the bar for 12 seconds. It replaces the separate window. "Open the board" and "close the board" are done without a brain (instant.js). Not on the phone: camera and board are the PC's.
+- Marky: "So it has to run through python and can't run through electron?" It doesn't: `barehands/server.js` replaces `server.py` and the app runs it (utilityProcess), so nobody needs Python. New: other websites can't reach it.
+- The camera and the server run only while the tab is open; hiding Jarvis closes it, like camera mode. The HUD's own drawing pauses meanwhile.
+- Look: `barehands/jarvis.css` and `jarvis.js`: the HUD's glass, font, icons and Vice City theme, and the reactor in place of the ring. It follows his real mood and voice. No gesture code or card size changed.
+- Credit: the board came from Jared Rhodenizer's barehands (AGPL-3.0). On 2026-12-28 Marky said he had asked Jared, who was fine with dropping the notices as long as Jarvis says he inspired it. So: "Inspired by barehands by Jared Rhodenizer" in the main README only (Marky's choice). Keep that line. His setup wizard, contributing guide, bash scripts and the unused original page are gone.
+- The installer never contained `barehands/`, so the board could not open for anyone but Marky. It does now, and runs from `%APPDATA%\jarvis\data\barehands` so an update keeps the pictures and models people add.
+Tested: npm test (2 new); the real app on Linux with a pretend camera at 900x600, 1100x700 and 1600x900; pinching the reactor, a folder and a note open with a scripted hand; the server stops with the tab. `tests/windows/board.js` does it on Windows with the real hand tracker. NOT tested: a real hand and webcam, the installed app, frame rate on a real graphics card.
+- ponytail: the board still loads its tracker from the internet each time, as before.
+
 ## Laughs and emotion in his voice (3.21.0, 2026-12-27)
 
 - Every brain writes stage directions ("[laughs] That's awful, sir."); `src/main/feel.js` decides what the voice in use does with them. The chat, the phone and the wall only ever get the words.

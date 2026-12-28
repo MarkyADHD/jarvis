@@ -1,6 +1,6 @@
 # Make It Yours
 
-Everything here is a starting point. The whole system is one HTML page, one small Python server, and one config file. No build step, no framework, no dependencies to install.
+Everything here is a starting point. The whole system is one HTML page, one small server, and one config file. No build step, no framework, no dependencies to install.
 
 ## The config (`barehands.json`)
 
@@ -16,5 +16,3 @@ Edit the file, press **R** on the tracker, done.
 - Meeting notes that bloom when a call starts
 - A teaching board: annotate diagrams by hand while the AI stages the next slide
 - Wire the state files to ANY assistant: a local LLM, a home automation hub, a hotkey
-
-If you build something good, share it. The license asks only that you credit the source and keep your own version open under the same terms.
