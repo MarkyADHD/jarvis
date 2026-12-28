@@ -1,5 +1,4 @@
 // The Barehands board's server, on localhost only. Jarvis runs it himself, or `node server.js`. Other websites are refused.
-// Inspired by barehands by Jared Rhodenizer (github.com/jaredrhod/barehands), used with his OK.
 //
 //   GET  /stage.html, /media/*   the pages, and the props folder       POST /state   the tracker's scene; answers with queued commands
 //   GET  /state   the scene, for the OBS page                          POST /cmd     put something on the board

@@ -124,7 +124,7 @@ Jarvis's own code -- both can be true in the same session.
   copy silently installs the latest GitHub release. Both wait until he's away and nothing is running.
 - `src/main/projector.js`, `src/renderer/wall.*`, `wallmap.js` -- him on a real wall through a projector: a camera reads stripe patterns to find what is on the wall.
 - `src/main/instant.js`, `hands.js`, `src/tools/hands.ps1` -- computer control: plain commands done without Claude, apps used by button name.
-- `src/renderer/board.js` -- the Barehands tab: shows `barehands/` (inspired by Jared Rhodenizer's barehands, used with his OK: keep that line); his look for it is `barehands/jarvis.css` and `jarvis.js`.
+- `src/renderer/board.js` -- the Barehands tab: shows `barehands/` (inspired by Jared Rhodenizer's barehands: keep the line in README.md that says so, it is what he asked for); his look for it is `barehands/jarvis.css` and `jarvis.js`.
 - `src/tools/pc.js` -- the single command Claude may run.
 - Clipping lives in its own app since 3.3.0: github.com/MarkyADHD/LocalClip.
 - `src/renderer/` -- the HUD (`hud.html`, `hud.js`).
