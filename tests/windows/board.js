@@ -33,10 +33,10 @@ const br = require('../../src/main/bridge'), root = path.join(__dirname, '..', '
   check('the camera is running in it', await board.js(`document.getElementById('cam').videoWidth > 0`));
   const px = async () => await board.js(`(() => { const c = document.querySelector('.ringcard canvas'), d = c.getContext('2d').getImageData(c.width / 2, c.height * .5 - c.height * .335, 1, 1).data; return [...d].join(); })()`) || '';
   check('the reactor is drawn', await until(async () => +(await px()).split(',')[3] > 100), await px());   // the tracker's first frame can be slow
-  await hud.js(`document.documentElement.classList.add('vice'); 1`); await wait(400);
-  check('it follows the theme', await board.js(`document.documentElement.classList.contains('vice')`)); await shot('1-vice'); await hud.js(`document.documentElement.classList.remove('vice'); 1`);
-  await fetch('http://127.0.0.1:8794/cmd', { method: 'POST', body: JSON.stringify({ a: 'add_card', title: 'Shopping', body: 'Milk, bread, a second arc reactor' }) }); await wait(1500);
-  check('he can put a card up', await board.js(`[...document.querySelectorAll('.card h3')].some(h => h.textContent === 'Shopping')`));
+  await hud.js(`document.documentElement.classList.add('vice'); 1`);   // no graphics card on the test PC: the page can lag, so these wait for it
+  check('it follows the theme', await until(() => board.js(`document.documentElement.classList.contains('vice')`))); await shot('1-vice'); await hud.js(`document.documentElement.classList.remove('vice'); 1`);
+  await fetch('http://127.0.0.1:8794/cmd', { method: 'POST', body: JSON.stringify({ a: 'add_card', title: 'Shopping', body: 'Milk, bread, a second arc reactor' }) });
+  check('he can put a card up', await until(() => board.js(`[...document.querySelectorAll('.card h3')].some(h => h.textContent === 'Shopping')`)));
   await hud.js(`add('jarvis', 'Board is up, sir. Try not to throw anything at me.'); 1`); await wait(600); await shot('2-card');
   await br.call(dd, 'hands.close', []); check('closing it takes it down', await until(() => hud.js(`!Board.active() && document.getElementById('board').hidden`)));
   if (mine) check('and stops its server', await until(async () => !(await up()), 6));
