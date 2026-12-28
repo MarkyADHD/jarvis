@@ -1,0 +1,33 @@
+/* Jarvis's glass on the board, to match src/renderer/hud.html. Loaded after the styles in stage.html. Jarvis's own work, not
+   part of barehands: Copyright (c) 2026 MarkyADHD, MIT licence like the rest of Jarvis. Card and panel sizes stay as they are
+   in stage.html: the hand gestures are measured against them. */
+@font-face{font-family:Kumbh;src:url(KumbhSans.woff2);font-weight:100 900}
+:root{--bg:#050a1f;--cyan:#35d6ff;--cyan2:#9cecff;--c-rgb:53,214,255;--c2-rgb:127,231,255;--text:#e8f4ff;--muted:#a9c3e4;--sheet:rgba(9,22,58,.86);
+  --glass:linear-gradient(155deg,rgba(211,234,255,.26),rgba(125,180,255,.13) 32%,rgba(77,141,255,.1) 60%,rgba(191,224,255,.19)),rgba(6,16,50,.64)}
+:root.vice{--bg:#12032a;--cyan:#ff5cb3;--cyan2:#ff9ad5;--c-rgb:255,92,179;--c2-rgb:255,154,213;--text:#ffeaf6;--muted:#dcb3dc;--sheet:rgba(38,8,54,.88);
+  --glass:linear-gradient(155deg,rgba(255,214,240,.26),rgba(255,120,200,.13) 32%,rgba(180,70,220,.12) 60%,rgba(255,200,170,.19)),rgba(38,6,58,.68)}
+html,body,.panel .scroll,#toast,#boot{font-family:Kumbh,"Segoe UI",sans-serif}
+body:not(.overlay):not(.keybg){background:var(--bg)}
+
+.card,.panel{border:0;border-radius:22px;color:var(--text);background:var(--glass);box-shadow:inset 0 0 0 1.2px rgba(223,240,255,.42),inset 0 2px 0 rgba(255,255,255,.65),0 30px 60px -20px rgba(0,3,20,.8)}
+.panel::before,.card:not(.imgcard,.ringcard,.modelcard)::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(112deg,rgba(255,255,255,.17),rgba(255,255,255,.03) 17%,transparent 17.4% 62%,rgba(255,255,255,.05) 62.4%,transparent 74%)}
+body:not(.on-air) :is(.card:not(.imgcard,.ringcard,.modelcard),.panel).grabbed{box-shadow:inset 0 0 0 1.8px var(--cyan),0 30px 60px -20px rgba(0,3,20,.8),0 0 calc(44px + var(--ch)*70px) rgba(var(--c-rgb),calc(.35 + var(--ch)*.55))}
+.card h3,.panel .bar h3{font-family:inherit;font-weight:600;font-size:22px;letter-spacing:0;text-transform:none;color:#fff}
+.panel .bar{border-bottom:1px solid rgba(255,255,255,.18);padding-left:26px;padding-right:26px}
+.panel.browser .bar h3,.orb h3{text-transform:lowercase} .panel.browser .bar h3::first-letter,.orb h3::first-letter{text-transform:uppercase}
+.card p{color:var(--text)} .card.orb h3{font-size:19px} .card.orb p{font-size:12.5px;color:var(--muted)} .card.orb{border-radius:50%}
+.panel .body{padding:14px 26px} .panel .scroll{font-size:16px;color:var(--text)} .panel.browser .body{padding:4px 12px}
+.brow{border-bottom-color:rgba(255,255,255,.13);border-radius:10px} .brow.dir .btxt{color:#fff} .brow .btxt{color:var(--text)!important} .brow .bico{color:var(--cyan2)} .brow .bico svg{display:block;width:24px;height:24px}
+.card.imgcard:not(.fxcard){border-radius:18px;padding:6px} .card.imgcard:not(.fxcard) img{border-radius:13px}
+
+#toast{top:20px;right:24px;padding:10px 18px;border-radius:24px;font-size:15px;color:var(--text);background:var(--sheet);box-shadow:inset 0 0 0 1.2px rgba(223,240,255,.3)}
+#hint{left:50%;right:auto;bottom:20px;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:min(1240px,calc(100vw - 48px));padding:9px 22px;border-radius:22px;display:flex;flex-wrap:wrap;justify-content:center;gap:2px 20px;
+  font-size:14px;line-height:1.5;color:var(--muted);background:var(--sheet);box-shadow:inset 0 0 0 1.2px rgba(223,240,255,.25);text-shadow:none}
+#hint b{font-weight:600;color:var(--cyan2)}
+#boot{background:radial-gradient(circle at 50% 42%,rgba(var(--c-rgb),.18),transparent 55%),var(--bg);color:var(--muted);font-size:16px;line-height:1.5}
+#boot b{font-weight:700;font-size:44px;letter-spacing:.3em;margin-right:-.3em;color:#fff;text-shadow:0 0 20px var(--cyan),0 0 60px var(--cyan)}
+#debug{top:auto;bottom:90px}
+/* inside Jarvis: his clock and buttons float over the top, the talk bar over the bottom */
+.intab #hint{bottom:calc(var(--dock,130px) + 10px)} .intab #toast{top:88px}
+@media (max-height:900px),(max-width:1100px){#hint .more{display:none}}

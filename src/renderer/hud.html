@@ -1,6 +1,6 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' file:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' file:; frame-src http://127.0.0.1:8794">
 <title>Jarvis</title>
 <style>
 @font-face{font-family:Kumbh;src:url(KumbhSans.woff2);font-weight:100 900}
@@ -95,6 +95,16 @@ button.chip{cursor:pointer;min-height:32px} button.chip:hover{color:var(--cyan2)
 .dot.rec{background:var(--red);box-shadow:0 0 10px var(--red)}
 #camFrame::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(180deg,transparent,rgba(var(--c-rgb),.55) 92%,#fff);transform:translateY(-100%)}
 .snap #camFrame::after{animation:scan .75s ease-out} @keyframes scan{0%{opacity:1;transform:translateY(-100%)}80%{opacity:1}100%{opacity:0;transform:translateY(0)}}
+
+/* ---------- the Barehands tab (board.js): the board fills the window, his latest answer shows for a moment above the talk bar ---------- */
+#board{position:fixed;inset:0;z-index:0} #board[hidden]{display:none} #board iframe{border:0;width:100%;height:100%;display:block;background:var(--bg)}
+#board::after{content:"";position:absolute;inset:0 0 auto;height:110px;pointer-events:none;background:linear-gradient(rgba(var(--dark-rgb),.85),transparent)}
+.board :is(#top,#dock,#right){position:relative;z-index:1} .board :is(#floor,#bg){display:none} .board :is(#left,#core){visibility:hidden}
+.board #dock{background:var(--sheet)}
+.board #right{position:fixed;left:50%;bottom:210px;width:min(720px,80vw);transform:translateX(-50%);pointer-events:none}
+.board #chat{background:none;box-shadow:none;padding:0} .board #chat::after,.board #chat .ptitle,.board #log .m:not(:last-child){display:none}
+.board #log{mask-image:none;overflow:hidden;max-height:32vh} .board #log .m{align-self:center;background:var(--sheet)}
+.board #log .m:not(:has(.caret)){animation:msg .35s forwards,gone .6s 12s forwards} @keyframes gone{to{opacity:0;visibility:hidden}}
 
 /* ---------- chat ---------- */
 #log{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:18px 6px 2px 0;font-size:clamp(15px,.95vw,18px);line-height:1.45;mask-image:linear-gradient(180deg,transparent,#000 22px);display:flex;flex-direction:column}
@@ -194,6 +204,7 @@ input,select{border-radius:10px;background:rgba(var(--dark-rgb),.8);color:var(--
 .flds label{flex:1 1 130px;min-width:0;font-size:13px;color:var(--muted)} .flds label input{display:block;width:100%;margin-top:4px}
 body.private #camV,body.private #mems,body.private #log,body.private .npt,body.private #next,body.private #jobList{filter:blur(7px)} body.private #net,body.private #host{visibility:hidden}
 @media (max-width:1180px) and (min-width:761px){#date,.npt small{display:none}#top{gap:14px}#clock{margin-right:auto}#dock{grid-template-columns:230px minmax(0,1fr);gap:14px;padding:12px 16px}#f{gap:8px}}
+@media (max-width:1040px) and (min-width:761px){#top{gap:9px}#clock{font-size:27px}.chip{font-size:13.5px;gap:6px}}
 /* Phone (served by src/main/phone.js): reactor and chat first, talk bar pinned to the bottom, the rest below; page scrolls. */
 @media (max-width:760px){
   html,body{height:auto;overflow-x:hidden;overflow-y:auto}
@@ -229,12 +240,14 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
   <button type="button" class="chip" id="hfChip" title="Hands-free: say &quot;Jarvis ...&quot;"><i class="dot" id="hfDot"></i><span id="hfLbl">Hands-free off</span></button>
   <button type="button" class="chip" id="cvChip" aria-pressed="false" title="Conversation mode: talk back and forth, no button and no name needed. Say &quot;that's all&quot; to finish"><i class="dot" id="cvDot"></i><span id="cvLbl">Conversation</span></button>
   <button type="button" class="chip" id="camChip" aria-pressed="false" title="Camera mode: show Jarvis things (say &quot;camera on&quot;)"><i class="dot" id="camDot"></i><span id="camLbl">Camera</span></button>
+  <button type="button" class="chip" id="boardChip" aria-pressed="false" title="Barehands: move notes, pictures and 3D models with your bare hands, on your webcam"><i class="dot" id="boardDot"></i><span id="boardLbl">Barehands</span></button>
   <div class="chip" id="liveChip" hidden><i class="dot" style="background:#ff4d5e;box-shadow:0 0 10px #ff4d5e"></i><span>Live</span></div>
   <div class="chip" id="workChip" hidden><i class="dot warn" style="animation:blink 1s steps(1) infinite"></i><span>Working</span></div>
   <button type="button" class="chip" id="jobChip" title="Ongoing jobs: what Jarvis is looking after by himself"><i class="dot" id="jobDot"></i><span id="jobLbl">Jobs</span></button>
   <button type="button" class="chip" id="setChip" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg></button>
 </header>
 
+<div id="board" hidden></div>
 <section id="left">
   <div class="panel" style="--d:.35s">
     <div class="ptitle">This PC<span id="host"></span></div>
@@ -354,4 +367,5 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
 <script src="wakeup.js"></script>
 <script src="hud.js"></script>
 <script src="camera.js"></script>
+<script src="board.js"></script>
 </body></html>

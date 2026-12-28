@@ -254,7 +254,8 @@ app.whenReady().then(() => {
   };
   setInterval(nowPlaying, 8000); app.on('browser-window-focus', (_e, w) => { if (w === win) nowPlaying(); });
   // barehands ring mirrors Jarvis (thinking while working, idle when done); harmless if the board isn't running.
-  const ring = s => fs.writeFile(path.join(root, 'barehands', 'state', 'state'), s, () => {});
+  const boardDir = app.isPackaged ? path.join(app.getPath('userData'), 'data', 'barehands') : path.join(root, 'barehands');
+  const ring = s => fs.writeFile(path.join(boardDir, 'state', 'state'), s, () => {});
   claude.on('tool', t => { usedTool = true; ring('thinking'); send('tool', t); });
   // Work still running after the reply (Claude's background jobs) -> HUD "WORKING" light.
   let claudeWork = [];
@@ -592,7 +593,7 @@ app.whenReady().then(() => {
   };
   const applyUpdate = async () => {
     const away = require('electron').powerMonitor.getSystemIdleTime() >= 120 && Date.now() - lastTalk > 120000;
-    if (!pending || updBusy || convo || inFlight || claudeWork.length || jobs.running || claude.busy || claude.localBusy || hands.pending.size || handsWin || !(updForce || away)) return;
+    if (!pending || updBusy || convo || inFlight || claudeWork.length || jobs.running || claude.busy || claude.localBusy || hands.pending.size || boardOn || !(updForce || away)) return;
     updBusy = true; const u = pending;
     try {
       await u.apply();
@@ -607,25 +608,31 @@ app.whenReady().then(() => {
   setTimeout(() => { if (autoUpdate()) checkUpdate(); }, 60000);
   setInterval(() => { if (autoUpdate() && !updBusy) checkUpdate(); }, 600000);
   setInterval(() => { if (updForce || autoUpdate()) applyUpdate(); }, 5000);
-  // barehands (Jared Rhodenizer, AGPL-3.0, in barehands/): its own window, only when asked for.
-  // The Python board server runs only while that window is open.
-  let handsWin = null, handsSrv = null;
-  const openHands = async () => {
-    if (handsWin) { handsWin.show(); handsWin.focus(); return 'the board is already open'; }
-    const up = () => fetch('http://127.0.0.1:8794/config', { signal: AbortSignal.timeout(1000) }).then(r => r.ok, () => false);
-    if (!(await up())) {
-      handsSrv = require('child_process').spawn('python', ['server.py'], { cwd: path.join(root, 'barehands'), windowsHide: true, stdio: 'ignore' });
-      handsSrv.on('error', () => { handsSrv = null; });
-      for (let i = 0; i < 24 && !(await up()); i++) await new Promise(r => setTimeout(r, 250));
-      if (!(await up())) { handsSrv?.kill(); handsSrv = null; throw new Error('the board server did not start (needs Python 3)'); }
+  // barehands (Jared Rhodenizer, AGPL-3.0, in barehands/): a program of its own, shown in the HUD's Barehands tab (renderer/board.js).
+  // Its Python server runs only while the tab is open.
+  let boardOn = false, boardSrv = null, boardStart = null;
+  const boardUp = () => fetch('http://127.0.0.1:8794/config', { signal: AbortSignal.timeout(1000) }).then(r => r.ok, () => false);
+  const startBoard = async () => {
+    if (await boardUp()) return;
+    // Installed: run it from his data folder, so an update never wipes the pictures and models he put in it.
+    if (app.isPackaged) fs.cpSync(path.join(res, 'barehands'), boardDir, { recursive: true });
+    // A PC without Python can still have a "python" that only opens the Microsoft Store, so each one has to prove itself.
+    for (const [cmd, ...args] of [['python'], ['py', '-3'], ['python3']]) {
+      let dead = false; const p = boardSrv = require('child_process').spawn(cmd, [...args, 'server.py'], { cwd: boardDir, windowsHide: true, stdio: 'ignore' });
+      p.on('error', () => { dead = true; }); p.on('exit', () => { dead = true; });
+      for (let i = 0; i < 32 && !dead && boardOn; i++) { if (await boardUp()) return; await new Promise(r => setTimeout(r, 250)); }
+      p.kill(); boardSrv = null; if (!boardOn) throw new Error('closed again');
     }
-    handsWin = new BrowserWindow({ width: 1280, height: 800, title: 'Jarvis Hands', backgroundColor: '#010509', autoHideMenuBar: true, icon: path.join(res, 'jarvis_icon.ico') });
-    handsWin.loadURL('http://127.0.0.1:8794/stage.html');
-    handsWin.on('closed', () => { handsWin = null; handsSrv?.kill(); handsSrv = null; });
-    return 'board open, sir: wave at the camera';
+    throw new Error('The board needs Python, and I can\'t find it on this PC. Get it from python.org/downloads, tick "Add python.exe to PATH" while installing, then press Barehands again.');
   };
-  app.on('will-quit', () => handsSrv?.kill());
-  ipcMain.handle('hands', async () => { try { return { msg: await openHands() }; } catch (e) { return { error: e.message }; } });
+  const openBoard = async () => {
+    boardOn = true;
+    try { await (boardStart ||= startBoard().finally(() => { boardStart = null; })); } catch (e) { boardOn = false; throw e; }
+  };
+  const closeBoard = () => { boardOn = false; boardSrv?.kill(); boardSrv = null; };
+  app.on('will-quit', closeBoard);
+  // on: true | false, or nothing to ask how it stands
+  ipcMain.handle('board', async (_e, on) => { try { if (on) await openBoard(); else if (on === false) closeBoard(); return { on: boardOn }; } catch (e) { return { on: false, error: e.message }; } });
   // A tool he built needs a key: he pastes it into a little window, so it never goes through the chat. Kept like the other logins.
   const toolKey = n => { if (!/^[a-z][a-z0-9-]{1,23}$/.test(n)) throw new Error('no such tool'); return path.join(dataDir, 'tools', n + '.key'); };
   const askToolKey = name => {
@@ -639,7 +646,7 @@ app.whenReady().then(() => {
   bridge.serve(dataDir, {
     'tool.askkey': askToolKey,
     'tool.key': n => { try { return safeStorage.decryptString(fs.readFileSync(toolKey(n))); } catch { throw new Error(`no key saved for ${n} yet; run tool key ${n} and ask him to paste it in`); } },
-    'hands.open': () => openHands(), 'hands.close': () => { handsWin?.close(); return 'board closed'; },
+    'hands.open': async () => { await openBoard(); show(); send('ui', 'board-on'); return 'board open in the Barehands tab: he can wave at the camera'; }, 'hands.close': () => { send('ui', 'board-off'); closeBoard(); return 'board closed'; },
     'nanoleaf': a => { if (/^\s*pair\s*$/i.test(a)) { say(HOLD); send('notice', HOLD); } return nanoleaf.run(a); }, 'ui': s => { if (!handsOn()) throw new Error('computer control is switched off in Settings; tell him that'); return hands.steps(s); },
     'spotify.play': (q, kind) => spotify.play(q, kind), 'spotify.queue': q => spotify.queue(q), 'spotify.now': () => spotify.now(),
     'spotify.like': () => spotify.like(), 'spotify.shuffle': on => spotify.shuffle(on),
@@ -772,7 +779,7 @@ app.whenReady().then(() => {
     { type: 'separator' },
     { label: 'Talk (Ctrl+Shift+Space)', click: () => { show(); send('ptt'); } },
     { label: 'Conversation mode on / off', click: () => send('ui', 'convo') },
-    { label: 'Hands board', click: () => openHands().catch(e => send('notice', e.message)) },
+    { label: 'Barehands board', click: () => { show(); send('ui', 'board-on'); } },
     { label: 'Projector on / off', click: () => projector(wall.on ? 'off' : 'on').then(t => send('notice', t.split('. To learn')[0]), e => send('notice', 'Projector: ' + e.message)) },
     { label: 'Toggle voice', click: () => send('ui', 'voice') },
     // The chat is resumed across restarts for ever; this starts a clean one (the memory vault is not touched).

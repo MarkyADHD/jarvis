@@ -16,6 +16,8 @@
 # along with this program. If not, see <https://www.gnu.org/licenses/>.
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Modified for Jarvis by MarkyADHD (2026-12-28): the default name is Jarvis.
 """barehands server — serves the hand-tracked air-board on localhost.
 
 localhost = a secure context, which is what lets the browser open your
@@ -60,7 +62,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def load_config():
-    cfg = {"name": "Assistant", "port": 8794, "orbs": [],
+    cfg = {"name": "Jarvis", "port": 8794, "orbs": [],
            # Seconds before a non-idle ring state is treated as stale and
            # shown as idle. Only ever rescues a writer that died without
            # saying goodbye; see the note in /orb.

@@ -56,6 +56,17 @@
       {
         "from": "jarvis_icon.ico",
         "to": "jarvis_icon.ico"
+      },
+      {
+        "from": "barehands",
+        "to": "barehands",
+        "filter": [
+          "**/*",
+          "!stage.orig.html",
+          "!barehands.json",
+          "!state/{state,*.json}",
+          "!**/__pycache__/**"
+        ]
       }
     ],
     "win": {

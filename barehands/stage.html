@@ -20,7 +20,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <html>
 <head>
-<!-- Modified for Jarvis by MarkyADHD (2026-09-27): recoloured to the Jarvis HUD palette. Original: github.com/jaredrhod/barehands, AGPL-3.0-or-later. -->
+<!-- Modified for Jarvis by MarkyADHD (2026-09-27): recoloured to the Jarvis HUD palette.
+     2026-12-28: Jarvis glass look (jarvis.css), his reactor instead of the ring drawing, his icons, new wording for the help line and the loading screen (jarvis.js). Original: github.com/jaredrhod/barehands, AGPL-3.0-or-later. -->
 <meta charset="utf-8">
 <title>barehands</title>
 <style>
@@ -38,19 +39,19 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     { color:#00e5ff; border-color:rgba(0,229,255,0.6); }
   body.ui-cyan .scroll .h { color:#00e5ff; }
   #toast { position:absolute; top:14px; right:14px; z-index:998; display:none;
-           background:rgba(0,0,0,0.7); color:#7fe7ff; padding:8px 14px;
+           background:rgba(0,0,0,0.7); color:var(--cyan2); padding:8px 14px;
            border-radius:8px; font:13px Consolas,"Cascadia Mono",monospace; }
   /* the squeeze-hold charge glow, visible on the TRACKER too (the render
      page has its own on-air rule): pinch + hold still = charge = open/close */
   .card, .panel { --ch:0; }
   body:not(.on-air) .card.grabbed, body:not(.on-air) .panel.grabbed {
     box-shadow:0 12px 60px rgba(0,0,0,0.7),
-      0 0 calc(44px + var(--ch)*70px) rgba(53,214,255,calc(0.35 + var(--ch)*0.55)); }
+      0 0 calc(44px + var(--ch)*70px) rgba(var(--c-rgb),calc(0.35 + var(--ch)*0.55)); }
   /* THE PRESENT spotlight: one item center stage, the rest step back */
   .dimmed { opacity:0.22 !important; filter:saturate(0.35);
     transition:opacity 0.35s, filter 0.35s; }
   .presented { box-shadow:0 16px 70px rgba(0,0,0,0.65),
-      0 0 70px rgba(53,214,255,0.45); }
+      0 0 70px rgba(var(--c-rgb),0.45); }
   /* ON-AIR (the OBS render page): backdrop-blur has nothing to sample
      in the compositor. GLASS ERA: the near-solid slabs died (Jared's
      8/13 call — "frankly more transparent") — true translucent glass,
@@ -60,12 +61,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   body.on-air .card p, body.on-air .panel .scroll {
     text-shadow:0 1px 3px rgba(1,5,9,0.95), 0 0 10px rgba(1,5,9,0.85); }
   body.on-air .card h3, body.on-air .panel .bar h3 {
-    text-shadow:0 1px 3px rgba(1,5,9,0.95), 0 0 14px rgba(53,214,255,0.55); }
+    text-shadow:0 1px 3px rgba(1,5,9,0.95), 0 0 14px rgba(var(--c-rgb),0.55); }
   /* the dwell CHARGE glow — the card announces it's about to open (the
      audience's cue once the cursor rings are hidden) */
   body.on-air .card, body.on-air .panel { --ch:0;
     box-shadow:0 8px 40px rgba(0,0,0,0.55),
-      0 0 calc(24px + var(--ch)*70px) rgba(53,214,255,calc(0.10 + var(--ch)*0.75)),
+      0 0 calc(24px + var(--ch)*70px) rgba(var(--c-rgb),calc(0.10 + var(--ch)*0.75)),
       inset 0 1px 0 rgba(205,239,255,0.35); }
   #cam { position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
          transform:scaleX(-1); }
@@ -77,15 +78,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
      the aesthetic. Readability rides halo text, not slab fills. */
   .card { position:absolute; width:480px; padding:22px 24px; border-radius:16px;
           background:linear-gradient(168deg, rgba(70,140,130,0.30), rgba(10,40,60,0.18));
-          border:1.5px solid rgba(127,231,255,0.55);
-          box-shadow:0 10px 44px rgba(0,0,0,0.40), 0 0 26px rgba(53,214,255,0.14),
+          border:1.5px solid rgba(var(--c2-rgb),0.55);
+          box-shadow:0 10px 44px rgba(0,0,0,0.40), 0 0 26px rgba(var(--c-rgb),0.14),
                      inset 0 1px 0 rgba(205,239,255,0.55),
-                     inset 0 -14px 30px rgba(53,214,255,0.05);
+                     inset 0 -14px 30px rgba(var(--c-rgb),0.05);
           color:#e6f8ff; user-select:none; will-change:transform;
           transform-origin:center center; }
   body.keybg .card, body.keybg .panel { backdrop-filter:none;
           background:rgba(30,70,64,0.97); }
-  .card h3 { margin:0 0 8px; font-size:19px; letter-spacing:0.08em; color:#7fe7ff;
+  .card h3 { margin:0 0 8px; font-size:19px; letter-spacing:0.08em; color:var(--cyan2);
              font-family:Consolas,"Cascadia Mono",monospace; text-transform:uppercase; }
   /* THE RING (naked canvas, the modelcard pattern) + THE ORBITAL
      BLOOM orbs: the ring is the hub — tap it and your configured
@@ -106,8 +107,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   .card.orb h3 { margin:0; font-size:16px; }
   .card.orb p { font-size:11.5px; color:#9fcfe4; margin:0; }
   .card.imgcard { padding:6px; width:auto; overflow:hidden;
-      border-color:rgba(53,214,255,0.5);
-      box-shadow:0 8px 40px rgba(0,0,0,0.55), 0 0 30px rgba(53,214,255,0.20),
+      border-color:rgba(var(--c-rgb),0.5);
+      box-shadow:0 8px 40px rgba(0,0,0,0.55), 0 0 30px rgba(var(--c-rgb),0.20),
                  inset 0 1px 0 rgba(205,239,255,0.35); }
   .card.imgcard img { display:block; max-width:32vw; max-height:44vh;
                       border-radius:10px; pointer-events:none; }
@@ -118,7 +119,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   .card.imgcard img, .card.imgcard video { transition:filter 0.5s ease-out; }
   .card.imgcard.mat img, .card.imgcard.mat video {
       filter:brightness(1.55) saturate(0.2) sepia(1) hue-rotate(115deg)
-             saturate(2.4) drop-shadow(0 0 22px rgba(53,214,255,0.85)); }
+             saturate(2.4) drop-shadow(0 0 22px rgba(var(--c-rgb),0.85)); }
   .card.imgcard.mat::after { content:""; position:absolute; left:0; right:0;
       height:16%; top:-20%; background:linear-gradient(180deg, transparent,
       rgba(205,239,255,0.75), transparent);
@@ -175,10 +176,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
      zones. */
   .panel.browser { width:560px; height:720px; }
   .brow { display:flex; align-items:center; gap:12px; min-height:68px;
-          border-bottom:1px solid rgba(53,214,255,0.12); font-size:18px; }
-  .brow .bico { color:#7fe7ff; width:28px; text-align:center; flex:none;
+          border-bottom:1px solid rgba(var(--c-rgb),0.12); font-size:18px; }
+  .brow .bico { color:var(--cyan2); width:28px; text-align:center; flex:none;
                 font-size:20px; }
-  .brow.dir .btxt { color:#7fe7ff; font-weight:600; letter-spacing:0.02em; }
+  .brow.dir .btxt { color:var(--cyan2); font-weight:600; letter-spacing:0.02em; }
   .brow.note .btxt, .brow.prop .btxt, .brow.widget .btxt { color:#e6f8ff; }
   .brow .btxt { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* THE TAP FLASH (2026-08-13, the mirror-doctrine softener): the row
@@ -188,39 +189,39 @@ SPDX-License-Identifier: AGPL-3.0-or-later
      (the mirror doctrine). Also plain good feedback. */
   .brow.flash { animation:rowflash 0.6s ease-out; }
   @keyframes rowflash {
-    from { background:rgba(127,231,255,0.4); }
+    from { background:rgba(var(--c2-rgb),0.4); }
     to   { background:transparent; } }
   .card p  { margin:0; font-size:17px; line-height:1.45; color:#cdefff; text-shadow:0 1px 3px rgba(3,16,26,0.55); }
   .card p:empty { display:none; }
-  .card.grabbed, .panel.grabbed { border-color:#7fe7ff;
-          box-shadow:0 12px 60px rgba(0,0,0,0.7), 0 0 44px rgba(53,214,255,0.35); }
+  .card.grabbed, .panel.grabbed { border-color:var(--cyan2);
+          box-shadow:0 12px 60px rgba(0,0,0,0.7), 0 0 44px rgba(var(--c-rgb),0.35); }
   /* v20.4: FIXED px (the 44vw×70vh of a 1920×1080 OBS canvas) so tracker
      and render wrap text identically — same content height on both sides
      makes the fractional scroll a true 1:1 (hand speed = on-air speed) */
   .panel { position:absolute; width:845px; height:756px; border-radius:18px;
            background:linear-gradient(172deg, rgba(52,108,100,0.36), rgba(14,40,36,0.24));
-           border:1.5px solid rgba(127,231,255,0.6); color:#e6f8ff;
-           box-shadow:0 16px 70px rgba(0,0,0,0.5), 0 0 50px rgba(53,214,255,0.16),
+           border:1.5px solid rgba(var(--c2-rgb),0.6); color:#e6f8ff;
+           box-shadow:0 16px 70px rgba(0,0,0,0.5), 0 0 50px rgba(var(--c-rgb),0.16),
                       inset 0 1px 0 rgba(205,239,255,0.55);
            display:flex; flex-direction:column; will-change:transform; }
-  .panel .bar { padding:42px 16px; border-bottom:1px solid rgba(53,214,255,0.3);   /* v3.8: THE GRIP BAR everywhere — notes + folders (grab = move, tap = close) */
+  .panel .bar { padding:42px 16px; border-bottom:1px solid rgba(var(--c-rgb),0.3);   /* v3.8: THE GRIP BAR everywhere — notes + folders (grab = move, tap = close) */
                 display:flex; justify-content:space-between; align-items:center; }
-  .panel .bar h3 { margin:0; font-size:14px; color:#7fe7ff; letter-spacing:0.08em;
+  .panel .bar h3 { margin:0; font-size:14px; color:var(--cyan2); letter-spacing:0.08em;
                    font-family:Consolas,"Cascadia Mono",monospace; text-transform:uppercase; }
   .panel .close { width:30px; height:30px; border-radius:50%; text-align:center;
-                  line-height:28px; border:1.5px solid rgba(53,214,255,0.65);
-                  color:#7fe7ff; font-size:15px; }
+                  line-height:28px; border:1.5px solid rgba(var(--c-rgb),0.65);
+                  color:var(--cyan2); font-size:15px; }
   .panel .body { flex:1; overflow:hidden; padding:14px 20px; }
   .panel .scroll { transition:none; font-size:14.5px; line-height:1.5; color:#cdefff; text-shadow:0 1px 3px rgba(3,16,26,0.55);
                    white-space:pre-wrap; font-family:-apple-system,sans-serif; }
-  .panel .scroll b { color:#fff; } .panel .scroll .h { color:#7fe7ff; font-weight:700; }
+  .panel .scroll b { color:#fff; } .panel .scroll .h { color:var(--cyan2); font-weight:700; }
   .cursor { position:absolute; width:28px; height:28px; margin:-14px 0 0 -14px;
-            border-radius:50%; border:2.5px solid rgba(53,214,255,0.9);
-            background:rgba(53,214,255,0.12); pointer-events:none; z-index:999; }
-  .cursor.pinched { background:rgba(53,214,255,0.85); transform:scale(0.62);
-                    box-shadow:0 0 18px rgba(53,214,255,0.8); }
+            border-radius:50%; border:2.5px solid rgba(var(--c-rgb),0.9);
+            background:rgba(var(--c-rgb),0.12); pointer-events:none; z-index:999; }
+  .cursor.pinched { background:rgba(var(--c-rgb),0.85); transform:scale(0.62);
+                    box-shadow:0 0 18px rgba(var(--c-rgb),0.8); }
   .cursor .dwell { position:absolute; inset:-7px; border-radius:50%;
-                   background:conic-gradient(#7fe7ff calc(var(--p)*360deg), transparent 0);
+                   background:conic-gradient(var(--cyan2) calc(var(--p)*360deg), transparent 0);
                    -webkit-mask:radial-gradient(circle, transparent 58%, black 60%);
                    opacity:0.95; }
   #hint { position:absolute; bottom:14px; left:0; right:0; text-align:center;
@@ -228,7 +229,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
           text-shadow:0 1px 6px rgba(0,0,0,0.8); }
   body.overlay #hint, body.greenkey #hint { display:none; }
   #debug { position:absolute; top:12px; left:12px; z-index:998; display:none;
-           background:rgba(0,0,0,0.65); color:#7fe7ff; padding:10px 12px;
+           background:rgba(0,0,0,0.65); color:var(--cyan2); padding:10px 12px;
            border-radius:8px; font:12px Consolas,"Cascadia Mono",monospace; white-space:pre; }
   /* GLASS ERA: the item layer is a real 3D SPACE — every card, panel,
      and widget can rotate in Z (hold-latch); default pose is flat.
@@ -239,10 +240,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   /* (an earlier whole-screen voice-pulse border was removed —
      THE RING is the assistant's presence now.) */
   #boot { position:absolute; inset:0; display:flex; align-items:center;
-          justify-content:center; color:#7fe7ff; text-align:center;
+          justify-content:center; color:var(--cyan2); text-align:center;
           font:16px Consolas,"Cascadia Mono",monospace; z-index:1000; background:#000;
           flex-direction:column; gap:12px; }
 </style>
+<link rel="stylesheet" href="jarvis.css">
+<script src="jarvis.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -285,8 +288,8 @@ setTimeout(function () {
 </script>
 <video id="cam" autoplay playsinline muted></video>
 <div id="behind"></div>
-<div id="boot">BAREHANDS<br><span style="color:#9fcfe4;font-size:12px;letter-spacing:0.22em">by jaredrhod</span><br><span style="color:#9fcfe4;font-size:13px">loading hand tracker… allow the camera when asked</span></div>
-<div id="hint">tap the RING = orbs · tap an orb = its tree · TAP a card = open · pinch-drag = move · hold still ~1s = 3D rotate · two hands = scale · TAP an open item = close · CLAP (palms together, fingers up) = ring center-stage · CLAW: flash open, claw, aim, hold the strain 2s, SNAP = force pull · empty pinch dragged sideways = explode scrub · R respawn / C camera / D debug</div>
+<div id="boot"><b>BAREHANDS</b><span>by jaredrhod, in Jarvis's colours</span><span>Loading the hand tracker. Allow the camera if you're asked.</span></div>
+<div id="hint"><span><b>Pinch</b> the reactor to open it, anything else to open or close it</span><span><b>Pinch and drag</b> to move</span><span><b>Two hands</b> to resize</span><span><b>Flick</b> to throw</span><span><b>Clap</b> to clear the board</span><span class="more"><b>Hold still</b> while carrying to turn it in 3D</span><span class="more"><b>Claw</b>: open hand, claw, aim, hold 2 seconds, snap shut to pull it over</span><span class="more"><b>Empty pinch, sideways</b> to take a 3D model apart</span><span class="more"><b>C</b> next camera, <b>R</b> start again</span></div>
 <div id="debug"></div>
 <div id="toast"></div>
 
@@ -516,101 +519,12 @@ function ensureRingRes(sc) {
 }
 
 function drawRing(sc) {
-  // NO spin — the ring is still; ONE solid thick band + solid hot
-  // rim; SPEAKING = the band pulses HOT WHITE on the live voice.
-  // Core is CLEAR glass, wordmark + status sized to fill it.
-  const d = RING.data, st = d.state || "idle";
+  // Jarvis: his own reactor (jarvis.js) in place of the original ring
+  const st = RING.data.state || "idle";
   const amp = st === "speaking" ? ringAmp() : (RING.amp *= 0.9);
-  const t = Date.now() / 1000;          // wall clock: pages in sync
-  const base = RING.COLS[st] || RING.COLS.idle;
-  const tint = RING.MOODT[d.mood];
-  const c = tint ? base.map((v, i) => Math.round(v * 0.35 + tint[i] * 0.65))
-                 : base;
-  // v4: SPEAKING = the band burns toward HOT WHITE on the live voice
-  const wp = st === "speaking" ? amp : 0;
-  const bc = c.map((v, i) => Math.round(v + ([235, 250, 252][i] - v) * wp));
-  const col = a => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-  const band = a => `rgba(${bc[0]},${bc[1]},${bc[2]},${a})`;
-  const hot = a => `rgba(228,250,252,${a})`;    // the white-hot rim
-  const x = sc.ctx;
   ensureRingRes(sc);                    // the pixelation fix (round 4)
-  const tap = Math.exp(-Math.max(0, t - sc.tapT) * 4);
-  const breath = 0.9 + 0.1 * Math.sin(t * 1.4);
-  const glow = (10 + wp * 34 + tap * 14) * breath;
-  x.setTransform(sc.RES, 0, 0, sc.RES, 0, 0);
-  x.clearRect(0, 0, 440, 440);
-  x.save();
-  x.translate(220, 220);
-  x.shadowColor = band(0.95);
-  // THE BAND — ONE solid piece, perfectly still — it PULSES HOT
-  // WHITE while the assistant speaks, riding the live waveform
-  x.shadowBlur = glow + 8;
-  x.strokeStyle = band(0.92);
-  x.lineWidth = 20 + wp * 3;
-  x.beginPath(); x.arc(0, 0, 178, 0, 7); x.stroke();
-  // solid hot rim + inner thin ring
-  x.shadowBlur = 6 + wp * 14;
-  x.strokeStyle = hot(0.85); x.lineWidth = 2.5;
-  x.beginPath(); x.arc(0, 0, 191, 0, 7); x.stroke();
-  x.shadowBlur = 6;
-  x.strokeStyle = col(0.5); x.lineWidth = 1.5;
-  x.beginPath(); x.arc(0, 0, 165, 0, 7); x.stroke();
-  // tick ring (static chrome)
-  x.shadowBlur = 0;
-  for (let i = 0; i < 48; i++) {
-    const a = i / 48 * Math.PI * 2;
-    const big = i % 4 === 0;
-    x.strokeStyle = col(big ? 0.6 : 0.3);
-    x.lineWidth = big ? 2 : 1.2;
-    x.beginPath();
-    x.moveTo(Math.cos(a) * (big ? 148 : 152), Math.sin(a) * (big ? 148 : 152));
-    x.lineTo(Math.cos(a) * 158, Math.sin(a) * 158);
-    x.stroke();
-  }
-  // state FX in the band between ticks and core
-  if (st === "listening") {             // pulses draw INWARD: receiving
-    for (let k = 0; k < 3; k++) {
-      const p = (t * 0.7 + k / 3) % 1;
-      x.globalAlpha = (1 - p) * p * 1.8;
-      x.strokeStyle = col(0.9); x.lineWidth = 2;
-      x.beginPath(); x.arc(0, 0, 158 - p * 60, 0, 7); x.stroke();
-    }
-    x.globalAlpha = 1;
-  } else if (st === "thinking") {       // radar sweep with a fading tail
-    const a0 = t * 2.8;
-    for (let i = 0; i < 7; i++) {
-      x.globalAlpha = 0.55 * (1 - i / 7);
-      x.strokeStyle = col(0.95); x.lineWidth = 10; x.shadowBlur = 12;
-      x.beginPath();
-      x.arc(0, 0, 148, a0 - (i + 1) * 0.11, a0 - i * 0.11); x.stroke();
-    }
-    x.globalAlpha = 1; x.shadowBlur = 0;
-  }
-  // THE CORE — CLEAR glass (round 4: the dark overlay died) — just the
-  // rims; the video breathes through the center
-  x.shadowBlur = glow;
-  x.strokeStyle = col(0.9); x.lineWidth = 2.5 + wp * 2;
-  x.beginPath(); x.arc(0, 0, 128, 0, 7); x.stroke();
-  x.shadowBlur = 0;
-  x.strokeStyle = col(0.3); x.lineWidth = 1;
-  x.beginPath(); x.arc(0, 0, 119, 0, 7); x.stroke();
-  // wordmark + status — sized UP (round 4: the clear core has room);
-  // dark halo shadow keeps them readable over live video
-  x.shadowColor = "rgba(2,10,10,0.9)"; x.shadowBlur = 7;
-  x.fillStyle = `rgba(235,250,250,${0.94 + wp * 0.06})`;
-  const nm = (CFG.name || "ASSISTANT").toUpperCase();
-  const fpx = nm.length <= 6 ? 27 : nm.length <= 9 ? 20 : 14;
-  x.font = `700 ${fpx}px 'SF Mono', Menlo, monospace`;
-  x.textAlign = "center"; x.textBaseline = "middle";
-  x.fillText(nm.split("").join(".") + ".", 0, -12);
-  x.globalAlpha = 0.85;
-  x.fillStyle = col(0.98);
-  x.font = "600 14px 'SF Mono', Menlo, monospace";
-  const status = { idle: "ACTIVE", listening: "LISTENING",
-                   thinking: "THINKING", speaking: "SPEAKING" }[st];
-  x.fillText((status || "ACTIVE").split("").join(" "), 0, 28);
-  x.shadowBlur = 0; x.globalAlpha = 1;
-  x.restore();
+  sc.ctx.setTransform(sc.RES, 0, 0, sc.RES, 0, 0);
+  Jarvis.reactor(sc.ctx, st, amp, CFG.name || "Jarvis");
 }
 
 function renderRings() {
@@ -1401,7 +1315,7 @@ function browserRows(b) {
 }
 
 function browserRowsHTML(tuples) {
-  const ICO = { dir0: "▸", dir1: "▾", note: "▤", prop: "▦", widget: "▣" };
+  const ICO = Jarvis.icons;
   return tuples.map(([d, t, k, o], i) =>
     `<div class="brow ${k}" data-i="${i}" style="padding-left:${18 + d * 26}px">` +
     `<span class="bico">${k === "dir" ? ICO["dir" + o] : ICO[k]}</span>` +

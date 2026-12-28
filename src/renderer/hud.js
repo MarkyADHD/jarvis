@@ -34,7 +34,7 @@ jarvis.onWork(showWork);
 // Feed the voice overlay (main decides whether it shows): mode + live level while listening/speaking.
 let coreLive = false;
 setInterval(() => {
-  if (anim === 'off') S.energy *= 0.8;   // drawReactor normally decays it, but it isn't running while hidden
+  if (anim === 'off' || boarded()) S.energy *= 0.8;   // drawReactor normally decays it, but it isn't running while hidden
   const on = S.mode !== 'idle';   // listening -> thinking -> speaking, stays up until he's done
   if (on || coreLive) jarvis.core(on ? { mode: S.mode, energy: S.energy, mouth: S.mouth } : null);
   if (!voiceOn) S.mouth.open *= 0.7;
@@ -381,13 +381,15 @@ function drawFx() {
 
 // ---------- main loop ----------
 let anim = 'on', lastDraw = 0;
+const boarded = () => document.body.classList.contains('board');   // Barehands tab open: the reactor is on the board instead, and the graphics card has hands to track
 jarvis.onAnim(a => { anim = a; });
 function frame(t) {
   window.__f = t;
   if (anim === 'off') return requestAnimationFrame(frame);   // paused while hidden/minimised (gaming)
   if (t - lastDraw < 13) return requestAnimationFrame(frame);   // ~60 fps on 240 Hz, 72 on 144 Hz: the glows are GPU-heavy and gain nothing above this
   lastDraw = t;
-  drawFloor(); drawBg(t); drawReactor(t); drawCores(); drawFx();
+  if (!boarded()) { drawFloor(); drawBg(t); drawReactor(t); drawCores(); }
+  drawFx();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
