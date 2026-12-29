@@ -408,3 +408,8 @@ Marky's ask: setup must never put Claude Code on someone's PC without asking. Th
 - What is already there gets "Use Claude" or "Use this one", with nothing downloaded. A working Claude in an unusual place is not installed twice.
 - Anyone who has used Jarvis before keeps the brain they have and is not asked.
 Tested: npm test (1 new); the real app on Linux as a new user with Claude, a new user without, and an existing user. `tests/windows/app.js` goes through the choice on Windows. NOT tested: a real person's sign-in after "Use Claude".
+
+## Passing remarks are not orders (unreleased, 2026-12-29)
+Marky: "next time, yeah" sent him off doing things. The words reached him fine; nothing told him a remark isn't an order.
+- `claude.js` and `local.js`: a remark, an agreement or half a thought gets a few words back and no action, unless it answers what he just asked or is one of his routines. If it might be an order he asks.
+Tested: npm test. `tests/windows/local.js` now says "Next time, yeah." too. NOT tested: no real model, Claude or local, has been tried with the new wording yet.

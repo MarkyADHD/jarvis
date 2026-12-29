@@ -27,6 +27,7 @@ const tree = d => { try { return fs.readdirSync(d, { recursive: true }).map(Stri
   };
   const used = re => tools.some(t => re.test(t)), soon = (r, h) => Math.abs(new Date(r.at) - h) < 5 * 60000;
   await ask('Evening mate, how are you doing?', t => t && !tools.length);
+  await ask('Next time, yeah.', t => t && !tools.length);   // a passing remark is not an order
   await ask("What's 17 percent of 340?", t => /57\.8|fifty-seven point eight/i.test(t));
   await ask('What car do I drive?', t => /mini/i.test(t));
   await ask("What's the weather in Leeds?", () => used(/pc\.js weather|WebFetch/i));
