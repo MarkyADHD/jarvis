@@ -328,6 +328,7 @@ function instructions({ persona, memory = '', site = '', projects = '', skills =
 - News, sport results, prices, people, anything that may have changed: tool web_search, then web_page on the best result. Never from memory.
 - Files: read_file, write_file, edit_file, find_files. Anything else on this PC, and sums: tool run, with a PowerShell command.
 EXAMPLES
+"next time, yeah", when you had asked nothing: no tool, just a few words back
 "remind me in 20 minutes to stretch": pc {"args":"remind 20m stretch"}
 "remind me on Monday at 4 to ring Sam": pc {"args":"remind <that Monday as YYYY-MM-DD> 4pm ring Sam"}
 "will it rain in York?": pc {"args":"weather York"}
@@ -340,7 +341,6 @@ EXAMPLES
 "what is 12 percent of 85?": run {"command":"85 * 0.12"}
 "how full is my C drive?": run {"command":"Get-PSDrive C | Select-Object Used,Free"}
 "add milk to my Trello", and no action does that: no tool; say you can't yet and ask "Would you like me to build that into me?"
-"next time, yeah", and you had asked nothing: no tool; a few words back, "Next time it is, sir."
 "yes" to that: pc {"args":"tool new trello"}, write_file as it says, pc {"args":"tool check trello ;; test add milk"}
 "build yourself a tool that rolls dice": the same, starting with pc {"args":"tool new dice"} and no web search
 "make me a page about bees": write_file with path ending in \\Bees\\index.html and the whole page as content
