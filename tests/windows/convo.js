@@ -46,7 +46,7 @@ if (process.versions.electron) {   // inside the app: only his voice is swapped 
       setTimeout(() => r.end(JSON.stringify({ choices: [{ message: { content: '[Live conversation] ' + answer(said) } }] })), 600);
     }); }).listen(0); await new Promise(r => srv.on('listening', r));
     fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ brain: 'local', localUrl: `http://127.0.0.1:${srv.address().port}/v1`, localModel: 'stand-in' }));
-  }
+  } else fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ brain: 'claude' }));   // someone new is asked to pick first
   const app = spawn(require('electron'), [__filename, '--no-sandbox', '--remote-debugging-port=9334', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${path.join(tmp, 'mic.wav')}%noloop`],
     { cwd: root, env: { ...process.env, JCONVO: tmp, JNODE: process.execPath, JARVIS_USER_DATA: path.join(tmp, 'data'), JARVIS_NO_ELEVENLABS: '1', JARVIS_CLAUDE_BIN: local ? path.join(tmp, 'no-claude-here') : process.execPath } });
   app.stdout.on('data', d => process.stdout.write(d)); app.stderr.on('data', d => /\[renderer\]|\[jarvis\]|Error/.test(d) && process.stderr.write(d));
