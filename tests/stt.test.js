@@ -21,3 +21,8 @@ test('Sound-alikes in orders come out as the word he meant, and only in orders',
     ["What's the weather to morrow?", "What's the weather tomorrow?"], ['Pear trees are nice.', 'Pear trees are nice.'], ['I ate a pear.', 'I ate a pear.'], ['Jarring noise.', 'Jarring noise.']])
     assert.strictEqual(cleanTranscript(heard), meant);
 });
+
+test('"Jarvis, stop" gets through however his name was misheard, and talk about Java is left alone', () => {
+  for (const t of ['Java stop', 'JavaStop.', 'Davis, stop!', 'Darvis, stop.', 'Jave, stop.', 'Jarvis stopped.', 'Hey Jarvis, stop']) assert.strictEqual(cleanTranscript(t), 'Jarvis, stop.');
+  for (const t of ['Java stopped working.', 'Davis stopped the car.', 'Stop.']) assert.strictEqual(cleanTranscript(t), t);
+});
