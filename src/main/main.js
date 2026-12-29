@@ -240,7 +240,7 @@ app.whenReady().then(() => {
   // Warm the Claude CLI at launch (like piper.start() above) so the first message of a session
   // doesn't pay its cold-start cost -- proc is already up by the time send() is first called.
   claude.projects = path.join(app.getPath('desktop'), 'Jarvis Projects');
-  refreshMem().then(() => claude.statusAsync()).then(c => { if (!c.missing && !claude.localOnly && !claude.proc && !app.isQuitting) { claude.resumed = !!claude.sessionId; claude.start(); } });
+  refreshMem().then(() => claude.statusAsync()).then(c => { if (!c.missing && !claude.localOnly && !claude.unpicked && !claude.proc && !app.isQuitting) { claude.resumed = !!claude.sessionId; claude.start(); } });
   // Now playing (Windows media session), polled only while the HUD is focused: a PowerShell every 8s behind a game is wasted CPU.
   // Refreshed the moment he tabs back in.
   const npScript = path.join(root, 'src', 'tools', 'nowplaying.ps1').replace('app.asar', 'app.asar.unpacked');
@@ -339,11 +339,12 @@ app.whenReady().then(() => {
     return handlers[ch]({ sender: null }, ...args);
   } });
 
-  // Which brain he is on. Nothing chosen in Settings and no Claude on this PC means the local one: people without Claude
-  // shouldn't have to find that switch, or hear about Claude failing.
+  // Which brain he is on. Someone new picks one first (pickBrain in settings.json, set below), Claude on the PC or not. People from
+  // before that choice who never touched the switch in Settings: Claude, or the local one if this PC has no Claude.
   let noClaude = false;
   const brainState = async () => {
     const c = await claude.statusAsync(); noClaude = !!c.missing; claude.localOnly = readSet().brain === 'local' || (!readSet().brain && noClaude);
+    if (claude.unpicked) return { ok: false, kind: 'none', choose: true, label: 'Choose a brain', title: 'Pick what he thinks with' };
     if (!claude.localOnly && !c.missing) return { ok: true, kind: 'claude', label: 'Claude linked', title: `CLAUDE ${c.version || 'STARTING'}` };
     const l = await require('./local').ready();
     return l.ok ? { ok: true, kind: 'local', label: 'Local brain', title: `LOCAL MODEL ${l.model}`, model: l.model, tools: l.tools } : { ok: false, kind: 'none', label: 'Setup needed', title: l.error };
@@ -354,7 +355,7 @@ app.whenReady().then(() => {
   ipcMain.handle('brain:setup', async e => {
     if (!e.sender) return send('brain-setup', { error: 'do this on the PC, not the phone' });
     try {
-      const model = await setup.install(p => send('brain-setup', p)), next = { ...readSet(), localUrl: require('./local').OLLAMA, localModel: model, ...(noClaude && { brain: 'local' }) };
+      const model = await setup.install(p => send('brain-setup', p)), next = { ...readSet(), localUrl: require('./local').OLLAMA, localModel: model, ...((noClaude || claude.unpicked) && { brain: 'local' }) };
       fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); applySet(next);
       send('brain-setup', { model });   // as an event: the HUD may have reloaded since the button was pressed
     } catch (x) { recoverLog('local brain setup: ' + x.message); send('brain-setup', { error: x.message }); }
@@ -363,7 +364,8 @@ app.whenReady().then(() => {
   ipcMain.handle('brain:claude', async e => {
     if (!e.sender) return { error: 'do this on the PC, not the phone' };
     try {
-      await require('./claudesetup').install(p => send('brain-setup', p));
+      // A Claude that runs but isn't in one of the usual places is used as it is, never installed a second time.
+      const cs = require('./claudesetup'); if (cs.found() || !(await claude.statusAsync()).connected) await cs.install(p => send('brain-setup', p));
       const next = { ...readSet(), brain: 'claude' }; fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); applySet(next); claude.localUntil = 0;
       return {};
     } catch (x) { recoverLog('Claude setup: ' + x.message); return { error: x.message }; }
@@ -476,12 +478,14 @@ app.whenReady().then(() => {
   const applySet = s => {
     if (s.city) process.env.JARVIS_CITY = s.city;
     if (s.voiceId) { speech.eleven.voiceId = s.voiceId; speech.eleven.enabled = !process.env.JARVIS_NO_ELEVENLABS; }
-    require('./local').configure({ url: s.localUrl, model: s.localModel }); claude.localOnly = s.brain === 'local' || (!s.brain && noClaude);
+    require('./local').configure({ url: s.localUrl, model: s.localModel }); claude.localOnly = s.brain === 'local' || (!s.brain && noClaude); claude.unpicked = !s.brain && !!s.pickBrain;
     stt.setMode(s.stt); style.configure(s); claude.style = s; speech.eleven.expressive = s.emotion !== false;
   };
   // A new personality, or a new name for him, counts from the very next reply, in the same conversation.
   const restyle = s => { style.configure(s); claude.style = s; const old = news.findIndex(n => n.startsWith('Your personality is now')); if (old >= 0) news.splice(old, 1); news.push(style.change(s)); claude.restyle(); };
   speech.eleven.keyStore = () => { try { return safeStorage.decryptString(fs.readFileSync(keyFile)); } catch { return ''; } };
+  // Brand new here (no settings, no chat): he asks which brain to use before using or installing any. Kept until one is picked.
+  if (!fs.existsSync(setFile) && !db.chat().length) { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(setFile, JSON.stringify({ pickBrain: true }, null, 2)); }
   applySet(readSet());
   // Spotify + Twitch: tokens encrypted in dataDir; pc.js reaches them through the file bridge.
   const { loadSecret, saveSecret } = require('./oauth');
@@ -682,7 +686,7 @@ app.whenReady().then(() => {
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
     personality: s.personality || 'classic', ownStyle: s.ownStyle || '', callMe: s.callMe || '', personalities: Object.entries(style.STYLES).map(([id, { name, blurb }]) => ({ id, name, blurb })),
     emotion: s.emotion !== false, hands: handsOn(), speakUp: speakLevel(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
-    calendarConnected: calendar.connected(), mail: mail.connected() ? mail.login().email : '', memoryDir: vault.root(), brain: s.brain || (noClaude ? 'local' : 'claude'), localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
+    calendarConnected: calendar.connected(), mail: mail.connected() ? mail.login().email : '', memoryDir: vault.root(), brain: s.brain || (claude.unpicked ? '' : noClaude ? 'local' : 'claude'), localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
   // Settings > Memory folder: pick a place, copy everything there, check it, and only then switch. The old folder is left alone.
   ipcMain.handle('memory:choose', async () => {
     const r = await dialog.showOpenDialog(win, { title: 'Where should Jarvis keep his memory?', properties: ['openDirectory', 'createDirectory'], defaultPath: os.homedir() });

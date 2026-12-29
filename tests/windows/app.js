@@ -20,6 +20,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   await wait(os.uptime() < 700 ? 50000 : 12000);   // boot sequence, helper and Start menu list; on a freshly started PC the HUD also reloads itself at 15 and 45 s ("boot repaint"), which would lose a reply
   const say = async t => { const t0 = Date.now(), r = await js(`new Promise(r => { let on = true; jarvis.onDone(d => { if (on) { on = false; r(JSON.stringify(d)); } }); jarvis.send(${JSON.stringify(t)}); setTimeout(() => r('"timeout"'), 45000); })`); return { ...JSON.parse(r), ms: Date.now() - t0 }; };
   const eyes = new Hands(); let bad = 0;
+  // Nobody has used this copy before: he asks which brain first, though there is a Claude here, and uses it only once told to.
+  const set = () => JSON.parse(fs.readFileSync(path.join(data, 'data', 'settings.json'), 'utf8')), modal = () => js(`document.getElementById('brainModal').hidden`);
+  const asked = await modal() === false && await js(`document.getElementById('bClaude').textContent`) === 'Use Claude', told = (await say('what do you reckon about cheese')).text, before = set().brain;
+  await js(`document.getElementById('bClaude').click()`); await wait(4000);
+  const pickOk = asked && /Pick Claude or the free one/.test(told) && !before && set().brain === 'claude' && await modal() === true && await js(`jarvis.status().then(s => s.brain.kind)`) === 'claude';
+  if (!pickOk) bad++; console.log(`${pickOk ? 'ok    ' : 'FAILED'} someone new picks his brain first ${JSON.stringify({ asked, told, before, after: set().brain })}`);
   const check = async (t, ok) => { const r = await say(t); await wait(1500); let pass; try { pass = await ok(r); } catch (e) { pass = false; r.why = e.message; } if (!pass) bad++; console.log(`${pass ? 'ok    ' : 'FAILED'} "${t}" done in ${r.ms} ms ${JSON.stringify(r)}`); };
   const wins = () => eyes.ask('windows', '', 30000);
   const acked = r => /sir|boss/.test(r.text) && !r.error;

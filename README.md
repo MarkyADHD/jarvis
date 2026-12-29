@@ -18,8 +18,8 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 ## For the best Jarvis
 
-1. **Claude Code as his brain.** You need any paid Claude subscription (the free plan doesn't include Claude Code). Jarvis installs
-   it for you and opens the sign-in.
+1. **Claude Code as his brain.** You need any paid Claude subscription (the free plan doesn't include Claude Code). Pick it the first
+   time you open Jarvis and he installs it for you and opens the sign-in.
 2. **ElevenLabs for his voice.** The best voices, with proper laughs, sighs and whispers. Add your own API key and voice ID in
    **Settings > Voice**.
 
@@ -128,7 +128,8 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
 
 ### No Claude? No problem
 
-Start Jarvis on a PC without Claude and he offers to set himself up: press **Set it up for me** and he installs
+The first time you open Jarvis he asks what to think with, Claude or a free model on your PC, and installs neither until you pick.
+For the free one press **Set it up for me** and he installs
 [Ollama](https://ollama.com) (a free app that runs AI models), downloads a model that suits your PC, and you're talking.
 No account, no key, no monthly cost.
 
@@ -194,7 +195,7 @@ clipping for Twitch VODs on your own PC.
 - Windows 10/11, a microphone and speakers
 - A brain, one of these:
   - **Free:** nothing to get ready. Jarvis sets up a local AI model for you. A graphics card with 6 GB or more is best
-  - **Claude:** your own Claude account on any paid plan (the $20/mo Pro plan is enough). Jarvis installs [Claude Code](https://claude.com/claude-code) for you with winget and opens the sign-in
+  - **Claude:** your own Claude account on any paid plan (the $20/mo Pro plan is enough). If you pick it, Jarvis installs [Claude Code](https://claude.com/claude-code) for you with winget and opens the sign-in
 - Optional: Spotify, Twitch, ElevenLabs, Discord, Elgato Key Light, Nanoleaf, OBS Studio 28+ (turn on Tools > WebSocket Server
   Settings > Enable WebSocket server), an iCloud calendar (Settings, with an app-specific password)
 
