@@ -531,17 +531,26 @@ function showBrain() {
 const Brain = (() => {
   const m = $('brainModal'), say = (t, bad) => { $('bMsg').textContent = t; $('bMsg').style.color = bad ? 'var(--amber)' : ''; };
   const bar = pct => { $('bBar').hidden = pct == null; $('bBar').firstElementChild.style.width = (pct || 0) + '%'; };
-  let busy = false;
+  let busy = false, mine = '';   // mine: a local model that is already here, for someone still choosing
+  const choosing = () => !!S.status?.brain.choose;
+  const picked = t => { m.hidden = true; jarvis.say(t).then(x => add('jarvis', x || t)); };
   const again = async () => { S.status = await jarvis.status(); showBrain(); return S.status.brain; };
   async function open() {
     m.hidden = false; $('bGo').focus(); if (busy) return;
     say(''); bar(null); $('bPlan').textContent = 'Checking what this PC can run...'; $('bGo').disabled = true;
-    const p = await jarvis.brainPlan().catch(e => ({ error: e.message }));
+    const has = S.status?.claude?.connected; $('bClaude').textContent = has ? 'Use Claude' : 'Install Claude for me'; $('bCheck').hidden = !!has;
+    $('bHow').textContent = has ? 'Claude Code is already on this PC. If you are not signed in, a page opens for that.' : 'This installs Claude Code, then opens a page for you to sign in.';
+    const p = await jarvis.brainPlan().catch(e => ({ error: e.message })); mine = '';
     if (p.error) return $('bPlan').textContent = p.error;
+    $('bGo').textContent = 'Set it up for me';
+    if (choosing() && p.now && !p.busy) { mine = p.now; $('bGo').textContent = 'Use this one'; $('bPlan').textContent = `Already on this PC: ${p.now}. Nothing to download.`; $('bGo').disabled = false; return; }
     $('bPlan').textContent = p.now === p.model ? `Already set up, with ${p.model}.` : `Downloads ${p.app ? '' : 'Ollama (a free app that runs AI models) and '}the model ${p.model}, ${p.gb} GB. ${p.speed}` + (p.room < p.need ? ` It needs ${p.need} GB free and you have ${p.room} GB.` : '');
     $('bGo').disabled = p.room < p.need || p.now === p.model; if (p.busy) { busy = true; $('bGo').disabled = true; say('Already on it.'); }
   }
-  $('bGo').onclick = () => { busy = true; $('bGo').disabled = true; say('Starting. You can close this and carry on; he will tell you when it is done.'); bar(0); jarvis.brainSetup(); };
+  $('bGo').onclick = async () => {
+    if (mine) { await jarvis.setSettings({ brain: 'local' }); await again(); mine = ''; return picked('My brain is in, sir. Ask me something.'); }
+    busy = true; $('bGo').disabled = true; say('Starting. You can close this and carry on; he will tell you when it is done.'); bar(0); jarvis.brainSetup();
+  };
   jarvis.onBrainSetup(async p => {
     if (p.text) { busy = true; say(p.text + (p.pct ? `, ${Math.floor(p.pct)}%` : '')); return bar(p.pct); }
     busy = false; bar(null);
@@ -552,11 +561,11 @@ const Brain = (() => {
   $('bClaude').onclick = async () => {
     if (busy) return say('One thing at a time: still busy with the last one.');
     busy = true; $('bClaude').disabled = $('bGo').disabled = true; say('Starting. Leave Jarvis open.');
-    const r = await jarvis.brainClaude().catch(e => ({ error: e.message })); busy = false; $('bClaude').disabled = false;
+    const first = choosing(), r = await jarvis.brainClaude().catch(e => ({ error: e.message })); busy = false; $('bClaude').disabled = false;
     if (r.error) { await open(); return say('That did not work: ' + r.error + '.', true); }
-    await again(); await open(); say('Done. Claude is linked.');
+    await again(); if (first) return picked('Claude it is, sir. Ask me something.'); await open(); say('Done. Claude is linked.');
   };
-  $('bCheck').onclick = async () => { say('Looking for Claude...'); const b = await again(); say(b.kind === 'claude' ? 'Claude is linked.' : 'No Claude Code on this PC yet. Press Install Claude for me.', b.kind !== 'claude'); };
+  $('bCheck').onclick = async () => { say('Looking for Claude...'); await again(); if (S.status.claude.connected) return $('bClaude').onclick(); say('No Claude Code on this PC yet. Press Install Claude for me.', true); };
   $('bClose').onclick = () => { m.hidden = true; }; m.onclick = e => { if (e.target === m) m.hidden = true; };
   addEventListener('keydown', e => { if (e.key === 'Escape') m.hidden = true; });
   $('linkChip').onclick = open;
@@ -585,7 +594,7 @@ const back = (() => { try { return !!sessionStorage.getItem('jarvis.up'); } catc
   line('ALL SYSTEMS ONLINE', 'WELCOME BACK, SIR'); await wait(650);
   $('boot').classList.add('gone'); document.body.classList.add('on');
   S.booted = true; S.bootAt = performance.now(); window.__booted = true; try { sessionStorage.setItem('jarvis.up', '1'); } catch {}
-  showBrain(); if (!back && S.status && !S.status.brain.ok) Brain.open();
+  showBrain(); if (S.status && !S.status.brain.ok && (!back || S.status.brain.choose)) Brain.open();
   renderMemories(S.memories);
   setTimeout(() => q.focus(), 1200);
 })();

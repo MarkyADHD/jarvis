@@ -102,6 +102,7 @@ const killTree = p => process.platform === 'win32' ? spawnSync('taskkill', ['/pi
 const BACKUP_LINE = "Heads up, boss, the Claude brain isn't answering, so I'm on the local backup.";
 const SIGNED_OUT = "Heads up, boss, my Claude sign-in has expired. Open a terminal, type claude, and sign in again, so I'm on the local backup until you do.";
 const NO_CLI = "Heads up, boss, Claude isn't installed on this PC, so I'm on the local brain. To stop me trying Claude first, pick Local model only in Settings.";
+const UNPICKED = "I need a brain before I can think, sir. Pick Claude or the free one on the screen that says Choose his brain, and I'm all yours.";
 const NOT_FOUND ='Claude Code not found. Install it and run `claude` once to sign in.';
 class Claude extends EventEmitter {
   constructor(bin = process.env.JARVIS_CLAUDE_BIN || 'claude') { super(); this.want = bin; Object.assign(this, resolveBin(bin)); this.sessionId = null; this.proc = null; this.localStops = new Set(); }
@@ -192,6 +193,7 @@ class Claude extends EventEmitter {
   }
 
   send(text, imgs = []) {
+    if (this.unpicked) return void setImmediate(() => { this.emit('delta', UNPICKED); this.emit('done', { text: UNPICKED, error: null }); });   // new here, hasn't chosen yet: neither brain is used unasked
     this.last = { text, imgs };
     if (this.localOnly || this.localUntil > Date.now()) return this.local(text, imgs);   // localOnly: Settings > Brain = local model, or no Claude on this PC
     if (!this.proc) { this.resumed = !!this.sessionId; this.start(); }

@@ -401,3 +401,10 @@ Marky: "you can talk and say jarvis afterwards for example 'Turn the light off j
 Measured with the real speech model, 90 new phrases in 3 computer voices: remarks to him 128 of 132, talk about him ending on his name 0 of 138 false. Written in four rounds, adjusting after each; before adjusting, all rounds together: 118 of 132 and 30 false. The last round: 30 of 30 and 3 of 30 false. The 88 phrases from the first version still come out right.
 Tested: npm test; the real HUD page in Chromium with a recording of both of Marky's sentences. NOT tested: a real voice and microphone.
 - ponytail: a list of words that take a name after them, so a rare verb ("I adore Jarvis") slips through and he answers.
+
+## Choosing his brain on the first start (3.23.0, 2026-12-29)
+Marky's ask: setup must never put Claude Code on someone's PC without asking. The .exe never did; the choice only showed on PCs without Claude.
+- Someone new (no settings and no chat yet) now always gets "Choose his brain" first, even with Claude or a local model already on the PC. `pickBrain` in settings.json is kept until they choose, so closing the screen or restarting doesn't choose for them. Until then neither brain is started or used; he says so if spoken to.
+- What is already there gets "Use Claude" or "Use this one", with nothing downloaded. A working Claude in an unusual place is not installed twice.
+- Anyone who has used Jarvis before keeps the brain they have and is not asked.
+Tested: npm test (1 new); the real app on Linux as a new user with Claude, a new user without, and an existing user. `tests/windows/app.js` goes through the choice on Windows. NOT tested: a real person's sign-in after "Use Claude".

@@ -349,13 +349,14 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
 </div></div>
 <div id="brainModal" hidden><div class="panel setp" role="dialog" aria-label="Choose Jarvis's brain" style="width:min(620px,94vw)">
   <div class="ptitle">Choose his brain<span>Esc closes</span></div>
+  <p style="margin:0 0 6px;color:var(--muted);font-size:14px">Nothing is installed or used until you pick. You can switch any time in Settings &gt; Brain.</p>
   <div class="job" style="border:0"><h3>Free, on this PC</h3>
     <p>No account and no monthly cost: the AI itself runs on this PC. He can still use your apps, music, lights, reminders, files and the web. He is not as clever as with Claude: fine for everyday things, but he makes more mistakes on long or fiddly jobs.</p>
     <p class="dim" id="bPlan"></p>
     <div class="bar" id="bBar" style="margin-top:12px" hidden><i></i></div>
     <div class="jbtns"><button type="button" id="bGo">Set it up for me</button></div></div>
   <div class="job"><h3>Claude</h3>
-    <p>The smartest option. Needs a paid Claude plan. This installs Claude Code, then opens a page for you to sign in.</p>
+    <p>The smartest option. Needs a paid Claude plan. <span id="bHow">This installs Claude Code, then opens a page for you to sign in.</span></p>
     <div class="jbtns"><button type="button" id="bClaude">Install Claude for me</button><button type="button" id="bCheck">I already have it</button></div></div>
   <div class="jbtns" style="border-top:1px solid rgba(255,255,255,.15);padding-top:14px"><button type="button" id="bClose">Close</button><small id="bMsg" role="status" style="align-self:center;color:var(--muted)"></small></div>
 </div></div>

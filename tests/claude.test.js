@@ -24,6 +24,11 @@ test('Claude failing before any text hands the turn to the local brain', () => {
   assert.equal(done.error, 'boom');
 });
 
+test('someone new who has not picked a brain is asked to, and neither brain is used', async () => {
+  const c = new Claude('/nope/claude'); c.unpicked = true; c.local = c.start = () => assert.fail('a brain was used');
+  const done = new Promise(r => c.on('done', r)); c.send('hi'); assert.match((await done).text, /Pick Claude or the free one/); c.cancel();
+});
+
 test('background jobs are reported while running and cleared when done', () => {
   const c = new Claude(), seen = [];
   c.on('tasks', t => seen.push(t));
