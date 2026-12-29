@@ -412,7 +412,7 @@ Tested: npm test (1 new); the real app on Linux as a new user with Claude, a new
 ## Passing remarks are not orders (unreleased, 2026-12-29)
 Marky: "next time, yeah" sent him off doing things. The words reached him fine; nothing told him a remark isn't an order.
 - `claude.js` and `local.js`: a remark, an agreement or half a thought gets a few words back and no action, unless it answers what he just asked or is one of his routines. If it might be an order he asks.
-Tested: npm test. `tests/windows/local.js` now says "Next time, yeah." too. Real local models on GitHub's Windows: qwen3.5 2b, 4b and 9b all answered it in words and did nothing. That first wording split up the Trello example (4b set a reminder instead of offering to build it) and 2b repeated its sample reply elsewhere, so the example was moved and shortened. NOT tested: Claude itself with the new wording.
+Tested: npm test. `tests/windows/local.js` now says "Next time, yeah." too. Real local models on GitHub's Windows: qwen3.5 2b, 4b and 9b all answered it in words and did nothing. Twice each. Out of 18 requests, wrong: 2b 6 then 5, 4b 1 then 2 (Todoist both times, as before this change), 9b 1 in the first run. Between the runs the example was moved, because it sat between the Trello example and its "yes", and lost its sample reply, which 2b was repeating elsewhere. NOT tested: Claude itself with the new wording.
 
 ## Better ears for a northern accent (unreleased, 2026-12-29)
 Marky: he "still hears me wrong most of the time", with a rough northern accent, and wants the best model, Whisper or not. His PC already ran Parakeet Unified, not Whisper.
