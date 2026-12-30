@@ -25,6 +25,13 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 Neither is required. Without them he runs on a [free AI model on your own PC](#no-claude-no-problem) and a built-in offline voice.
 
+## New in 3.25
+
+- **Priority speaker.** Games, music and everything else go down a little while he talks, then back up. A little, a lot or off, in
+  **Settings > Voice > Priority speaker**.
+
+Not tested yet: audio mixers like the GoXLR.
+
 ## New in 3.24
 
 - **Better ears.** Whole sentences go to a new speech model that copes better with strong accents and noise. It still all happens on
@@ -44,8 +51,6 @@ Not tested yet: a real hand on a real webcam since the new look. More under [Bar
 
 - **He laughs, sighs and whispers** when it fits. ElevenLabs does it properly, the offline voice does a simpler version, and the
   Professional personality doesn't. Switch it off in **Settings > Voice > Laughs and emotion**.
-- **Priority speaker.** Games, music and everything else go down a little while he talks, then back up. A little, a lot or off, in
-  **Settings > Voice > Priority speaker**.
 
 ## New in 3.20
 

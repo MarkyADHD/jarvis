@@ -1,15 +1,12 @@
 ## New
-- **Better ears.** Whole sentences now go to a new speech model, Cohere Transcribe 2.0 Nano, which copes better with strong accents and noise. It runs on your own PC, and your voice still never leaves it to be understood.
-- **"Jarvis, stop" gets through** even when it sounds like "Java stop".
-- **Passing remarks aren't orders.** "Next time, yeah" gets a few words back instead of setting him off.
+- **Priority speaker.** Games, music and other apps go down while Jarvis talks, then back to where they were. It's on, turned down a little, from the start. Pick a little, a lot or off in **Settings > Voice > Priority speaker**, or just ask him.
 
 ## Good to know
-- The new model downloads once in the background, 516 MB, the first time he starts after updating. He uses the current one until it's ready.
-- It takes about 0.8 GB more memory. PCs with under 12 GB skip it.
-- On some older copies of Windows it can't be unpacked. Then he keeps the current model.
+- It moves the sliders in Windows' own volume mixer. Move one yourself while he talks and he leaves it where you put it.
+- Programs that take over the sound card completely, and sound from other devices, aren't turned down.
 
 ## Not tested yet
-- Real people: it was measured on computer voices modelled on 13 northern English speakers.
+- Audio mixers like the GoXLR.
 
 ## Installing
-Already on 3.3.0 or later? Jarvis updates himself when you're away. Otherwise download **Jarvis Setup 3.24.0.exe** below and run it.
+Already on 3.3.0 or later? Jarvis updates himself when you're away. Otherwise download **Jarvis Setup 3.25.0.exe** below and run it.
