@@ -1,7 +1,7 @@
 // Priority speaker: while he talks, every other app on the PC is turned down (Settings > Voice). The HUD says when he is talking,
 // again every 2 s; if it goes quiet without saying so (a reload, a crash) everything comes back up. The work is in duck.ps1.
 const { spawn } = require('child_process'), path = require('path');
-const LEVELS = { off: 1, little: 0.6, lot: 0.25 };
+const LEVELS = { off: 1, little: 0.25, lot: 0.08 };
 
 class Duck {
   constructor(file, level, { spawn: sp = spawn, on = process.platform === 'win32', quiet = 5000 } = {}) { Object.assign(this, { file, level, sp, on, quiet }); }
