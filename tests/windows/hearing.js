@@ -8,8 +8,12 @@ const stt = require('../../src/main/stt'), instant = require('../../src/main/ins
     const b = fs.readFileSync(wav), at = b.indexOf('data') + 8; return Float32Array.from({ length: (b.length - at) >> 1 }, (_, i) => b.readInt16LE(at + i * 2) / 32768);
   };
   const v = await stt.voice(); assert.match(v.name, /Parakeet/, 'fell back to ' + v.name);
-  const hear = async pcm => { const t = Date.now(), text = await stt.transcribe(pcm); console.log(`heard "${text}" in ${Date.now() - t} ms with ${v.name}`); return text; };
+  const hear = async pcm => { const t = Date.now(), text = await stt.transcribe(pcm); console.log(`heard "${text}" in ${Date.now() - t} ms with ${stt.engine()}`); return text; };
   assert.deepEqual(instant.match(await hear(say('Open notepad.'))), ['open notepad']);
+  // The second model, downloaded and unpacked the way he does it at home, and he really uses it for sentences.
+  assert.ok(await stt.sentences(), 'Nano did not load'); assert.match(stt.engine(), /Nano/);
+  assert.match(await hear(say('Turn the music down a bit, I am trying to work out what is wrong with my computer.')), /turn the music down a bit.*what is wrong with my computer/i);
+  assert.match(stt.engine(), /Nano/, 'Nano fell over');
   // One word on its own, with the silence a microphone leaves around it: the old model got one in four of these wrong.
   // One may go wrong: "pair" from Windows' robot voice is a close call.
   const words = ['Pair', 'Stop', 'Yes', 'Next', 'Pause', 'Skip', 'Mute', 'Play'], wrong = [];

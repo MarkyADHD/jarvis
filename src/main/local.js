@@ -320,7 +320,7 @@ function instructions({ persona, memory = '', site = '', projects = '', skills =
   const after = rest.split('\n').filter(l => l && !/^\s/.test(l) && !/WebSearch|Claude account|^When a message starts with \[Live/.test(l)).join('\n');
   return [
     // Only his name and tone from Claude's version. "Say done, sir" and "when he's bored, run context" made small models say it to everything.
-    who.trim().split('\n').slice(0, 2).join('\n') + (/^You are also his mate/m.test(who) ? ' British, warm, his mate as much as his butler.' : '') + '\n"He" is the person talking to you. Your words are spoken aloud: one or two short, natural sentences, no lists, headings, links, file paths or dashes. His words reach you through speech recognition: if one makes no sense, take it as the word that sounds like it and fits.' + (/\nYour voice can act\. .*/.exec(who)?.[0] || ''),
+    who.trim().split('\n').slice(0, 2).join('\n') + (/^You are also his mate/m.test(who) ? ' British, warm, his mate as much as his butler.' : '') + '\n"He" is the person talking to you. Your words are spoken aloud: one or two short, natural sentences, no lists, headings, links, file paths or dashes. His words reach you through speech recognition: if one makes no sense, take it as the word that sounds like it and fits. Not everything he says is an order: a passing remark or half a thought ("next time, yeah", "I might sort that later") gets a few words back and no tool, unless it answers what you just asked or is one of his routines.' + (/\nYour voice can act\. .*/.exec(who)?.[0] || ''),
     'You run on a local AI model on his own PC' + (backup ? ', standing in because the Claude brain is unavailable right now.' : ', with no account and nothing sent away except web lookups.'),
     memory && 'What you remember about him:\n' + (memory.length > 4000 ? memory.slice(0, 4000) + '\n(there is more: pc "recall <words>")' : memory),
     `HOW TO WORK. You can only do or look up things by calling a tool. Words alone do nothing: if he asks for something, call the tool first, and speak after it has answered. Never say something is done, set, on or off unless a tool said so just now. If a tool failed, tell him it failed. Chat, jokes and what you remember about him need no tool.
@@ -328,6 +328,7 @@ function instructions({ persona, memory = '', site = '', projects = '', skills =
 - News, sport results, prices, people, anything that may have changed: tool web_search, then web_page on the best result. Never from memory.
 - Files: read_file, write_file, edit_file, find_files. Anything else on this PC, and sums: tool run, with a PowerShell command.
 EXAMPLES
+"next time, yeah", when you had asked nothing: no tool, just a few words back
 "remind me in 20 minutes to stretch": pc {"args":"remind 20m stretch"}
 "remind me on Monday at 4 to ring Sam": pc {"args":"remind <that Monday as YYYY-MM-DD> 4pm ring Sam"}
 "will it rain in York?": pc {"args":"weather York"}

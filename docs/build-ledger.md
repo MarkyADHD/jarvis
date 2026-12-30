@@ -408,3 +408,29 @@ Marky's ask: setup must never put Claude Code on someone's PC without asking. Th
 - What is already there gets "Use Claude" or "Use this one", with nothing downloaded. A working Claude in an unusual place is not installed twice.
 - Anyone who has used Jarvis before keeps the brain they have and is not asked.
 Tested: npm test (1 new); the real app on Linux as a new user with Claude, a new user without, and an existing user. `tests/windows/app.js` goes through the choice on Windows. NOT tested: a real person's sign-in after "Use Claude".
+
+## Passing remarks are not orders (3.24.0, 2026-12-29)
+Marky: "next time, yeah" sent him off doing things. The words reached him fine; nothing told him a remark isn't an order.
+- `claude.js` and `local.js`: a remark, an agreement or half a thought gets a few words back and no action, unless it answers what he just asked or is one of his routines. If it might be an order he asks.
+Tested: npm test. `tests/windows/local.js` now says "Next time, yeah." too. Real local models on GitHub's Windows: qwen3.5 2b, 4b and 9b all answered it in words and did nothing. Twice each. Out of 18 requests, wrong: 2b 6 then 5, 4b 1 then 2 (Todoist both times, as before this change), 9b 1 in the first run. Between the runs the example was moved, because it sat between the Trello example and its "yes", and lost its sample reply, which 2b was repeating elsewhere. NOT tested: Claude itself with the new wording.
+
+## Better ears for a northern accent (3.24.0, 2026-12-29)
+Marky: he "still hears me wrong most of the time", with a rough northern accent, and wants the best model, Whisper or not. His PC already ran Parakeet Unified, not Whisper.
+- Cohere Transcribe 2.0 Nano (Apache 2.0) now takes every sentence. Parakeet keeps the one-word orders, and does it all while Nano downloads (516 MB, once), if it fails, or on a PC with under 12 GB of memory. Nano always runs on the processor, no graphics card or account needed. Sound never leaves the PC.
+- The file comes from the sherpa-onnx releases on GitHub and is only unpacked if its fingerprint is the tested one. Windows' own tar unpacks it; if an old Windows 10 tar can't, he keeps Parakeet.
+- "Jarvis, stop" came out as "Java stop", "JavaStop" or "Davis, stop" in northern voices, before and after. Now understood.
+- Memory: 2.1 GB with both, against 1.3 GB before (3.1 GB until the engine's spare pool was switched off). Time per sentence on a slow test machine: about 0.5 s against 0.25 s.
+Measured on computer voices modelled on 13 northern speakers (Piper's northern_english_male and 12 VCTK speakers), not on real people:
+| | before | Nano |
+|---|---|---|
+| 156 sentences over noise, with a mistake | 32 | 22 |
+| words wrong in them | 4.1% | 2.7% |
+| 227 words through the browser's microphone clean-up | 18 | 14 |
+| the same without the clean-up | 14 | 7 |
+| 85 short orders wrong | 16 | 16 |
+| 70 one-word orders, computer voices, Nano alone | 15 | 27 or more |
+- The microphone clean-up costs a little. Left on: hands-free, claps and echo removal are tuned to it, and the sample is small.
+- "Pair my Nanoleaf" is still mostly wrong in these voices with either model.
+Published accent results (EdAcc, arXiv 2612.19230) put Nano level with Whisper large-v3-turbo and ahead of the Parakeets listed; Parakeet Unified isn't in that table.
+Release review: if the download arrives but can't be used (an old tar, a changed file), it is not fetched again for 30 days. Before, it would have been 516 MB at every start.
+NOT tested: any real northern person, Marky's voice or GoXLR. Whisper turbo was too slow here to finish the comparison; Cohere's 2B model and Qwen3 1.7B were not run.

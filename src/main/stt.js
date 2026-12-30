@@ -1,6 +1,8 @@
 // Speech-to-text, all local, no Python, no API.
 // Live voice: NVIDIA Parakeet Unified EN 0.6B (ONNX, NVIDIA Open Model License) on onnxruntime-node -- GPU via DirectML or CPU int8.
 // It replaced Parakeet TDT 0.6B v2, which needs a sentence to go on: 17 of 60 real one-word recordings wrong, against 2 for this one.
+// Cohere Transcribe 2.0 Nano (ONNX, Apache 2.0) then takes everything longer than a one-word order: it copes better with
+// strong accents and noise. Parakeet keeps the one-word orders, where it is well ahead, and covers whenever Nano can't.
 // Whisper (transformers.js) covers while Parakeet is loading, and if it can't load.
 // Models download once to %LOCALAPPDATA%/jarvis-v3/models, then stay warm in memory.
 const path = require('path');
@@ -19,6 +21,10 @@ const OLD = path.join(CACHE, 'istupakov', 'parakeet-tdt-0.6b-v2-onnx');   // the
 // Gaming: cap CPU inference to a quarter of the logical cores (ORT defaults to every physical core), so a hands-free
 // phrase mid-match doesn't spike the whole CPU. ponytail: fixed ratio; make it a setting if he wants faster/slower.
 const THREADS = Math.max(2, Math.floor(os.cpus().length / 4));
+const LEAN = { enableCpuMemArena: false };   // no spare memory pool: 1 GB less with both models loaded, for no speed
+// The second pair of ears. Published as one archive, so it is checked against this fingerprint before it is unpacked.
+const NANO = 'sherpa-onnx-cohere-transcribe-2.0-nano-int8', NANO_SHA = '9ebcb7a6e2717f685111d515e39e872bc54e9c2bd45c2b16a52e8b619b9cafb3';
+const NANO_URL = `https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${NANO}.tar.bz2`;
 // CPU by default: on his RTX 4070 the int8 CPU encoder beat DirectML (0.1-0.4 s vs 0.25-0.7 s a phrase); GPU is opt-in.
 let asrP = null, voiceP = null, live = null, mode = 'cpu', current = 'loading';
 
@@ -46,6 +52,62 @@ async function download(from, files) {
   return dir;
 }
 
+// 516 MB to download, 955 MB unpacked. ponytail: needs a tar that knows bz2 (Windows' own may not on an old Windows 10): without it he just keeps Parakeet.
+async function fetchNano() {
+  const dir = path.join(CACHE, NANO), tmp = dir + '.part', zip = dir + '.tar.bz2', no = dir + '.failed';
+  if (fs.existsSync(dir)) return dir;
+  // It all arrived and was still no good: that won't change by tomorrow, so don't fetch 516 MB again at every start.
+  if (fs.existsSync(no) && Date.now() - fs.statSync(no).mtimeMs < 30 * 864e5) throw new Error('it could not be used last time, next try within a month');
+  const space = fs.statfsSync(CACHE); if (space.bavail * space.bsize < 4e9) throw new Error('less than 4 GB free on the drive');
+  try {
+    const r = await fetch(NANO_URL); if (!r.ok) throw new Error('download: HTTP ' + r.status);
+    const hash = require('crypto').createHash('sha256');
+    await require('stream/promises').pipeline(require('stream').Readable.fromWeb(r.body), async function* (src) { for await (const c of src) { hash.update(c); yield c; } }, fs.createWriteStream(zip));
+    fs.writeFileSync(no, '');
+    if (hash.digest('hex') !== NANO_SHA) throw new Error('the download is not the file that was tested');
+    fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp);
+    const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+    await require('util').promisify(require('child_process').execFile)(tar, ['-xjf', zip, '-C', tmp, '--strip-components=1', ...['tokens.txt', 'cohere-encoder.int8.onnx', 'cohere-decoder.int8.onnx'].map(f => `${NANO}/${f}`)], { windowsHide: true });
+    fs.renameSync(tmp, dir); fs.rmSync(no, { force: true }); return dir;
+  } finally { fs.rmSync(zip, { force: true }); fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
+// Sound -> words, one word piece at a time. Always on the CPU.
+async function openNano() {
+  const ort = require('onnxruntime-node'), T = (type, data, dims) => new ort.Tensor(type, data, dims), int = (a, dims) => T('int64', BigInt64Array.from(a.map(BigInt)), dims);
+  const dir = await fetchNano(), mel = await download(MEL, ['nemo128.onnx']);
+  const open = f => ort.InferenceSession.create(f, { ...LEAN, intraOpNumThreads: THREADS });
+  const pre = await open(path.join(mel, 'nemo128.onnx')), enc = await open(path.join(dir, 'cohere-encoder.int8.onnx')), dec = await open(path.join(dir, 'cohere-decoder.int8.onnx'));
+  const vocab = fs.readFileSync(path.join(dir, 'tokens.txt'), 'utf8').split('\n').map(l => l.slice(0, l.lastIndexOf(' ')));
+  const START = ['▁', '<|startofcontext|>', '<|startoftranscript|>', '<|pnc|>', '<|verbatim|>', '<|en|>'].map(t => vocab.indexOf(t)), END = vocab.indexOf('<|endoftext|>');
+  const memory = () => T('float32', new Float32Array(4 * 4 * 1024 * 128), [4, 1, 4, 1024, 128]);
+  async function run(pcm) {
+    const { features, features_lens } = await pre.run({ waveforms: T('float32', pcm, [1, pcm.length]), waveforms_lens: int([pcm.length], [1]) });
+    // The last frame is padding, which this model takes for sound.
+    const [, M, N] = features.dims, len = Number(features_lens.data[0]), sound = new Float32Array(M * len);
+    for (let m = 0; m < M; m++) sound.set(features.data.subarray(m * N, m * N + len), m * len);
+    const x = await enc.run({ mel: T('float32', sound, [1, M, len]) }), out = [];
+    let k = memory(), v = memory(), toks = START, at = 0;
+    for (const most = 20 + pcm.length / 16000 * 12; out.length < most;) {   // nobody says more than that: a loop ends here
+      const r = await dec.run({ tokens: int(toks, [1, toks.length]), in_n_layer_self_k_cache: k, in_n_layer_self_v_cache: v, n_layer_cross_k: x.n_layer_cross_k, n_layer_cross_v: x.n_layer_cross_v, offset: int([at], []) });
+      k = r.out_n_layer_self_k_cache; v = r.out_n_layer_self_v_cache; at += toks.length;
+      const V = r.logits.dims[2], l = r.logits.data.subarray((toks.length - 1) * V); let b = 0; for (let i = 1; i < V; i++) if (l[i] > l[b]) b = i;
+      if (b === END) break; out.push(b); toks = [b];
+    }
+    return out.map(i => vocab[i]).filter(t => !/^<\|/.test(t)).join('').replace(/▁/g, ' ').trim();
+  }
+  await run(new Float32Array(16000)); return run;
+}
+
+// Starts once Parakeet is up, so he can hear while this downloads. ponytail: one try per start of the app.
+let nano = null, nanoP = null;
+const sentences = () => nanoP ??= os.totalmem() < 12e9 ? Promise.resolve(null)   // with both he takes about 2 GB of memory, 1.3 GB before
+  : openNano().then(run => { console.log('[jarvis] hearing: Nano ready'); return nano = run; }, e => { console.error(`[jarvis] hearing: no Nano (${e.message}), Parakeet does it all`); return null; });
+async function longer(pcm) {
+  try { return nano ? await nano(pcm) : ''; }
+  catch (e) { console.error('[jarvis] hearing: Nano failed, Parakeet does it all:', e.message); nano = null; return ''; }
+}
+
 // One word gives the model little to go on, so anything this short is also checked against the orders he often gives on their
 // own: how likely is it that he said exactly this? Below the bar it isn't one of them. "Yes" and "no" sit close to a lot of
 // other short words, so theirs is higher. ponytail: bars set by hand from test clips (docs/build-ledger.md), not learned.
@@ -62,7 +124,7 @@ async function parakeet(gpu) {
   // ponytail: any DX12 adapter passes, integrated GPUs included; check adapter VRAM if a weak iGPU ever picks this.
   if (gpu) await (await open('nemo128.onnx', { executionProviders: ['dml'] })).release();
   await download(gpu ? FULL : INT8, gpu ? ['encoder.weights', 'encoder.onnx'] : ['encoder.int8.onnx']);
-  const enc = gpu ? await open('encoder.onnx', { executionProviders: ['dml'] }) : await open('encoder.int8.onnx', { intraOpNumThreads: THREADS });
+  const enc = gpu ? await open('encoder.onnx', { executionProviders: ['dml'] }) : await open('encoder.int8.onnx', { ...LEAN, intraOpNumThreads: THREADS });
   const dec = await open('decoder.int8.onnx', { intraOpNumThreads: 1 }), joint = await open('joiner.int8.onnx', { intraOpNumThreads: 1 });
   const vocab = fs.readFileSync(path.join(dir, 'tokens.txt'), 'utf8').trim().split('\n').map(l => l.slice(0, l.lastIndexOf(' ')));
   const blank = vocab.length - 1;
@@ -100,10 +162,11 @@ async function parakeet(gpu) {
   }
 
   async function run(pcm, short) {
+    if (!short) { const t = await longer(pcm); if (t) return t; }
     const { features, features_lens } = await pre.run({ waveforms: T('float32', pcm, [1, pcm.length]), waveforms_lens: T('int64', BigInt64Array.of(BigInt(pcm.length)), [1]) });
     const { outputs, encoded_lengths } = await enc.run({ audio_signal: features, length: features_lens });
     const [, D, N] = outputs.dims, e = outputs.data, len = Number(encoded_lengths.data[0]), frame = new Float32Array(D), toks = [];
-    if (short) { const w = await order(outputs, len); if (w) return w; }
+    if (short) { const w = await order(outputs, len) || await longer(pcm); if (w) return w; }
     const start = await after(blank, zero(), zero());
     // A short word can come out as nothing, a hair behind "no word here". So if nothing was heard, listen for the next best thing.
     for (const lean of [0, 2, 4, 6]) {
@@ -131,7 +194,7 @@ const fallback = (from, e, next) => { console.error(`[jarvis] hearing: ${from} f
 function voice(gpu = mode === 'gpu') {
   const p = voiceP ??= (gpu ? parakeet(true).catch(e => fallback('GPU', e, () => parakeet(false))) : parakeet(false))
     .catch(e => fallback('Parakeet', e, whisper))
-    .then(v => { if (voiceP === p) { live = v; current = v.name; } if (/Parakeet/.test(v.name)) fs.rm(OLD, { recursive: true, force: true }, () => {}); return v; },
+    .then(v => { if (voiceP === p) { live = v; current = v.name; } if (/Parakeet/.test(v.name)) { fs.rm(OLD, { recursive: true, force: true }, () => {}); sentences(); } return v; },
       e => { if (voiceP === p) { voiceP = null; current = 'unavailable'; } throw e; });
   return voiceP;
 }
@@ -187,10 +250,12 @@ const NAME_LATER = /\b(?:javis|jarvice|[cs]harvis)\b|(?<=,\s*)(?:chavez|java's|j
 const PAIR = /^((?:(?:hey|ok|okay|yo)[\s,]+)?(?:jarvis[\s,.]+)?(?:(?:can|could) you |please )?)(?:pear|pare|payer)(?=[.!?]*$| (?:the|my|a|with|it|up|new|nanoleaf)\b)/i;
 // "Jarvis, stop the music" often comes out as "Jarvis stopped the music".
 const STOP = /^((?:(?:hey|ok|okay|yo)[\s,]+)?jarvis[\s,.]+)stop(?:s|ped) (?=(?:(?:the |this |that )?(?:music|song)|talking)[\s.!?]*$)/i;
+// "Jarvis, stop" on its own, the one order that must get through: "Java stop", "JavaStop", "Davis, stop!", "Jarvis stopped."
+const HALT = /^(?:(?:hey|ok|okay|yo)[\s,]+)?(?:java|jave|[jd]ar?vis)[\s,.]*stop(?:s|ped)?[.!?]*$/i;
 function cleanTranscript(t) {
   const s = String(t || '').replace(/\s+/g, ' ').trim();
-  return JUNK.test(s) ? '' : s.replace(WAKE_ISH, (_m, g) => (g ? g.replace(/^you\b/i, 'Yo') : '') + 'Jarvis').replace(WAKE_NEAR, '$1Jarvis').replace(NAME_LATER, 'Jarvis')
+  return JUNK.test(s) ? '' : HALT.test(s) ? 'Jarvis, stop.' : s.replace(WAKE_ISH, (_m, g) => (g ? g.replace(/^you\b/i, 'Yo') : '') + 'Jarvis').replace(WAKE_NEAR, '$1Jarvis').replace(NAME_LATER, 'Jarvis')
     .replace(/\bnann?o[ -]?lea(?:f|ve)(s?)\b/gi, 'Nanoleaf$1').replace(/\bto morrow\b/gi, 'tomorrow').replace(PAIR, (_m, g) => g + (g ? 'pair' : 'Pair')).replace(STOP, '$1stop ');
 }
 
-module.exports = { voice, setMode, engine: () => current, transcribe, cleanTranscript };
+module.exports = { voice, setMode, sentences, fetchNano, engine: () => (nano && /Parakeet/.test(current) ? 'Nano and ' : '') + current, transcribe, cleanTranscript };

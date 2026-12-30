@@ -25,6 +25,14 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 Neither is required. Without them he runs on a [free AI model on your own PC](#no-claude-no-problem) and a built-in offline voice.
 
+## New in 3.24
+
+- **Better ears.** Whole sentences go to a new speech model that copes better with strong accents and noise. It still all happens on
+  your PC. It downloads once in the background (516 MB) and uses about 0.8 GB more memory; PCs with under 12 GB keep the old one.
+- **Passing remarks aren't orders.** "Next time, yeah" gets a few words back instead of setting him off.
+
+Not tested yet: real people. The accents were computer voices modelled on 13 northern English speakers.
+
 ## New in 3.22
 
 - **Barehands tab.** Press **Barehands** at the top, or say "open the board", and move notes, pictures and 3D models around your
