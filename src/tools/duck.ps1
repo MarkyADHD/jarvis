@@ -23,7 +23,7 @@ public static class Duck {
   // Windows remembers an app's volume. One that closes (or a PC that goes off) while turned down would come back quiet, so what
   // was turned down is kept in a file until it has been put back, and put right the next time that app is seen.
   static Dictionary<string, Low> owed = new Dictionary<string, Low>();
-  static string exe, file; static volatile float want = 1; static volatile bool quit; static bool changed; static AutoResetEvent woke = new AutoResetEvent(false);
+  static string exe = "", file; static volatile float want = 1; static volatile bool quit; static bool changed; static AutoResetEvent woke = new AutoResetEvent(false);
   static Guid none = Guid.Empty;
   static bool Same(float a, float b) { return Math.Abs(a - b) < 0.006f; }
   static float Get(App a) { float v; ((ISimpleAudioVolume)a.S).GetMasterVolume(out v); return v; }
