@@ -54,6 +54,7 @@ const is = (l, v) => l.length > 0 && l.every(x => Math.abs(x - v) < 0.02);
   const speak = async () => { js(`jarvis.say('This is a test sentence.')`); await wait(300); return js('Voice.busy()'); };
   console.log('       talking:', await speak()); await wait(3000); l = look(); check('he talks: the other program is down', is(of(l), 0.13), JSON.stringify(l)); check('and he is not', is(of(l, 'electron.exe'), 1));
   await wait(6000); check('he is done: back up', is(of(look()), 0.5), of(look()));
+  js('Mic.start()'); await wait(2500); check('he is being talked to (mic button): down', is(of(look()), 0.13), `${of(look())} ${await js('Mic.active()')}`); await js('Mic.stop()'); await wait(3000); check('and back up after', is(of(look()), 0.5), of(look()));
   await js(`jarvis.setSettings({ priority: 'off' })`); await speak(); await wait(2500); check('switched off: left alone while he talks', is(of(look()), 0.5), of(look()));
   await js(`jarvis.setSettings({ priority: 'lot' })`); await wait(5000); await speak(); await wait(2500); check('a lot: nearly gone', is(of(look()), 0.04), of(look()));
   await js('location.reload()'); await wait(8000); check('the HUD reloading mid-sentence brings it back up', is(of(look()), 0.5), of(look()));

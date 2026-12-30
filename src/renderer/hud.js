@@ -615,18 +615,18 @@ if (location.search.includes('demo')) setTimeout(() => {
 const Voice = (() => {
   let ctx, an, data, playing = null, queue = [], vol, deaf = false, text = '', endedAt = 0, said = [];
   const busy = () => !!playing || queue.length > 0;
+  // Priority speaker: main turns other apps down while he talks, or somebody talks to him (duck.js). A breath between sentences doesn't count as done.
+  let talked = -1e9, told = 0, low = false;
+  if (!window.PHONE) (function others() {
+    const now = performance.now(); if (busy()) talked = now;
+    const on = now - talked < 900; if (on !== low || (on && now - told > 2000)) { low = on; told = now; jarvis.talking(on); }
+    setTimeout(others, 50);
+  })();
   function ensure() {
     if (ctx) return;
     ctx = new AudioContext(); an = ctx.createAnalyser(); an.fftSize = 512;
     const boost = vol = ctx.createGain(); boost.gain.value = window.PHONE ? 3 : 1; an.connect(boost).connect(ctx.destination);   // phone speakers play it quiet
     data = new Uint8Array(an.fftSize);
-    // Priority speaker: main turns other apps down while he talks (duck.js). A breath between sentences doesn't count as done.
-    let talked = -1e9, told = 0, low = false;
-    if (!window.PHONE) (function others() {
-      const now = performance.now(); if (busy()) talked = now;
-      const on = now - talked < 900; if (on !== low || (on && now - told > 2000)) { low = on; told = now; jarvis.talking(on); }
-      setTimeout(others, 50);
-    })();
     (function meter() {
       if (playing) {
         an.getByteTimeDomainData(data);
@@ -668,6 +668,7 @@ const Voice = (() => {
   });
   function stop() { queue = []; if (playing) { const p = playing; playing = null; try { p.stop(); } catch {} } }
   return { busy, stop,
+    hear: () => { const now = performance.now(), first = now - talked > 900; talked = now; return first; },   // he is being talked to: other apps go down now, or their sound is in the words
     // For conversation mode: what he is saying, up to a moment after he stops; talk quieter; and stop for good, together with whatever is still on its way.
     text: () => playing || performance.now() - endedAt < 800 ? text : '',
     since: ms => said.filter(l => !l.to || performance.now() - l.to < ms + 800).map(l => l.text).join(' '),   // all he said in the last ms
@@ -729,7 +730,7 @@ const Mic = (() => {
     chunks = []; heard = false; peeked = false; silent = 0; t0 = performance.now();
     $('mic').classList.add('on'); setMode('listening', 'Listening');
     node.onaudioprocess = e => {
-      if (!on) return;
+      if (!on) return; Voice.hear();
       const d = to16k(e.inputBuffer.getChannelData(0), ctx.sampleRate); chunks.push(d);
       let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
       const rms = Math.sqrt(sum / d.length);
@@ -856,7 +857,7 @@ const Convo = (() => {
       if (!S.convo) return;
       const d = to16k(e.inputBuffer.getChannelData(0), ctx.sampleRate); let sum = 0; for (const v of d) sum += v * v;
       const rms = Math.sqrt(sum / d.length); if (S.mode === 'listening') S.energy = Math.max(S.energy, Math.min(1.3, rms * 12));
-      line = line.then(async () => { const p = await jarvis.vad(d); if (S.convo) turns.feed(d, p ?? (rms > 0.02 ? 1 : 0)); }).catch(() => {});
+      line = line.then(async () => { const p = await jarvis.vad(d); if (S.convo && p > 0.5) Voice.hear(); if (S.convo) turns.feed(d, p ?? (rms > 0.02 ? 1 : 0)); }).catch(() => {});
     };
     if (!voiceOn) { mute = true; $('voiceChip').click(); }   // a conversation needs his voice; put back afterwards
     show(); setMode('idle'); say("Go on then, sir, I'm listening.");
@@ -875,6 +876,7 @@ $('cvChip').onclick = () => Convo.active() ? Convo.stop() : Convo.start();
 // ---------- hands-free: always-on mic, VAD-segmented phrases; wake.js decides which ones are meant for Jarvis ----------
 const HandsFree = (() => {
   let on = false, ctx, stream, node, seg = [], pre = [], inSpeech = false, silent = 0, armed = 0, busy = false, peeked = false, ducked = false, loud = 0, before = { text: '', at: 0 };
+  const ear = new Ear();
   const SR = 16000, THR = 0.02;
   async function start() {
     try { stream = await openMic(); }
@@ -895,11 +897,13 @@ const HandsFree = (() => {
       if (rms > THR) { inSpeech = true; silent = 0; peeked = false; if (++loud > 1 && !ducked && Voice.text()) { ducked = true; Voice.duck(true); } }   // quieter while somebody talks over him: they are understood better
       else { loud = 0; if (inSpeech) silent += d.length / 16; }
       // What came just before counts too: the p of "pair" is too quiet to notice, and without it he heard "air".
+      if (inSpeech && !window.PHONE) { const from = seg.length ? [d] : [...pre, d];   // a voice, not just noise: other apps go quieter until he has finished, and a song that was in here before it is dropped
+        for (const x of from) jarvis.vad(x, true).then(p => { if (on && ear.feed(p, Date.now(), Date.now() - armed < 8000, rms) && Voice.hear() && seg.length > 15) seg = seg.slice(-10); }).catch(() => {}); }
       if (inSpeech) { seg.push(...pre, d); pre = []; } else { pre.push(d); while (pre.length * d.length / SR > 0.4) pre.shift(); }
       const len = seg.reduce((n, c) => n + c.length, 0) / SR;
       if (inSpeech && silent > 350 && !peeked && !busy && len > 0.5 && !cutOff(leadIn(len))) {   // same early start as the mic button
         peeked = true; const mine = seg, his = Voice.since(len * 1000);
-        jarvis.peek(join(seg), true).then(r => { if (r?.text && !isEcho(r.text, his) && seg === mine && silent > 350) { seg = []; inSpeech = false; silent = 0; Voice.stop(); q.value = r.text; send(); } });
+        jarvis.peek(join(seg), true).then(r => { if (r?.text && !isEcho(r.text, his) && seg === mine && silent > 350) { seg = []; inSpeech = false; silent = 0; ear.phrase(true); Voice.stop(); q.value = r.text; send(); } });
       }
       if (ducked && (!inSpeech || silent > 800)) { ducked = false; Voice.duck(false); }
       if (inSpeech && (silent > 800 || len > 15)) { const s = seg; seg = []; inSpeech = false; silent = 0; if (len > 0.5) handle(s, leadIn(len), Voice.since(len * 1000)); }
@@ -913,10 +917,10 @@ const HandsFree = (() => {
     try {
       const pcm = new Float32Array(chunks.reduce((n, c) => n + c.length, 0)); let o = 0; for (const c of chunks) { pcm.set(c, o); o += c.length; }
       const text = notHim((await jarvis.transcribe(pcm)).text || '', his);
-      if (!text) return;
+      if (!text) return his ? null : ear.phrase(false, Date.now());   // singing, most likely
       if (his && pipeDown(text)) { jarvis.cancel(); Voice.stop(); return setMode('idle', 'Standing by'); }
       if (WakeUp.hear(text)) return;   // two claps and "wake up, daddy's home"
-      const w = forMe(text, lead), waiting = Date.now() - armed < 8000; before = { text: w ? '' : text, at };
+      const w = forMe(text, lead), waiting = Date.now() - armed < 8000; before = { text: w ? '' : text, at }; ear.phrase(!!w || waiting, Date.now());
       if (w) {
         Voice.stop();                                   // talking to him always interrupts him
         if (w.rest && !/^(stop(?: talking)?|shut up|quiet|cancel)[.!]?$/i.test(w.rest)) { q.value = w.rest; send(); }

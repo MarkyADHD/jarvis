@@ -23,7 +23,7 @@ contextBridge.exposeInMainWorld('jarvis', {
   transcribe: pcm => ipcRenderer.invoke('transcribe', pcm),
   peek: (pcm, wake) => ipcRenderer.invoke('peek', pcm, wake),
   convo: (what, heard) => ipcRenderer.invoke('convo', what, heard),
-  vad: pcm => ipcRenderer.invoke('vad', pcm),
+  vad: (pcm, handsFree) => ipcRenderer.invoke('vad', pcm, handsFree),
   onTool: f => ipcRenderer.on('tool', (_e, t) => f(t)),
   onReminder: f => ipcRenderer.on('reminder', (_e, r) => f(r)),
   onUi: f => ipcRenderer.on('ui', (_e, a) => f(a)),
