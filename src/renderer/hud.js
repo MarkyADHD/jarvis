@@ -620,6 +620,13 @@ const Voice = (() => {
     ctx = new AudioContext(); an = ctx.createAnalyser(); an.fftSize = 512;
     const boost = vol = ctx.createGain(); boost.gain.value = window.PHONE ? 3 : 1; an.connect(boost).connect(ctx.destination);   // phone speakers play it quiet
     data = new Uint8Array(an.fftSize);
+    // Priority speaker: main turns other apps down while he talks (duck.js). A breath between sentences doesn't count as done.
+    let talked = -1e9, told = 0, low = false;
+    if (!window.PHONE) (function others() {
+      const now = performance.now(); if (busy()) talked = now;
+      const on = now - talked < 900; if (on !== low || (on && now - told > 2000)) { low = on; told = now; jarvis.talking(on); }
+      setTimeout(others, 50);
+    })();
     (function meter() {
       if (playing) {
         an.getByteTimeDomainData(data);
@@ -979,7 +986,7 @@ const Settings = (() => {
     $('sEngine').textContent = s.engine === 'elevenlabs' ? 'Using ElevenLabs' : s.engine === 'piper' ? 'Using the voice on this PC' : 'No voice available';
     sw('sJump', jumpIn);
     sw('sHands', s.hands); sw('sEmotion', s.emotion);
-    $('sSpeak').value = s.speakUp;
+    $('sSpeak').value = s.speakUp; $('sPriority').value = s.priority;
     if (jarvis.buzz) { $('buzzRow').hidden = false; sw('sBuzz', (await jarvis.buzz().catch(() => ({}))).on); }
     sw('sPtt', s.ptt); $('sPttKey').value = s.pttKey;
     $('sStt').value = s.stt; $('sSttState').textContent = s.sttEngine === 'loading' ? 'Loading (the first time downloads the model)…' : (s.sttEngine || '').replace(/^./, c => c.toUpperCase());
@@ -1027,6 +1034,7 @@ const Settings = (() => {
     showStyle(); await jarvis.setSettings({ personality: $('sStyle').value });
     if ($('sStyle').value === 'own' && !$('sOwn').value.trim()) { $('sOwn').focus(); msg('Describe him, then press Save.'); } else msg('He talks like that from his next reply.');
   };
+  $('sPriority').onchange = () => jarvis.setSettings({ priority: $('sPriority').value });
   $('sSpeak').onchange = () => jarvis.setSettings({ speakUp: $('sSpeak').value });
   $('sBuzz').onclick = async () => {
     $('sBuzzMsg').textContent = 'One second...'; const r = await jarvis.buzz(!isOn('sBuzz')).catch(e => ({ on: false, msg: 'That didn\'t work: ' + e.message }));

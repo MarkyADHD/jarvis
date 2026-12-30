@@ -44,6 +44,8 @@ Not tested yet: a real hand on a real webcam since the new look. More under [Bar
 
 - **He laughs, sighs and whispers** when it fits. ElevenLabs does it properly, the offline voice does a simpler version, and the
   Professional personality doesn't. Switch it off in **Settings > Voice > Laughs and emotion**.
+- **Priority speaker.** Games, music and everything else go down a little while he talks, then back up. A little, a lot or off, in
+  **Settings > Voice > Priority speaker**.
 
 ## New in 3.20
 

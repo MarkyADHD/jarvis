@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('jarvis', {
   wakeup: t => ipcRenderer.invoke('wakeup', t),
   wakeSong: () => ipcRenderer.invoke('wakeup:song'),
   wakePick: () => ipcRenderer.invoke('wakeup:pick'),
+  talking: on => ipcRenderer.send('talking', on),
   say: t => ipcRenderer.invoke('say', t),
   onAudio: f => ipcRenderer.on('audio', (_e, a) => f(a)),
   transcribe: pcm => ipcRenderer.invoke('transcribe', pcm),

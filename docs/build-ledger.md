@@ -434,3 +434,10 @@ Measured on computer voices modelled on 13 northern speakers (Piper's northern_e
 Published accent results (EdAcc, arXiv 2612.19230) put Nano level with Whisper large-v3-turbo and ahead of the Parakeets listed; Parakeet Unified isn't in that table.
 Release review: if the download arrives but can't be used (an old tar, a changed file), it is not fetched again for 30 days. Before, it would have been 516 MB at every start.
 NOT tested: any real northern person, Marky's voice or GoXLR. Whisper turbo was too slow here to finish the comparison; Cohere's 2B model and Qwen3 1.7B were not run.
+
+## Priority speaker (unreleased, 2026-12-30)
+Marky: "when jarvis speaks everything else lowers a little... Make it a setting."
+- Settings > Voice > Priority speaker: Down a little (60%, the default), Down a lot (25%), Off. By voice through `pc.js priority little|lot|off`, on every brain.
+- `src/tools/duck.ps1`, one PowerShell kept open, moves the sliders in Windows' own volume mixer for every app but Jarvis, on every output (a GoXLR shows up as several). `src/main/duck.js` starts it; the HUD says when he is talking. Pauses under 0.9 s between sentences don't bring things back up. Speech on the phone changes nothing on the PC.
+- Everything goes back to exactly where it was. A slider moved by hand while he talks is left alone. If Jarvis, the HUD or the helper dies mid-sentence, or an app closes while turned down, what is owed is in `duck.txt` in his data folder and is put right.
+- Not covered: sound from another device, and programs that take a sound card for themselves (exclusive mode).
