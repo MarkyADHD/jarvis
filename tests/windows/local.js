@@ -10,8 +10,15 @@ const tree = d => { try { return fs.readdirSync(d, { recursive: true }).map(Stri
 (async () => {
   console.log('plan', JSON.stringify(await setup.plan()));
   let shown = ''; const t0 = Date.now();
-  const model = await setup.install(p => { const s = p.text + ' ' + Math.floor(p.pct / 25) * 25 + '%'; if (s !== shown) console.log(shown = s); });
+  let model = await setup.install(p => { const s = p.text + ' ' + Math.floor(p.pct / 25) * 25 + '%'; if (s !== shown) console.log(shown = s); });
   console.log(`set up ${model} in ${Math.round((Date.now() - t0) / 1000)} s`, JSON.stringify(await local.ready()));
+  if (process.env.JARVIS_TEST_FORMAT) {   // a file from Hugging Face doesn't tell Ollama how this family writes tool calls
+    const f = process.env.JARVIS_TEST_FORMAT, r = await fetch(local.OLLAMA + '/api/create', { method: 'POST', body: JSON.stringify({ model: 'under-test', from: model, renderer: f, parser: f, stream: false }) });
+    console.log('format', f, r.status, (await r.text()).slice(0, 300)); model = 'under-test';
+  }
+  const about = await (await fetch(local.OLLAMA + '/api/show', { method: 'POST', body: JSON.stringify({ model }) })).json();
+  console.log('model', JSON.stringify({ capabilities: about.capabilities, details: about.details }), '\n' + String(about.modelfile).split('\n').filter(l => /^(FROM|RENDERER|PARSER|PARAMETER)/.test(l)).join('\n'));
+  console.log('loaded', JSON.stringify(await (await fetch(local.OLLAMA + '/api/ps')).json()), 'free GB', (os.freemem() / 2 ** 30).toFixed(1));
   local.configure({ model });
   require('../../src/main/bridge').serve(pc.DATA, {   // stands in for the app: his email
     mail: () => '1. Dave Jones: Pub on Saturday? (10 minutes ago)' });

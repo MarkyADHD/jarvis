@@ -10,13 +10,18 @@ on:
 
 jobs:
   local:
-    name: ${{ matrix.model }}
+    name: ${{ matrix.model }}${{ matrix.think && ' thinking' || '' }}
     strategy:
       fail-fast: false
       matrix:
-        model: ["qwen3.5:2b", "qwen3.5:4b", "qwen3.5:9b"]
+        include:
+          - { model: "qwen3.5:4b" }
+          - { model: "batiai/nemotron-cascade-3:iq4" }
+          - { model: "batiai/nemotron-cascade-3:iq4", think: "1" }
+          - { model: "hf.co/anik-jha/Nemotron-Labs-Cascade-3-30B-A3B-16GB-GGUF:Q4_K_M", format: "nemotron-3-nano" }
+          - { model: "hf.co/anik-jha/Nemotron-Labs-Cascade-3-30B-A3B-16GB-GGUF:Q4_K_M", format: "nemotron-3-nano", think: "1" }
     runs-on: windows-latest
-    timeout-minutes: 75
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,3 +31,6 @@ jobs:
         run: node tests/windows/${{ inputs.test == 'routine' && format('routine.js local {0}', matrix.model) || 'local.js' }}
         env:
           JARVIS_SETUP_MODEL: ${{ matrix.model }}
+          JARVIS_LOCAL_THINK: ${{ matrix.think }}
+          JARVIS_TEST_FORMAT: ${{ matrix.format }}
+          OLLAMA_LOAD_TIMEOUT: 60m

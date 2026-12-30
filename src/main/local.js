@@ -138,7 +138,7 @@ const post = (url, body, signal) => new Promise((ok, fail) => {
   req.on('error', fail); req.end(JSON.stringify(body));
 });
 async function chat({ url, model, messages, tools, format, signal }, give = () => {}) {
-  const oai = isOAI(url), body = { model, messages: oai ? messages.map(toOAI) : messages, stream: true, ...(tools && { tools }), ...(!oai && format && { format }), ...(!oai && { think: false, keep_alive: '10m', options: { num_ctx: CTX, temperature: 0.4 } }) };
+  const oai = isOAI(url), body = { model, messages: oai ? messages.map(toOAI) : messages, stream: true, ...(tools && { tools }), ...(!oai && format && { format }), ...(!oai && { think: process.env.JARVIS_LOCAL_THINK === '1', keep_alive: '10m', options: { num_ctx: CTX, temperature: 0.4 } }) };
   let r;
   try { r = await post(url + (oai ? '/chat/completions' : '/api/chat'), body, signal); }
   catch (e) { throw signal?.aborted ? e : new Error(`no local AI app is answering at ${url}`); }

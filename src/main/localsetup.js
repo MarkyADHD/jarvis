@@ -20,7 +20,7 @@ const free = () => { let d = process.env.OLLAMA_MODELS || os.homedir(); try { co
 let planned;
 async function plan() {
   planned ||= vram().then(v => ({ ...pick(Math.round(v * 10) / 10, os.totalmem() / GB), vram: Math.round(v) }));
-  const p = SIZES.find(s => s.model === process.env.JARVIS_SETUP_MODEL) || await planned, app = L.ollamaExe() !== 'ollama' || await L.ollama(0).then(() => true, () => false), now = await L.ready();
+  const p = SIZES.find(s => s.model === process.env.JARVIS_SETUP_MODEL) || (process.env.JARVIS_SETUP_MODEL ? { model: process.env.JARVIS_SETUP_MODEL, gb: 18 } : await planned), app = L.ollamaExe() !== 'ollama' || await L.ollama(0).then(() => true, () => false), now = await L.ready();
   return { ...p, app, need: Math.ceil(p.gb + (app ? 1 : 4)), room: Math.floor(free()), now: now.ok ? now.model : '', busy: !!running };
 }
 
