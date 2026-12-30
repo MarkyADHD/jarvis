@@ -466,6 +466,7 @@ function run(action, arg = '') {
     case 'phone': if (!raw) throw new Error('phone <message>'); return require('../main/bridge').call(DATA, 'phone', [raw]);   // buzz his phone (push.js)
     case 'projector': return require('../main/bridge').call(DATA, 'projector', [raw], 150000);   // him on a real wall, fitted round what is on it (projector.js)
     case 'wakesong': if (!raw) throw new Error('wakesong <song and artist, Spotify link or file path> | off'); return require('../main/bridge').call(DATA, 'wakesong', [raw]);   // what plays when he is woken with two claps
+    case 'priority': return require('../main/bridge').call(DATA, 'priority', [raw.toLowerCase()]);   // how far other apps go down while he talks
     case 'speakup': return require('../main/bridge').call(DATA, 'speakup', [raw.toLowerCase()]);   // how often he talks first
     case 'personality': return require('../main/bridge').call(DATA, 'personality', [raw]);   // how he talks (style.js)
     case 'update': return require('../main/bridge').call(DATA, 'app.update', [], 100000);   // self-update from GitHub
@@ -539,7 +540,7 @@ function run(action, arg = '') {
     case 'tool': case 'tools': return require('../main/owntools').command(raw);   // tools he builds into himself
     default:
       if (require('../main/owntools').has(action)) return require('../main/owntools').run(action, raw, (a, b = '') => (process.env.JARVIS_JOB ? asJob : run)(a, b));
-      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, forget, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, speakup, wakesong, personality, phone, mail, projector, clipboard, power, update, tool, twitch, discord, hands, business, job, context, health, doctor, lock, info');
+      throw new Error('actions: media, volume, open, spotify, game, light, note, remind, reminders, calendar, obs, screen, remember, forget, briefing, weather, time, define, iss, news, convert, map, window, ui, convo, speakup, priority, wakesong, personality, phone, mail, projector, clipboard, power, update, tool, twitch, discord, hands, business, job, context, health, doctor, lock, info');
   }
 }
 
@@ -549,7 +550,7 @@ module.exports = { run, BUILTIN, openApp, comboCodes, VK, APPS, whenMs, whenAt, 
 // Run by one of his ongoing jobs, not by him: it can't change jobs or restart things, and it keeps off the screen, sound
 // and keyboard while he is using the PC.
 const ROUTINE = /^remember \W*routine/i;
-const NOT_JOB = ['forget', 'tool', 'tools', 'job', 'jobs', 'power', 'update', 'lock', 'doctor', 'speakup', 'wakesong', 'personality', 'phone', 'mail'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
+const NOT_JOB = ['forget', 'tool', 'tools', 'job', 'jobs', 'power', 'update', 'lock', 'doctor', 'speakup', 'priority', 'wakesong', 'personality', 'phone', 'mail'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
 async function asJob(action, arg) {
   if (NOT_JOB.includes(action)) throw new Error(`${action} is not available to an ongoing job; ask him in your report`);
   if (action === 'camera' || action === 'projector') throw new Error('jobs never use the camera');

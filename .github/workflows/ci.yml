@@ -85,7 +85,7 @@ jobs:
         run: node tests/windows/app.js
 
   echo:
-    name: Jarvis on speakers, with a pretend sound card
+    name: Jarvis on speakers and other programs' volume, with a pretend sound card
     if: github.event_name == 'pull_request'
     runs-on: windows-latest
     timeout-minutes: 20
@@ -100,3 +100,6 @@ jobs:
       - uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925   # VB-CABLE: whatever is played comes back in at the microphone
       - name: The microphone does not hear what the PC plays
         run: node tests/windows/echo.js
+      - name: Other programs go quieter while he talks, and come back up
+        if: always()
+        run: node tests/windows/duck.js
