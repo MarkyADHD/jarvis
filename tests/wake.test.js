@@ -45,3 +45,18 @@ test('no two scripts on a page use the same name', () => {
     assert.doesNotThrow(() => new (require('vm').Script)(files.map(f => fs.readFileSync(f, 'utf8')).join('\n;\n')), page);
   }
 });
+
+test('games and music go down for a voice, but not all through a chat with somebody else', () => {
+  const { Ear } = require('../src/renderer/wake.js'), e = new Ear(), M = 1e6;
+  const talk = (now, waiting) => { e.feed(0, now); e.feed(0.9, now, waiting, 0.05); return [0, 300, 600].map(t => e.feed(0.9, now + t, waiting, 0.05)).every(Boolean); };
+  assert.ok(!e.feed(0.9, M) && !e.feed(0.1, M) && !e.feed(0.9, M), 'a cough or a key is one piece alone'); e.phrase(false, M);
+  assert.ok(talk(M)); e.phrase(false, M);
+  assert.ok(talk(M + 3000), 'one miss is not a chat: he may have been misheard'); e.phrase(false, M + 3000);
+  assert.ok(!talk(M + 6000), 'two in a row is'); assert.ok(talk(M + 7000, true), '"Jarvis." was just said'); e.phrase(false, M + 50000);
+  assert.ok(!talk(M + 100000), 'still chatting'); assert.ok(talk(M + 111000), 'a minute of quiet later'); e.phrase(false, M + 111000); e.phrase(false, M + 112000);
+  e.phrase(true, M + 113000); assert.ok(talk(M + 114000), 'spoke to him');
+});
+test('singing that goes quiet with the music only does it once; a voice over it still counts', () => {
+  const { Ear } = require('../src/renderer/wake.js'), e = new Ear(), sing = now => { e.feed(0.9, now, false, 0.03); return e.feed(0.9, now + 85, false, 0.03); };
+  assert.ok(sing(1e6)); e.phrase(false, 1e6 + 1000); assert.ok(!sing(1e6 + 5000)); e.feed(0.9, 1e6 + 9000, false, 0.06); assert.ok(e.feed(0.9, 1e6 + 9085, false, 0.06));
+});

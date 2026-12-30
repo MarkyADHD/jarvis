@@ -22,6 +22,7 @@ const instant = require('./instant');
 const { forMe } = require('../renderer/wake');
 const { Jobs } = require('./jobs');
 const { SpeakUp, LEVELS } = require('./speakup');
+const { Duck, LEVELS: DUCK } = require('./duck');
 const style = require('./style'), { you } = style;
 const { Push } = require('./push');
 const wakeup = require('./wakeup');
@@ -277,7 +278,7 @@ app.whenReady().then(() => {
     if (what === 'nudge' && !claude.busy && !claude.localBusy) toClaude("(He has gone quiet. If something fits, pick up the thread or bring up something new, in one short line. If it's better left, answer [quiet].)");
   });
   // How likely this bit of sound is a voice. null = the model won't load, and the HUD goes by loudness instead.
-  ipcMain.handle('vad', (_e, pcm) => convo && pcm instanceof Float32Array ? vad.voice(pcm).catch(() => null) : null);
+  ipcMain.handle('vad', (_e, pcm, handsFree) => (convo || handsFree === true) && pcm instanceof Float32Array ? vad.voice(pcm).catch(() => null) : null);
   const work = () => [...claudeWork, ...(jobs.running ? ['Ongoing job: ' + jobs.running.job.name] : [])];
   claude.on('tasks', t => { claudeWork = t; send('work', work()); });
   // Ongoing jobs (jobs.js): he works on these by himself. A finished run lands in the chat; Windows is only bothered when it
@@ -573,6 +574,11 @@ app.whenReady().then(() => {
   ipcMain.handle('push:remove', (_e, endpoint) => { push.remove(endpoint); });
   const speakLevel = () => LEVELS.includes(readSet().speakUp) ? readSet().speakUp : 'normal';
   const setSpeakLevel = l => { fs.writeFileSync(setFile, JSON.stringify({ ...readSet(), speakUp: l }, null, 2)); return l; };
+  // Priority speaker (duck.js): other apps go quieter while he talks. On from the start; also started when off, if a volume still has to be put back.
+  const duckFile = path.join(dataDir, 'duck.txt'), duckLevel = () => Object.hasOwn(DUCK, readSet().priority || '') ? readSet().priority : 'little';
+  const duck = new Duck(duckFile, duckLevel);
+  setTimeout(() => { if (duckLevel() !== 'off' || fs.existsSync(duckFile)) duck.start(); }, 4000); app.on('will-quit', () => duck.stop());
+  ipcMain.on('talking', (_e, on) => duck.talking(on === true));
   const speakUp = new SpeakUp(path.join(dataDir, 'speakup.json'), {
     level: speakLevel, present: () => !jobAway(),
     busy: () => convo || claude.busy || claude.localBusy || Date.now() - lastTalk < 30000,
@@ -681,6 +687,7 @@ app.whenReady().then(() => {
     },
     'mail': raw => mail.run(raw),
     'wakesong': t => { const next = { ...readSet(), wakeSong: /^(off|none|no song)$/i.test(t) ? '' : String(t).replace(/[\x00-\x1f]/g, '').trim().slice(0, 300) }; fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); return next.wakeSong ? 'his wake-up song is now: ' + next.wakeSong : 'no wake-up song any more'; },
+    'priority': l => { if (!Object.hasOwn(DUCK, l)) throw new Error('priority little | lot | off'); fs.writeFileSync(setFile, JSON.stringify({ ...readSet(), priority: l }, null, 2)); return 'other sounds while you talk: ' + (l === 'off' ? 'left alone' : `down a ${l}`); },
     'speakup': l => { if (!LEVELS.includes(l)) throw new Error('speakup normal | less | off'); return 'speaking up first is now: ' + setSpeakLevel(l); },
     'personality': raw => { const next = { ...readSet(), ...style.parse(raw) }; fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); restyle(next); return 'done: ' + style.change(next); },
     'job': raw => jobs.command(raw), 'job.away': jobAway, 'job.may': k => !!jobs.running?.job.may.includes(k), 'job.touched': () => { jobTouched = Date.now(); return true; },
@@ -702,7 +709,7 @@ app.whenReady().then(() => {
   ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', wakeSong: s.wakeSong ?? wakeup.SONG, voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
     personality: s.personality || 'classic', ownStyle: s.ownStyle || '', callMe: s.callMe || '', personalities: Object.entries(style.STYLES).map(([id, { name, blurb }]) => ({ id, name, blurb })),
-    emotion: s.emotion !== false, hands: handsOn(), speakUp: speakLevel(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
+    emotion: s.emotion !== false, hands: handsOn(), speakUp: speakLevel(), priority: duckLevel(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
     calendarConnected: calendar.connected(), mail: mail.connected() ? mail.login().email : '', memoryDir: vault.root(), brain: s.brain || (claude.unpicked ? '' : noClaude ? 'local' : 'claude'), localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
   // Settings > Memory folder: pick a place, copy everything there, check it, and only then switch. The old folder is left alone.
   ipcMain.handle('memory:choose', async () => {
@@ -733,6 +740,7 @@ app.whenReady().then(() => {
     if (typeof s.personality === 'string' && Object.hasOwn(style.STYLES, s.personality)) next.personality = s.personality;
     if (typeof s.ownStyle === 'string') next.ownStyle = style.clean(s.ownStyle, 400);
     if (typeof s.callMe === 'string') next.callMe = style.clean(s.callMe, 30);
+    if (Object.hasOwn(DUCK, String(s.priority))) next.priority = s.priority;
     if (LEVELS.includes(s.speakUp)) next.speakUp = s.speakUp;
     if (['gpu', 'cpu'].includes(s.stt)) next.stt = s.stt;
     if (typeof s.localUrl === 'string') {   // '' = back to the default (Ollama, qwen3:8b)
