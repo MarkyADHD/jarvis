@@ -441,3 +441,12 @@ Marky: "when jarvis speaks everything else lowers a little... Make it a setting.
 - `src/tools/duck.ps1`, one PowerShell kept open, moves the sliders in Windows' own volume mixer for every app but Jarvis, on every output (a GoXLR shows up as several). `src/main/duck.js` starts it; the HUD says when he is talking. Pauses under 0.9 s between sentences don't bring things back up. Speech on the phone changes nothing on the PC.
 - Everything goes back to exactly where it was. A slider moved by hand while he talks is left alone. If Jarvis, the HUD or the helper dies mid-sentence, or an app closes while turned down, what is owed is in `duck.txt` in his data folder and is put right.
 - Not covered: sound from another device, and programs that take a sound card for themselves (exclusive mode).
+
+## Hearing him over music (3.25.0, 2026-12-30)
+Marky said "restart yourself, Jarvis" and he heard "We've got yourself". Five recordings of Marky's own voice (not in this public repo) came out right, 5 of 5, on Parakeet and Nano, also through the browser's microphone clean-up. With a song mixed in near the level of the voice the words went wrong, "Jarvis, we start yourself" among them. So: most likely sound from the speakers reaching the microphone. Not proven for that one moment.
+- The priority speaker now also turns other apps down while somebody talks to him: mic button, conversation mode, and hands-free as soon as the voice detector (`vad.js`) hears a voice, since his name may come last. Same setting; off is off. The phone changes nothing on the PC.
+- `Ear` in `src/renderer/wake.js` decides for hands-free. Two phrases in a row that weren't for him = a chat with somebody else: left alone until one is for him or a minute passes. Singing that went quiet with the music: only something louder counts for a minute.
+- A song already in the phrase before the voice began is dropped, so its words don't end up in the order.
+- Tried: matching what was heard against known orders. It fixed nothing, not built.
+Tested: npm test (2 new). Marky's recordings over a looping song (which itself has "Jarvis" in it), with this code turning the song down to 25% as it would on the PC, Parakeet, orders understood of 5: song at 0.02 loudness 1 before (3 garbled or run together with the song), 5 after; 0.03: 0 before, 5 after; 0.045, louder than the voice: 0 before, 1 after.
+NOT tested: a real room, speakers and microphone, Marky's GoXLR or JBL. Known: starting to talk to somebody else with hands-free on lowers a game or a call for a phrase or two.

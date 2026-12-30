@@ -71,4 +71,22 @@ function forMe(heard, before = '') {
   }
   return null;
 }
-if (typeof module !== 'undefined') module.exports = { forMe, cutOff, stillAbout };
+// Should games and music go down for what is being said? Yes for a voice (p: how sure the voice detector is, for each piece of
+// sound), since his name may come last. Not all through a chat with somebody else: after two phrases in a row that weren't for
+// Jarvis everything is left alone, until one is or a minute goes by without a word. Singing fools the detector too, but
+// goes quiet with the music: from then on (a minute again) only something louder than the song counts.
+class Ear {
+  run = 0; from = 0; till = 0; peak = 0; floor = 0; strays = 0; last = 0;
+  feed(p, now, waiting, loud = 1) {   // waiting: "Jarvis." was just said, the order is next. loud: how loud that piece was
+    if (now - this.last > 60000) this.strays = this.floor = 0;
+    this.run = p > 0.5 && loud > this.floor ? this.run + 1 : 0; if (this.run < 2) return false;   // one piece alone is a cough or a key
+    this.from ||= now; this.till = now; if (now - this.from < 300) this.peak = Math.max(this.peak, loud);
+    return waiting || this.strays < 2;
+  }
+  phrase(his, now) {   // that phrase is over: was it for him?
+    if (!his && this.from) { if (this.till - this.from > 500) this.strays++; else this.floor = this.peak * 1.3; this.last = now; }
+    if (his) this.strays = this.floor = 0;
+    this.from = this.peak = 0;
+  }
+}
+if (typeof module !== 'undefined') module.exports = { forMe, cutOff, stillAbout, Ear };

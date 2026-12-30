@@ -27,10 +27,10 @@ Neither is required. Without them he runs on a [free AI model on your own PC](#n
 
 ## New in 3.25
 
-- **Priority speaker.** Games, music and everything else go right down while he talks, then back up. A little, a lot or off, in
-  **Settings > Voice > Priority speaker**.
+- **Priority speaker.** Games, music and everything else go right down while he talks, and while you talk to him so
+  he hears you over the music. Then they come back up. A little, a lot or off, in **Settings > Voice > Priority speaker**.
 
-Not tested yet: audio mixers like the GoXLR.
+Not tested yet: audio mixers like the GoXLR, and talking over real speakers. Music louder than your voice still beats him.
 
 ## New in 3.24
 

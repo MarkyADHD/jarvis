@@ -277,7 +277,7 @@ app.whenReady().then(() => {
     if (what === 'nudge' && !claude.busy && !claude.localBusy) toClaude("(He has gone quiet. If something fits, pick up the thread or bring up something new, in one short line. If it's better left, answer [quiet].)");
   });
   // How likely this bit of sound is a voice. null = the model won't load, and the HUD goes by loudness instead.
-  ipcMain.handle('vad', (_e, pcm) => convo && pcm instanceof Float32Array ? vad.voice(pcm).catch(() => null) : null);
+  ipcMain.handle('vad', (_e, pcm, handsFree) => (convo || handsFree === true) && pcm instanceof Float32Array ? vad.voice(pcm).catch(() => null) : null);
   const work = () => [...claudeWork, ...(jobs.running ? ['Ongoing job: ' + jobs.running.job.name] : [])];
   claude.on('tasks', t => { claudeWork = t; send('work', work()); });
   // Ongoing jobs (jobs.js): he works on these by himself. A finished run lands in the chat; Windows is only bothered when it
