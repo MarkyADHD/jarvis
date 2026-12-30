@@ -7,10 +7,10 @@ const make = level => { const sent = [], procs = []; const d = new Duck('x', () 
 
 test('down while he talks, back up after', async () => {
   const { d, sent } = make('little'); d.talking(true); d.talking(true); d.talking(false); d.talking(false); await wait(10);
-  assert.deepEqual(sent, ['0.6', '0.6', '1']);
+  assert.deepEqual(sent, ['0.25', '0.25', '1']);
 });
 test('the HUD dying mid-sentence brings everything back up', async () => {
-  const { d, sent } = make('lot'); d.talking(true); await wait(120); assert.deepEqual(sent, ['0.25', '1']);
+  const { d, sent } = make('lot'); d.talking(true); await wait(120); assert.deepEqual(sent, ['0.08', '1']);
 });
 test('off: nothing is started', async () => { const { d, procs } = make('off'); d.talking(true); d.talking(false); assert.equal(procs.length, 0); });
 test('the helper dying is replaced, and quitting closes it rather than killing it', async () => {
