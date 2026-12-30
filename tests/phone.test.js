@@ -10,7 +10,7 @@ test('only Tailscale (or tailscale serve) gets in', () => {
 test('serves the HUD with the shim, proxies calls, streams events', async () => {
   const { srv, broadcast } = phone.start({ port: 0, call: async (ch, args) => ({ ch, args }) });
   await new Promise(r => srv.once('listening', r));
-  const base = `http://127.0.0.1:${srv.address().port}`, h = { 'tailscale-user-login': 'me' };
+  const base = `http://127.0.0.1:${srv.address().port}`, h = { 'tailscale-user-login': 'me', 'content-type': 'application/json' };
   assert.equal((await fetch(base + '/')).status, 403);   // loopback without the serve header
   assert.match(await (await fetch(base + '/', { headers: h })).text(), /remote\.js.*hud\.js/s);
   assert.equal((await fetch(base + '/..%2Fmain%2Fmain.js', { headers: h })).status, 404);
@@ -20,4 +20,16 @@ test('serves the HUD with the shim, proxies calls, streams events', async () => 
   await rd.read(); broadcast('delta', 'yo');
   assert.deepEqual(JSON.parse(new TextDecoder().decode((await rd.read()).value)), { ch: 'delta', a: 'yo' });
   await rd.cancel(); srv.closeAllConnections(); srv.close();
+});
+
+test('/ask gives a spoken answer, and no website can use it', async () => {
+  let buf = Buffer.from('RIFFxxxx'); const { srv } = phone.start({ port: 0, ask: async text => ({ text: 'heard ' + text, buf }) });
+  await new Promise(r => srv.once('listening', r));
+  const ask = (body, type = 'application/json', who = { 'tailscale-user-login': 'me' }) => fetch(`http://127.0.0.1:${srv.address().port}/ask`, { method: 'POST', headers: { ...who, 'content-type': type }, body });
+  let r = await ask('{"text":" hi "}'); assert.equal(r.headers.get('content-type'), 'audio/wav'); assert.equal(await r.text(), 'RIFFxxxx');
+  buf = null; r = await ask('{"text":" hi "}'); assert.equal(await r.text(), 'heard hi');   // no voice on this PC
+  assert.equal((await ask('{"text":"hi"}', 'text/plain')).status, 415);
+  assert.equal((await ask('{"text":" "}')).status, 400);
+  assert.equal((await ask('{"text":"hi"}', 'application/json', {})).status, 403);
+  srv.closeAllConnections(); srv.close();
 });

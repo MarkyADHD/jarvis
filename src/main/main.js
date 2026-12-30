@@ -48,7 +48,8 @@ let win, tray, db, wall;
 const recoverLog = why => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'data', 'hud-recovery.log'), new Date().toISOString() + ' ' + why + '\n'); } catch {} };
 // Every message to the HUD goes through here. At quit the window is destroyed before Claude's process exits, and its last
 // 'tasks' event then threw "Object has been destroyed" (five times in hud-recovery.log, Nov 2026).
-const send = (ch, a) => { if (ch === 'notice') a = you(a); if (['delta', 'done', 'reminder', 'notice'].includes(ch)) wall?.send(ch, a); if (win && !win.isDestroyed()) win.webContents.send(ch, a); };
+const send = (ch, a) => { if (ch === 'notice') a = you(a); if (ch === 'done') asking?.(a); if (['delta', 'done', 'reminder', 'notice'].includes(ch)) wall?.send(ch, a); if (win && !win.isDestroyed()) win.webContents.send(ch, a); };
+let asking = null;   // somebody asked by phone (/ask, below) and gets the answer there: the PC keeps quiet meanwhile
 const claude = new Claude();
 // Phone access (src/main/phone.js) calls the same handlers the HUD uses, so remember them as they're registered.
 const handlers = {}; const ipcHandle = ipcMain.handle.bind(ipcMain);
@@ -182,7 +183,7 @@ app.whenReady().then(() => {
     chain = chain.then(() => job).then(r => { if (r && gen === speech.gen) send('audio', { n, engine: r.engine, buf: r.buf, text: feel.plain(s) }); }).catch(() => {});
   };
   let acted = 0;   // two laughs or sighs a reply at most, whatever the brain writes
-  const sentences = new Sentencer(s => say(feel.tidy(s).replace(feel.TAG, t => ++acted > 2 ? '' : t)));
+  const sentences = new Sentencer(s => asking || say(feel.tidy(s).replace(feel.TAG, t => ++acted > 2 ? '' : t)));
   let lastErr = '';
   speech.onError = msg => { if (msg !== lastErr) { lastErr = msg; send('notice', `Voice: ${msg}. Using the local voice instead.`); } };
 
@@ -337,6 +338,22 @@ app.whenReady().then(() => {
   phone = require('./phone').start({ log: console.log, call: (ch, args) => {
     if (!handlers[ch]) throw new Error('unknown: ' + ch);
     return handlers[ch]({ sender: null }, ...args);
+  }, ask: async text => {
+    const speak = async t => {
+      t = you(t); if (t.length > 900) t = (t.slice(0, 900).match(/^[\s\S]*[.!?](?=\s)/)?.[0] || t.slice(0, 900)) + you(' The rest is in the chat, sir.');
+      return { text: t, buf: (await speech.speak(t).catch(() => null))?.buf };
+    };
+    if (asking || ((claude.busy || claude.localBusy) && !tidy)) return speak("I'm in the middle of something, sir. Ask me again in a minute.");
+    const sent = handlers.send({ sender: null }, text);   // before listening: it may first end a silent turn of his own
+    const line = r => r.error ? 'Something went wrong there, sir.' : r.cut ? 'I got cut off there, sir. Ask me again.' : r.text || 'Done, sir.';
+    let late = false; const answer = new Promise(ok => {
+      const end = r => { clearTimeout(giveUp); asking = null; ok(r); if (late) push.send('Jarvis', you(line(r))).catch(() => {}); }, giveUp = setTimeout(() => { asking = null; }, 600000);
+      asking = end;
+    });
+    await sent;
+    // An iPhone shortcut stops waiting after a minute.
+    const r = await Promise.race([answer, new Promise(ok => setTimeout(ok, +process.env.JARVIS_ASK_MS || 40000))]); if (r) return speak(line(r));
+    late = true; return speak(push.on ? "Still on it, sir. I'll send it to your phone when it's done." : "Still on it, sir. It'll be in the chat when it's done.");
   } });
 
   // Which brain he is on. Someone new picks one first (pickBrain in settings.json, set below), Claude on the PC or not. People from
@@ -411,7 +428,7 @@ app.whenReady().then(() => {
       const out = await hands.steps(steps), r = instant.reply(steps); r.text = you(r.text);
       console.log(`[jarvis] instant: ${steps.map(s => s.split(' ')[0]).join(', ')} in ${Date.now() - t0} ms`);
       did.push(out.replace(/\n/g, '; ')); if (did.length > 5) did.shift();
-      db.addChat('jarvis', r.text); if (r.speak) say(r.text); send('done', { text: r.text, error: null });
+      db.addChat('jarvis', r.text); if (r.speak && !asking) say(r.text); send('done', { text: r.text, error: null });
     } catch (e) {
       if (/stopped by him/.test(e.message)) return send('done', { text: '', error: 'cancelled' });
       console.log('[jarvis] instant failed, asking Claude:', e.message);

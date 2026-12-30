@@ -19,8 +19,9 @@ function allowed(ip = '', headers = {}) {
   return (ip === '127.0.0.1' || ip === '::1') && !!headers['tailscale-user-login'];
 }
 
-// call(channel, args) -> Promise (the HUD's ipcMain handlers). Returns { srv, broadcast(channel, payload) }.
-function start({ call, port = PORT, log = () => {} }) {
+// call(channel, args) -> Promise (the HUD's ipcMain handlers). ask(text) -> { text, buf }: one question, one spoken answer, for an
+// iPhone shortcut ("Jarvis" said to the phone, see README). Returns { srv, broadcast(channel, payload) }.
+function start({ call, ask, port = PORT, log = () => {} }) {
   const streams = new Set();
   const srv = http.createServer((req, res) => {
     const send = (code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body ?? null)); };
@@ -30,12 +31,21 @@ function start({ call, port = PORT, log = () => {} }) {
       res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' });
       res.write('\n'); streams.add(res); req.on('close', () => streams.delete(res)); return;
     }
-    if (url === '/api') {
+    if (url === '/api' || url === '/ask') {
       if (req.method !== 'POST') return send(405, { error: 'POST only' });
+      // Any website open on one of his devices can post plain text here unseen, but not JSON: browsers ask first, and get no yes.
+      if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return send(415, { error: 'JSON only' });
       const chunks = []; let n = 0;
       req.on('data', c => { n += c.length; if (n > 50e6) req.destroy(); else chunks.push(c); });
       req.on('end', async () => {
         let msg; try { msg = JSON.parse(Buffer.concat(chunks)); } catch {}
+        if (url === '/ask') {
+          if (typeof msg?.text !== 'string' || !msg.text.trim()) return send(400, { error: 'no text' });
+          try {
+            const { text, buf } = await ask(msg.text.trim().slice(0, 4000));
+            return buf ? send(200, buf, buf.toString('latin1', 0, 4) === 'RIFF' ? 'audio/wav' : 'audio/mpeg') : send(200, text, 'text/plain; charset=utf-8');
+          } catch (e) { return send(500, { error: e.message }); }
+        }
         if (!msg || typeof msg.ch !== 'string') return send(400, { error: 'bad request' });
         try { send(200, await call(msg.ch, Array.isArray(msg.args) ? msg.args : [])); } catch (e) { send(500, { error: e.message }); }
       });

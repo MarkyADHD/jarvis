@@ -434,3 +434,10 @@ Measured on computer voices modelled on 13 northern speakers (Piper's northern_e
 Published accent results (EdAcc, arXiv 2612.19230) put Nano level with Whisper large-v3-turbo and ahead of the Parakeets listed; Parakeet Unified isn't in that table.
 Release review: if the download arrives but can't be used (an old tar, a changed file), it is not fetched again for 30 days. Before, it would have been 516 MB at every start.
 NOT tested: any real northern person, Marky's voice or GoXLR. Whisper turbo was too slow here to finish the comparison; Cohere's 2B model and Qwen3 1.7B were not run.
+
+## "Jarvis" said to an iPhone (2026-12-30)
+Marky wants to talk to him from the iPhone without opening anything, and no iPhone app. iPhones cut a web app's microphone in the background, so the phone's own Vocal Shortcuts does the listening.
+- `phone.js`: POST `/ask` with `{ "text": "..." }` gives back one spoken answer (his voice as mp3 or wav, plain text if the PC has no voice). `main.js` runs it through the normal chat on whichever brain is in use, and keeps the PC quiet while it does.
+- Not done in 40 s: he says so, and the answer goes to the phone if it is set to buzz, always to the chat. Busy with something else: he says so. Long answers are cut at 900 characters when spoken.
+- `/ask` and `/api` now only take JSON. Before, any website open on a device in the tailnet could have posted orders to him unseen.
+Tested: npm test (1 new); the real app on Linux with a stand-in Claude: normal, long, slow and busy. NOT tested: a real iPhone, a locked one, his real voice through it.

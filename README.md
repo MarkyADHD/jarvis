@@ -187,6 +187,11 @@ address: run `tailscale serve --bg 8792` on the PC and open the link it gives yo
 There's no password beyond Tailscale itself, so **anyone on your Tailscale network can control Jarvis, and through him your
 PC**. Your home Wi-Fi and the internet can't reach it. Never forward this port on your router.
 
+**Say "Jarvis" to your iPhone** (iOS 18 or later, no app, needs the secure address above and Tailscale on). In the Shortcuts app make
+a shortcut with three actions: *Dictate Text*; *Get Contents of URL* with your secure address plus `/ask`, method POST, a JSON
+text field `text` holding the Dictated Text; and *Play Sound*. Then pick it in Settings > Accessibility > Vocal Shortcuts with the
+phrase "Jarvis". The answer comes back in his own voice, and the PC stays quiet. Not tested on a real iPhone yet.
+
 <p align="center">
   <img src="docs/images/phone.jpg" width="300" alt="Jarvis on a phone, blue theme">
   &nbsp;&nbsp;
