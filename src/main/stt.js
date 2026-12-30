@@ -54,18 +54,21 @@ async function download(from, files) {
 
 // 516 MB to download, 955 MB unpacked. ponytail: needs a tar that knows bz2 (Windows' own may not on an old Windows 10): without it he just keeps Parakeet.
 async function fetchNano() {
-  const dir = path.join(CACHE, NANO), tmp = dir + '.part', zip = dir + '.tar.bz2';
+  const dir = path.join(CACHE, NANO), tmp = dir + '.part', zip = dir + '.tar.bz2', no = dir + '.failed';
   if (fs.existsSync(dir)) return dir;
+  // It all arrived and was still no good: that won't change by tomorrow, so don't fetch 516 MB again at every start.
+  if (fs.existsSync(no) && Date.now() - fs.statSync(no).mtimeMs < 30 * 864e5) throw new Error('it could not be used last time, next try within a month');
   const space = fs.statfsSync(CACHE); if (space.bavail * space.bsize < 4e9) throw new Error('less than 4 GB free on the drive');
   try {
     const r = await fetch(NANO_URL); if (!r.ok) throw new Error('download: HTTP ' + r.status);
     const hash = require('crypto').createHash('sha256');
     await require('stream/promises').pipeline(require('stream').Readable.fromWeb(r.body), async function* (src) { for await (const c of src) { hash.update(c); yield c; } }, fs.createWriteStream(zip));
+    fs.writeFileSync(no, '');
     if (hash.digest('hex') !== NANO_SHA) throw new Error('the download is not the file that was tested');
     fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp);
     const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
     await require('util').promisify(require('child_process').execFile)(tar, ['-xjf', zip, '-C', tmp, '--strip-components=1', ...['tokens.txt', 'cohere-encoder.int8.onnx', 'cohere-decoder.int8.onnx'].map(f => `${NANO}/${f}`)], { windowsHide: true });
-    fs.renameSync(tmp, dir); return dir;
+    fs.renameSync(tmp, dir); fs.rmSync(no, { force: true }); return dir;
   } finally { fs.rmSync(zip, { force: true }); fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
