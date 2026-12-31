@@ -107,6 +107,9 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   not a constant feed. With a local model they stay on your PC, and he needs one that can see pictures (such as `qwen2.5vl:7b` in Ollama); if yours
   can't, he says so instead of guessing. With Claude, those pictures go to Claude like any image you attach. It switches off when you say "camera off", hide
   Jarvis, or leave it five minutes.
+- **Shows you things:** ask for a preview and the picture lands in the chat, on the PC and on your phone: a picture, a photo of a website he built
+  for you, any web page, or your own screen ("show me my screen", handy from the phone). Tap it to make it bigger. Works on every brain. Not videos or
+  documents yet: he opens those on the PC. The last 100 are kept on your PC.
 - **On your wall:** plug in a projector, point a webcam at the same wall and say "get on the wall". He flashes stripes for about
   15 seconds, works out where your shelves, frames and TV are, and draws himself in the space between them. Then "where's my
   guitar on the wall?" lights it up. Say "scan the wall" if anything moves, "get off the wall" to stop. The measuring is done on
