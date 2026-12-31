@@ -298,18 +298,18 @@ function drawReactor(t) {
   // name plate with occasional chromatic glitch
   if (!faceMode) layer(g, 2, () => {
     const fs = Math.max(18, R * 0.15);
-    g.font = `600 ${fs}px Bahnschrift, "Segoe UI", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `600 ${fs * His.fit}px Bahnschrift, "Segoe UI", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     if (Math.random() < 0.004) S.glitch = 0.25;
     if (S.glitch > 0) {
       S.glitch -= 0.016; const o = (Math.random() - 0.5) * 8;
       g.globalCompositeOperation = 'lighter';
-      g.fillStyle = 'rgba(255,60,90,.55)'; g.fillText('J.A.R.V.I.S.', o, 0);
-      g.fillStyle = 'rgba(60,200,255,.55)'; g.fillText('J.A.R.V.I.S.', -o, 1);
+      g.fillStyle = 'rgba(255,60,90,.55)'; g.fillText(His.mark, o, 0);
+      g.fillStyle = 'rgba(60,200,255,.55)'; g.fillText(His.mark, -o, 1);
       g.globalCompositeOperation = 'source-over';
     }
     g.shadowBlur = 20 + pulse * 12 + S.energy * 24; g.shadowColor = C.cyan;
     const grad = g.createLinearGradient(0, -fs / 2, 0, fs / 2); grad.addColorStop(0, '#ffffff'); grad.addColorStop(1, C.glow);
-    g.fillStyle = grad; g.fillText('J.A.R.V.I.S.', 0, 0); g.shadowBlur = 0;
+    g.fillStyle = grad; g.fillText(His.mark, 0, 0); g.shadowBlur = 0;
     g.font = `${Math.max(9, R * 0.03)}px Consolas, monospace`; g.fillStyle = rgba(C.cyan, 0.7);
     g.fillText(S.mode === 'idle' ? (S.work.length ? 'BACKGROUND TASK RUNNING' : 'ALL SYSTEMS NOMINAL') : S.mode === 'thinking' ? 'PROCESSING REQUEST' : S.mode === 'listening' ? 'LISTENING' : 'TRANSMITTING', 0, fs * 0.85);
   });
@@ -453,13 +453,22 @@ function renderMemories(ms) {
   });
 }
 
+// ---------- his name (main/name.js): kept on this device too, so the next start shows it straight away ----------
+const plate = () => { $('bootTitle').textContent = His.mark; $('bootTitle').style.zoom = His.fit; $('bootSub').textContent = His.renamed ? 'At your service' : 'Just a rather very intelligent system'; };
+plate();
+function called(n) {
+  try { localStorage.setItem('jarvis.name', n || ''); } catch {}
+  His.set(n); plate();
+  document.querySelectorAll('.m.jarvis b').forEach(b => { b.textContent = His.name; }); if (HandsFree.active()) $('hfLbl').textContent = `Say "${His.name}"`;
+}
+jarvis.onName?.(called);
 // ---------- chat ----------
 const log = $('log'), q = $('q');
 let live = null, liveText = null;
 function add(cls, text, when) {
   const d = document.createElement('div'); d.className = 'm ' + cls;
   const h = document.createElement('div'); h.className = 'h';
-  const b = document.createElement('b'); b.textContent = cls === 'user' ? 'You' : cls === 'err' ? 'System' : 'Jarvis';
+  const b = document.createElement('b'); b.textContent = cls === 'user' ? 'You' : cls === 'err' ? 'System' : His.name;
   const tm = document.createElement('time'); tm.textContent = (when ? new Date(when) : new Date()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   h.append(b, tm); d.title = `${b.textContent}, ${tm.textContent}`; const body = document.createElement('span'); body.textContent = text;
   d.append(h, body); log.append(d); log.scrollTop = 1e9; return body;
@@ -519,7 +528,7 @@ document.addEventListener('drop', e => { e.preventDefault(); [...e.dataTransfer.
 let sent = Promise.resolve();
 async function send() {
   const text = q.value.trim(); if (!text && !files.length) return;
-  if (!files.length && START.test(text)) { q.value = ''; Convo.start(); return; }
+  if (!files.length && START.test(His.swap(text))) { q.value = ''; Convo.start(); return; }
   if (!files.length && WakeUp.hear(text, true)) { q.value = ''; return; }
   const imgs = files.map(f => f.data); q.value = ''; files = []; $('chips').innerHTML = '';
   const body = add('user', text || 'Look at this'); fire(); setMode('thinking', 'Processing');
@@ -575,7 +584,7 @@ const Brain = (() => {
   });
   $('bClaude').onclick = async () => {
     if (busy) return say('One thing at a time: still busy with the last one.');
-    busy = true; $('bClaude').disabled = $('bGo').disabled = true; say('Starting. Leave Jarvis open.');
+    busy = true; $('bClaude').disabled = $('bGo').disabled = true; say(`Starting. Leave ${His.name} open.`);
     const first = choosing(), r = await jarvis.brainClaude().catch(e => ({ error: e.message })); busy = false; $('bClaude').disabled = false;
     if (r.error) { await open(); return say('That did not work: ' + r.error + '.', true); }
     await again(); if (first) return picked('Claude it is, sir. Ask me something.'); await open(); say('Done. Claude is linked.');
@@ -597,7 +606,7 @@ const back = (() => { try { return !!sessionStorage.getItem('jarvis.up'); } catc
   const line = (txt, ok) => { const d = document.createElement('div'); d.innerHTML = ''; d.textContent = '> ' + txt + ' '; if (ok) { const s = document.createElement('span'); s.className = 'ok'; s.textContent = ok; d.append(s); } logEl.append(d); };
   const steps = [
     ['INITIALISING STARK INTERFACE', async () => 'OK'],
-    ['ESTABLISHING NEURAL LINK', async () => { S.status = await jarvis.status(); showWork(S.status.work); return S.status.brain.ok ? S.status.brain.title : 'NO BRAIN YET'; }],
+    ['ESTABLISHING NEURAL LINK', async () => { S.status = await jarvis.status(); called(S.status.name); showWork(S.status.work); return S.status.brain.ok ? S.status.brain.title : 'NO BRAIN YET'; }],
     ['MOUNTING MEMORY CORE', async () => { S.memories = await jarvis.memories(); return `${S.memories.length} ENGRAMS`; }],
     ['SCANNING HOST SYSTEMS', async () => { const s = await jarvis.stats(); return `${s.host} · ${s.cores.length} CORES · ${s.memGB} GB`; }],
     ['RESTORING COMMS LOG', async () => { const h = await jarvis.history(); h.forEach(m => m.pic ? addPic(m, m.at) : add(m.role, m.text, m.at || m.ts)); return `${h.length} MESSAGES`; }],
@@ -844,9 +853,9 @@ const Convo = (() => {
     busy: () => S.mode === 'thinking' || S.mode === 'speaking', spoken: Voice.text, jump: () => jumpIn, duck: Voice.duck,
     cut() { Voice.cut(); setMode('listening', 'Listening'); },
     async turn(text, { butt }) {
-      const h = HUSH.exec(text);
+      const h = HUSH.exec(His.swap(text));
       if (h) { if (h[1]) jarvis.cancel(); setMode('idle'); return; }
-      if (END.test(text)) { stop(); say('Right you are, sir.'); return; }
+      if (END.test(His.swap(text))) { stop(); say('Right you are, sir.'); return; }
       if (butt) await jarvis.convo('butt');
       q.value = text; send();
     },
@@ -952,7 +961,7 @@ const HandsFree = (() => {
     if (v === on) return; on = v;
     if (on && !(await start())) on = false;
     if (!on) stop();
-    $('hfDot').className = 'dot ' + (on ? 'on' : ''); $('hfLbl').textContent = on ? 'Say "Jarvis"' : 'Hands-free off';
+    $('hfDot').className = 'dot ' + (on ? 'on' : ''); $('hfLbl').textContent = on ? `Say "${His.name}"` : 'Hands-free off';
     try { localStorage.setItem('jarvis.handsfree', on ? 'on' : 'off'); } catch {}
   }
   return { set, toggle: () => set(!on), active: () => on };
@@ -978,7 +987,7 @@ jarvis.onNowPlaying(n => {
 // ---------- settings ----------
 const Settings = (() => {
   const m = $('setModal');
-  const typed = new Set(), SAVED = ['sCity', 'sWakeSong', 'sOwn', 'sCallMe', 'sVoiceId', 'sKey', 'sNlIp', 'sSpId', 'sTwId', 'sTwSecret', 'sDcMute', 'sDcDeaf', 'sDcLeave'];   // fields that wait for Save
+  const typed = new Set(), SAVED = ['sCity', 'sWakeSong', 'sOwn', 'sHisName', 'sCallMe', 'sVoiceId', 'sKey', 'sNlIp', 'sSpId', 'sTwId', 'sTwSecret', 'sDcMute', 'sDcDeaf', 'sDcLeave'];   // fields that wait for Save
   const put = (id, v) => { if (!typed.has(id)) $(id).value = v || ''; };   // flipping a switch must not wipe what he's halfway through typing
   const sw = (id, on) => $(id).setAttribute('aria-checked', !!on), isOn = id => $(id).getAttribute('aria-checked') === 'true';
   const linked = (id, on) => { $(id).classList.toggle('linked', !!on); $(id).querySelector('em').textContent = on ? 'Connected' : 'Not connected'; };
@@ -993,7 +1002,7 @@ const Settings = (() => {
   $('sClose').onclick = () => { m.hidden = true; };
   async function refresh() {
     const s = await jarvis.getSettings();
-    $('sStyle').replaceChildren(...s.personalities.map(p => opt(p.id, p.name))); $('sStyle').value = s.personality; styles = s.personalities; showStyle(); put('sOwn', s.ownStyle); put('sCallMe', s.callMe);
+    $('sStyle').replaceChildren(...s.personalities.map(p => opt(p.id, p.name))); $('sStyle').value = s.personality; styles = s.personalities; showStyle(); put('sOwn', s.ownStyle); put('sHisName', s.hisName); put('sCallMe', s.callMe);
     put('sCity', s.city); put('sWakeSong', s.wakeSong); put('sVoiceId', s.voiceId); put('sKey', '');
     $('sKeyState').textContent = s.hasKey ? 'Saved, encrypted' : 'No key saved'; $('sClearKey').hidden = !s.hasKey;
     put('sSpId', s.spotifyClientId); put('sTwId', s.twitchClientId); put('sTwSecret', '');
@@ -1068,7 +1077,7 @@ const Settings = (() => {
     $('sPttKey').value = [...mods, k].join('+'); await jarvis.setSettings({ pttKey: $('sPttKey').value }); msg('Push-to-talk key: ' + $('sPttKey').value);
   };
   $('sSave').onclick = async () => {
-    const r = await jarvis.setSettings({ city: $('sCity').value, ...(typed.has('sWakeSong') && { wakeSong: $('sWakeSong').value }), ownStyle: $('sOwn').value, callMe: $('sCallMe').value, voiceId: $('sVoiceId').value, key: $('sKey').value,
+    const r = await jarvis.setSettings({ city: $('sCity').value, ...(typed.has('sWakeSong') && { wakeSong: $('sWakeSong').value }), ownStyle: $('sOwn').value, ...(typed.has('sHisName') && { hisName: $('sHisName').value }), callMe: $('sCallMe').value, voiceId: $('sVoiceId').value, key: $('sKey').value,
       nanoleafIp: $('sNlIp').value, spotifyClientId: $('sSpId').value, twitchClientId: $('sTwId').value, twitchSecret: $('sTwSecret').value,
       discord: { mute: $('sDcMute').value, deafen: $('sDcDeaf').value, leave: $('sDcLeave').value } });
     if (r.error) return msg(r.error, true);
@@ -1084,7 +1093,7 @@ const Settings = (() => {
     try {
       await jarvis.setSettings({ nanoleafIp: $('sNlIp').value }); typed.delete('sNlIp'); edited(); say('Looking for your Nanoleaf. Now hold its power button for 5 to 7 seconds, until the light flashes...');
       const r = await jarvis.connect('nanoleaf'); await refresh(); say(r.error || r.msg);
-    } catch { say('Lost touch with Jarvis. Press Pair again.'); } finally { b.disabled = false; }
+    } catch { say(`Lost touch with ${His.name}. Press Pair again.`); } finally { b.disabled = false; }
   };
   $('sWakePick').onclick = async () => {
     if (!jarvis.wakePick) return msg('Pick the song on the PC, not the phone.', true);

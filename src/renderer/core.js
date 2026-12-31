@@ -216,18 +216,18 @@ function drawReactor(t) {
   // name plate with occasional chromatic glitch
   if (!faceMode) layer(g, 2, () => {
     const fs = Math.max(18, R * 0.15);
-    g.font = `600 ${fs}px Bahnschrift, "Segoe UI", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `600 ${fs * His.fit}px Bahnschrift, "Segoe UI", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     if (Math.random() < 0.004) S.glitch = 0.25;
     if (S.glitch > 0) {
       S.glitch -= 0.016; const o = (Math.random() - 0.5) * 8;
       g.globalCompositeOperation = 'lighter';
-      g.fillStyle = 'rgba(255,60,90,.55)'; g.fillText('J.A.R.V.I.S.', o, 0);
-      g.fillStyle = 'rgba(60,200,255,.55)'; g.fillText('J.A.R.V.I.S.', -o, 1);
+      g.fillStyle = 'rgba(255,60,90,.55)'; g.fillText(His.mark, o, 0);
+      g.fillStyle = 'rgba(60,200,255,.55)'; g.fillText(His.mark, -o, 1);
       g.globalCompositeOperation = 'source-over';
     }
     g.shadowBlur = 20 + pulse * 12 + S.energy * 24; g.shadowColor = C.cyan;
     const grad = g.createLinearGradient(0, -fs / 2, 0, fs / 2); grad.addColorStop(0, '#ffffff'); grad.addColorStop(1, C.glow);
-    g.fillStyle = grad; g.fillText('J.A.R.V.I.S.', 0, 0); g.shadowBlur = 0;
+    g.fillStyle = grad; g.fillText(His.mark, 0, 0); g.shadowBlur = 0;
     g.font = `${Math.max(9, R * 0.03)}px Consolas, monospace`; g.fillStyle = rgba(C.cyan, 0.7);
     g.fillText(S.mode === 'idle' ? 'ALL SYSTEMS NOMINAL' : S.mode === 'thinking' ? 'PROCESSING REQUEST' : S.mode === 'listening' ? 'LISTENING' : 'TRANSMITTING', 0, fs * 0.85);
   });

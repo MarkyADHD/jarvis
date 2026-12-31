@@ -7,6 +7,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
+const His = require('./name');
 const PORT = 8792;
 const RENDERER = path.join(__dirname, '..', 'renderer');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -43,9 +44,10 @@ function start({ call, port = PORT, log = () => {} }) {
       return;
     }
     const name = url === '/' ? 'hud.html' : path.basename(url);   // basename: no path traversal
-    let body; try { body = fs.readFileSync(path.join(RENDERER, name)); } catch { return send(404, 'not found', 'text/plain'); }
+    let body; try { body = fs.readFileSync(path.join(name === 'name.js' ? __dirname : RENDERER, name)); } catch { return send(404, 'not found', 'text/plain'); }
     if (name === 'hud.html') body = String(body).replace('<script src="hud.js">', '<script src="remote.js"></script><script src="hud.js">')
-      .replace('<head>', '<head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Jarvis"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">');
+      .replace('<head>', '<head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="' + His.name + '"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">');
+    if (name === 'manifest.webmanifest') body = String(body).replaceAll('"Jarvis"', () => JSON.stringify(His.name));
     send(200, body, TYPES[path.extname(name)] || 'application/octet-stream');
   });
   srv.on('error', e => log(`phone: ${e.message}`));

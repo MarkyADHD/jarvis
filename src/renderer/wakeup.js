@@ -9,7 +9,7 @@ const WakeUp = (() => {
   function hear(text, direct = false) {
     if (window.PHONE) return false;
     if (wakeLine(text, { direct, clapped: performance.now() - clapped < 10000 })) { go(text); return true; }
-    if (!tune || !STOP_SONG.test(text)) return false;
+    if (!tune || !STOP_SONG.test(His.swap(text))) return false;
     stop(); jarvis.cancel(); Voice.stop(); add('user', text); setMode('idle', 'Standing by'); return true;
   }
   function stop() { turn++; if (tune) { tune.pause(); tune.removeAttribute('src'); tune.load(); tune = null; } }
