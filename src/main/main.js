@@ -18,6 +18,7 @@ const { Nanoleaf, HOLD } = require('./nanoleaf');
 const { Calendar } = require('./calendar');
 const { Hands } = require('./hands');
 const { Projector } = require('./projector');
+const { Show } = require('./show');
 const instant = require('./instant');
 const { forMe } = require('../renderer/wake');
 const { Jobs } = require('./jobs');
@@ -415,6 +416,9 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('memories', async () => (await refreshMem()).all.slice(-50).reverse().map(m => ({ text: m.text, kind: m.kind, importance: m.importance })));
   ipcMain.handle('history', () => db.chat().slice(-100));
+  // Pictures he shows (show.js): in the chat on the PC and the phone. The HUD asks for each one when it comes into view.
+  const pics = new Show(path.join(app.getPath('userData'), 'data', 'pictures'));
+  ipcMain.handle('picture', (_e, id) => pics.read(id));
   // The instant lane (instant.js): plain commands are done by his hands straight away; anything else, or anything that
   // fails, goes to Claude as before. Claude is told what was done, so "now close it again" still makes sense to him.
   const did = [];
@@ -681,6 +685,7 @@ app.whenReady().then(() => {
     'app.update': () => updateNow(),
     'convo': on => { send('ui', on ? 'convo-on' : 'convo-off'); return on ? 'conversation mode is on' : 'conversation mode is off'; },
     'camera': camera, 'projector': projector,
+    'show': async raw => { const p = await pics.run(raw); db.addChat('jarvis', p.text, p.pic); send('picture', p); return 'the picture is in the chat, on the PC and his phone'; },
     'phone': async text => {
       if (!push.on) throw new Error('no phone is hooked up yet. He opens Jarvis on his phone, then Settings > Behaviour > Buzz this phone');
       if (!await push.send('Jarvis', text)) throw new Error('his phone could not be reached'); return 'sent to his phone';

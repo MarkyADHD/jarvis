@@ -16,6 +16,8 @@ test('serves the HUD with the shim, proxies calls, streams events', async () => 
   assert.equal((await fetch(base + '/..%2Fmain%2Fmain.js', { headers: h })).status, 404);
   const r = await fetch(base + '/api', { method: 'POST', headers: h, body: JSON.stringify({ ch: 'send', args: ['hi'] }) });
   assert.deepEqual(await r.json(), { ch: 'send', args: ['hi'] });
+  const s = phone.start({ port: 0, call: async () => 'data:image/png;base64,x' }).srv; await new Promise(r => s.once('listening', r));   // an answer that is only text
+  assert.equal(await (await fetch(`http://127.0.0.1:${s.address().port}/api`, { method: 'POST', headers: h, body: '{"ch":"picture"}' })).json(), 'data:image/png;base64,x'); s.closeAllConnections(); s.close();
   const ev = await fetch(base + '/events', { headers: h }), rd = ev.body.getReader();
   await rd.read(); broadcast('delta', 'yo');
   assert.deepEqual(JSON.parse(new TextDecoder().decode((await rd.read()).value)), { ch: 'delta', a: 'yo' });

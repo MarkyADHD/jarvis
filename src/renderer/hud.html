@@ -118,7 +118,9 @@ button.chip{cursor:pointer;min-height:32px} button.chip:hover{color:var(--cyan2)
 .m.err{align-self:flex-start;color:#ffb3a0;padding:2px 4px;font-size:14px} .m.err .h{display:inline;margin-right:8px} .m.err .h b{font-weight:600} .m.err .h time{display:none}
 .m.err.tool{color:var(--gold)}
 .caret{display:inline-block;width:8px;height:15px;border-radius:2px;background:var(--cyan);vertical-align:-2px;margin-left:2px;animation:blink .8s steps(1) infinite}
-.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.thumbs img{max-width:140px;max-height:110px;border-radius:10px}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.thumbs img{max-width:140px;max-height:110px;border-radius:10px;cursor:zoom-in}
+.pic,.pic:hover{display:block;margin-top:8px;padding:0;border:0;background:none;color:var(--muted);cursor:zoom-in;min-width:120px;min-height:90px;max-width:100%} .pic img{display:block;max-width:100%;max-height:min(46vh,420px);border-radius:12px}
+#picBig{border:0;padding:0;margin:auto;background:none;max-width:96vw;max-height:96vh;cursor:zoom-out} #picBig::backdrop{background:rgba(0,4,8,.86)} #picBig img{display:block;max-width:96vw;max-height:96vh;border-radius:10px}
 
 /* ---------- dock ---------- */
 #dock{grid-area:dock;justify-self:center;width:min(1240px,100%);border-radius:32px;padding:14px 22px;display:grid;grid-template-columns:minmax(230px,280px) minmax(0,1fr);gap:22px;align-items:center;backdrop-filter:blur(16px)}
@@ -215,6 +217,7 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
   #left,#right{transform:none} #right{grid-area:chat} #core{overflow:hidden}
   #dock{display:contents} #dock::after{display:none} body:not(.busy) #f #stop{display:none}
   #dock .np,#f{background:var(--sheet);box-shadow:inset 0 0 0 1.2px rgba(223,240,255,.35);border-radius:24px}
+  .pic img{max-height:max(80px,calc(66vh - 400px))} .pic{min-height:80px}   /* all of it fits in the small chat; a tap makes it bigger */
   #dock .np{grid-area:np;padding:14px 18px;border:0} .qrow button{width:44px;height:44px}
   #f{background:var(--bg);position:fixed;z-index:40;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));padding:10px 12px;gap:8px} #f button{width:44px;height:44px} #f #mic{width:64px;height:64px} #f:focus-within::before{display:none}
   #top{flex-wrap:wrap;gap:4px 14px} #date{display:none} #clock{margin-right:auto} #setChip{order:-1} #clock{order:-2} .chip{font-size:14px} button.chip{min-height:40px}
@@ -361,6 +364,7 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
     <div class="jbtns"><button type="button" id="bClaude">Install Claude for me</button><button type="button" id="bCheck">I already have it</button></div></div>
   <div class="jbtns" style="border-top:1px solid rgba(255,255,255,.15);padding-top:14px"><button type="button" id="bClose">Close</button><small id="bMsg" role="status" style="align-self:center;color:var(--muted)"></small></div>
 </div></div>
+<dialog id="picBig" aria-label="Picture"><img alt=""></dialog>
 <script src="theme.js"></script>
 <script src="face.js"></script>
 <script src="convo.js"></script>

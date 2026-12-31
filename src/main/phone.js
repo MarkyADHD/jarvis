@@ -47,7 +47,8 @@ function start({ call, ask, port = PORT, log = () => {} }) {
           } catch (e) { return send(500, { error: e.message }); }
         }
         if (!msg || typeof msg.ch !== 'string') return send(400, { error: 'bad request' });
-        try { send(200, await call(msg.ch, Array.isArray(msg.args) ? msg.args : [])); } catch (e) { send(500, { error: e.message }); }
+        try { send(200, JSON.stringify(await call(msg.ch, Array.isArray(msg.args) ? msg.args : [])) ?? 'null'); }   // stringified here: a plain text answer is JSON too
+        catch (e) { send(500, { error: e.message }); }
       });
       return;
     }
