@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       test:
-        description: "local (everything) or routine (does he learn a routine he is told)"
+        description: "local (everything) routine (does he learn a routine he is told) or name (does he go by another name)"
         default: local
 
 jobs:
@@ -23,6 +23,6 @@ jobs:
         with:
           node-version: "22"
       - name: Set him up and talk to him
-        run: node tests/windows/${{ inputs.test == 'routine' && format('routine.js local {0}', matrix.model) || 'local.js' }}
+        run: node tests/windows/${{ inputs.test == 'routine' && format('routine.js local {0}', matrix.model) || inputs.test == 'name' && 'name.js' || 'local.js' }}
         env:
           JARVIS_SETUP_MODEL: ${{ matrix.model }}

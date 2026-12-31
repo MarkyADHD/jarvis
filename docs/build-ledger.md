@@ -414,6 +414,13 @@ Marky: "next time, yeah" sent him off doing things. The words reached him fine; 
 - `claude.js` and `local.js`: a remark, an agreement or half a thought gets a few words back and no action, unless it answers what he just asked or is one of his routines. If it might be an order he asks.
 Tested: npm test. `tests/windows/local.js` now says "Next time, yeah." too. Real local models on GitHub's Windows: qwen3.5 2b, 4b and 9b all answered it in words and did nothing. Twice each. Out of 18 requests, wrong: 2b 6 then 5, 4b 1 then 2 (Todoist both times, as before this change), 9b 1 in the first run. Between the runs the example was moved, because it sat between the Trello example and its "yes", and lost its sample reply, which 2b was repeating elsewhere. NOT tested: Claude itself with the new wording.
 
+## "Jarvis" said to an iPhone (2026-12-30)
+Marky wants to talk to him from the iPhone without opening anything, and no iPhone app. iPhones cut a web app's microphone in the background, so the phone's own Vocal Shortcuts does the listening.
+- `phone.js`: POST `/ask` with `{ "text": "..." }` gives back one spoken answer (his voice as mp3 or wav, plain text if the PC has no voice). `main.js` runs it through the normal chat on whichever brain is in use, and keeps the PC quiet while it does.
+- Not done in 40 s: he says so, and the answer goes to the phone if it is set to buzz, always to the chat. Busy with something else: he says so. Long answers are cut at 900 characters when spoken.
+- `/ask` and `/api` now only take JSON. Before, any website open on a device in the tailnet could have posted orders to him unseen.
+Tested: npm test (1 new); the real app on Linux with a stand-in Claude: normal, long, slow and busy. NOT tested: a real iPhone, a locked one, his real voice through it.
+
 ## Better ears for a northern accent (3.24.0, 2026-12-29)
 Marky: he "still hears me wrong most of the time", with a rough northern accent, and wants the best model, Whisper or not. His PC already ran Parakeet Unified, not Whisper.
 - Cohere Transcribe 2.0 Nano (Apache 2.0) now takes every sentence. Parakeet keeps the one-word orders, and does it all while Nano downloads (516 MB, once), if it fails, or on a PC with under 12 GB of memory. Nano always runs on the processor, no graphics card or account needed. Sound never leaves the PC.
@@ -462,9 +469,16 @@ Tested: npm test (tests/show.test.js). The real app on Linux with the real pc.js
 Local models asked for a preview of a page they had just made: 2b and 4b opened the browser instead, so their instructions got an example; 2b then used the chat. 9b did it without.
 NOT tested: a real Claude choosing to use it, `show screen` on a real PC, a real phone.
 
-## "Jarvis" said to an iPhone (2026-12-30)
-Marky wants to talk to him from the iPhone without opening anything, and no iPhone app. iPhones cut a web app's microphone in the background, so the phone's own Vocal Shortcuts does the listening.
-- `phone.js`: POST `/ask` with `{ "text": "..." }` gives back one spoken answer (his voice as mp3 or wav, plain text if the PC has no voice). `main.js` runs it through the normal chat on whichever brain is in use, and keeps the PC quiet while it does.
-- Not done in 40 s: he says so, and the answer goes to the phone if it is set to buzz, always to the chat. Busy with something else: he says so. Long answers are cut at 900 characters when spoken.
-- `/ask` and `/api` now only take JSON. Before, any website open on a device in the tailnet could have posted orders to him unseen.
-Tested: npm test (1 new); the real app on Linux with a stand-in Claude: normal, long, slow and busy. NOT tested: a real iPhone, a locked one, his real voice through it.
+## His name (3.27.0, 2026-12-31)
+
+Marky: "add name change to Jarvis. Don't want to call him Jarvis? Don't have to."
+- Settings > Behaviour > His name (24 letters at most), or by voice: `pc.js personality name <name>`. Empty, "Jarvis" or `default` puts it back.
+- `src/main/name.js` holds it for everything. The rules about what is said to him (hands-free, conversation, claps, routines) are still written for "Jarvis": `His.swap` trades the two names on the way in and back out. So the old name stops calling him.
+- Follows at once, no restart: hands-free, chat, reactor, start-up screen, window, tray, notifications, voice overlay, wall, phone, ongoing jobs, Claude and local models.
+- Speech recognition misspelling the new name is put right at the start of a sentence, for names of five letters or more ("Geeves" for Jeeves). Shorter ones must be heard right.
+- Refused: words he takes as orders (stop, play, hey...). A name that is also an everyday word works ("Friday, remind me Friday"), but "what's happening Friday?" counts as talking to him.
+- Still called Jarvis: the app itself, its installer, shortcuts and folders, and an icon already on a phone's Home Screen.
+- Local models: qwen3.5:4b said "Friday it is" and changed nothing, and called itself Jarvis with the old name still in its instructions. So "I'll call you Friday" and "call me Dave" are done by plain code there (`asked` in style.js), and the old name is left out.
+Tested: tests/name.test.js, and the real app on Linux with a stand-in Claude: set, refused, chat, reload, phone page, long name, back to Jarvis.
+Real local models (tests/windows/name.js): qwen3.5:4b 8 of 8. 2b 6 of 8: asked "are you Jarvis?" it said yes, and it took "evening Friday" for the day.
+NOT tested: a real voice saying a new name, a real Claude with one, Windows' tray and notifications.

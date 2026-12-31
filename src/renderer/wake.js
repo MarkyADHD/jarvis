@@ -1,6 +1,7 @@
 // Hands-free: is he talking TO Jarvis, or only about him? Plain rules on the words heard, so it is instant, costs nothing
 // and works the same on every brain. A wrong yes interrupts a stream, a wrong no means saying it again, so doubt is a no.
 // "Hey Jarvis" is always for him. ponytail: English rules; ask the brain about the doubtful ones if these aren't enough.
+if (typeof module !== 'undefined') require('../main/name');   // His: what he is called
 const NAME = /\bjarvis\b(?!['’-]\w)/gi;
 // What may come before his name and still open the sentence: "right, Jarvis ...".
 const OPENER = /^(?:(?:hey|hi|hello|oi|yo|ok|okay|right|write|alright|so|oh|well|now|then|um+|uh+|er+|and|but|please|no|good (?:morning|afternoon|evening)|morning|evening)[\s,.!]*)*$/i;
@@ -39,7 +40,8 @@ const stillAbout = text => HIM.test(text) || /^(?:yeah|yep|which|and|that['’]s
 
 // heard: one phrase. before: what was said just before it, if the pause was short. Returns { rest: what he should do }
 // ('' = only his name), or null when it isn't for him.
-function forMe(heard, before = '') {
+function forMe(heard, before = '') { const w = meant(His.swap(heard), His.swap(before)); return w && { rest: His.swap(w.rest) }; }
+function meant(heard, before) {   // the rules, which know him as Jarvis (main/name.js)
   const t = String(heard || '').trim();
   for (const m of t.matchAll(NAME)) {
     const lead = t.slice(0, m.index), raw = t.slice(m.index + m[0].length), rest = raw.replace(/^[\s,.!?:;…-]+/, '');

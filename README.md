@@ -25,6 +25,13 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 Neither is required. Without them he runs on a [free AI model on your own PC](#no-claude-no-problem) and a built-in offline voice.
 
+## New in 3.27
+
+- **Call him what you like.** Don't want to call him Jarvis? Pick another name in **Settings > Behaviour > His name**, or say "I'll call
+  you Friday". He answers to it, and it shows on the PC and your phone. Works with Claude or a local model.
+
+Not tested yet: a real voice saying a new name. Pick one you don't say much, or he'll think you mean him.
+
 ## New in 3.26
 
 - **He shows you things.** Ask for a preview and the picture lands in the chat, on the PC and your phone: a picture, a website he built,
@@ -130,6 +137,7 @@ scaling, acting the moment you pause while speaking, and the new look on a 4K sc
   title/category), OBS Studio (scenes, recording, replay buffer, mute a source, start/stop the stream after he checks
   with you), Discord (mute/deafen/leave via your keybinds, server jumps), Elgato Key Light, Nanoleaf
   (press Pair in Settings or say "pair my Nanoleaf", then hold the panels' power button until it flashes).
+- **Your own name for him:** don't want to call him Jarvis? Type another name in **Settings > Behaviour > His name**, or say "I'll call you Friday". He answers to it and shows it, on every brain. The app itself is still called Jarvis.
 - **Personalities:** Classic, Unfiltered (swears and says it how it is), Professional, Deadpan, Hype man, or describe your own, plus what he calls you. **Settings > Behaviour > Personality**, or just say "be professional" or "call me Dave". Works on every brain.
 - **Speaks up first:** a rundown when you sit down for the day, a warning ten minutes before calendar events, and jobs that are stuck on you. Quiet during full-screen games and streams; turn it down or off in Settings, or just tell him.
 - **Buzzes your phone:** reminders and anything that needs you, when you're away from the PC or in a game. Free, no extra app: open the phone page, then Settings > Behaviour > Buzz this phone.

@@ -28,7 +28,7 @@ class Push {
     if (!valid(sub)) throw new Error('that phone gave an address I don\'t know');
     const s = { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } };
     this.s.subs = [...this.s.subs.filter(x => x.endpoint !== s.endpoint), s].slice(-10); this.save();
-    await this._send(s, 'Jarvis', 'This phone is hooked up, sir. I\'ll buzz you here.');
+    await this._send(s, require('./name').name, 'This phone is hooked up, sir. I\'ll buzz you here.');
   }
   remove(endpoint) { this.s.subs = this.s.subs.filter(x => x.endpoint !== endpoint); this.save(); }
   auth(origin) {

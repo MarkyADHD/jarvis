@@ -2,6 +2,7 @@
 // own cameras), each device using its own. One still goes to Claude when his words are about something he's showing, never a
 // constant feed: every picture costs some of his Claude plan. Nothing is saved by the app.
 
+if (typeof module !== 'undefined') require('../main/name');   // His: what he is called
 // What he said about the camera, if anything. -> { turn: 'on'|'off'|'flip', rest } | { look: true } | {}
 const CAM = '(?:the |your |my )?(?:camera|webcam)(?: mode)?', CAM_END = '(?=$|[\\s,.!?]*(?:$|(?:and|then|so|please|sir|mate|now|for me)\\b|[,.!?]))';
 const CAM_TURNS = [
@@ -13,7 +14,7 @@ const CAM_TURNS = [
 const CAM_LOOK = /\b(?:look(?:s|ing)?|see|watch|show(?:ing)? you|hold(?:ing)?|wearing|camera|picture|photo|in front of|behind me|label|colou?rs?|this|these|(?:what(?:'s| is| are|s)?|is|are|does|do|read) (?:that|those|it say)|how many|my (?:face|hair|hands?|outfit|shirt|top|jacket|shoes|room|desk|setup))\b|^(?:and |how about |what about )?now\b.{0,12}$/i;
 const CAM_NOT = /\b(?:screen|monitor|window|tab|website|song|track|album|playing|volume|this (?:morning|afternoon|evening|week|weekend|month|year|time)|let's see|see you|i see)\b/i;   // about something else
 function camAsk(text) {
-  let t = String(text).trim();
+  let t = His.strip(text).trim();
   for (let p; p !== t;) { p = t; t = t.replace(/^(?:hey|ok|okay|yo|jarvis|please|(?:can|could|would|will) you|just)\b[\s,.!]*/i, ''); }
   for (const [turn, r] of CAM_TURNS) {
     const m = r.exec(t); if (!m) continue;

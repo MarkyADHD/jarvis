@@ -1,5 +1,7 @@
 // Conversation mode: who is talking, when he has finished, and who gets to cut in. No microphone and no screen in here
 // (hud.js has those), so tests/convo.test.js can play whole conversations through it.
+if (typeof module !== 'undefined') require('../main/name');   // His: what he is called
+// These and the rules below know him as Jarvis: give them His.swap(what was said).
 const END = /^(?:(?:ok|okay|right|alright|anyway|well|cheers|thanks|thank you|nice one)[\s,.]+)*(?:that(?:'s|'ll be| is| will be) (?:all|it)|(?:end|stop) (?:the |this )?(?:conversation|chat|listening)(?: mode)?|(?:leave|exit|turn off|switch off|stop|end) conversation mode|conversation mode off|(?:good ?)?bye(?: bye)?|good ?night|see you(?: later)?|(?:talk|speak)(?: to you)? later|catch you later|i'm done(?: talking| chatting)?)(?:[\s,]+(?:jarvis|mate|for now|then|now))*[\s.!]*$/i;
 const START = /^(?:(?:hey|ok|okay|yo|right)?[\s,]*jarvis[\s,]+)?(?:(?:(?:start|turn on|switch on|open|enter|go into)(?: the)? )?conversation mode(?: on)?|(?:let's|lets|can we|i want to|i wanna|want to|wanna)(?: just)? (?:have a (?:chat|talk|conversation)|chat|talk)|fancy a chat)(?: for a (?:bit|minute|while))?(?:[\s,]+(?:please|jarvis|mate))*[\s.!?]*$/i;
 const HUSH = /^(?:jarvis[\s,]+)?(?:(stop(?: it| that)?|cancel(?: that| it)?|never ?mind)|shut up|(?:be )?quiet|shush|enough|wait|hang on|hold on|(?:one|give me a) (?:sec|second|minute))(?:[\s,]+(?:jarvis|mate|a sec|a second|a minute))*[\s.!]*$/i;
@@ -11,6 +13,7 @@ const NOT_ECHO = /^(?:stop|wait|no|nope|yes|jarvis|hang on|hold on|shut up|quiet
 const HIS_NAME = /\bjarvis\b/i, words = t => String(t).toLowerCase().replace(/'/g, '').match(/[a-z0-9]+/g) || [];
 // Second line of defence behind the browser's echo cancelling: is this just his own voice coming back through the speakers?
 function isEcho(heard, spoken) {
+  heard = His.swap(heard); spoken = His.swap(spoken);
   const h = words(heard), s = words(spoken); if (!h.length || !s.length || (HIS_NAME.test(heard) && !HIS_NAME.test(spoken))) return false;   // a name he didn't say is somebody calling him
   if (h.length <= 2) return !NOT_ECHO.test(heard) && (' ' + s.join(' ') + ' ').includes(' ' + h.join(' ') + ' ');
   let row = new Array(s.length + 1).fill(0);   // how many of the words he said too, in the same order
@@ -20,7 +23,7 @@ function isEcho(heard, spoken) {
 // What is left of a phrase without his own voice: '' if it was all him, and "... about the place Jarvis stop" starts at the name.
 function notHim(heard, spoken) {
   if (isEcho(heard, spoken)) return '';
-  const at = heard.search(HIS_NAME); return at > 0 && !HIS_NAME.test(spoken) && isEcho(heard.slice(0, at), spoken) ? heard.slice(at) : heard;
+  const h = His.swap(heard), at = h.search(HIS_NAME); return at > 0 && !HIS_NAME.test(His.swap(spoken)) && isEcho(His.swap(h.slice(0, at)), spoken) ? His.swap(h.slice(at)) : heard;
 }
 // Said over him, his name often gets lost ("Corbus, stop talking", "Don't just stop"). Four words or fewer ending in stop: stop.
 const pipeDown = t => words(t).length <= 4 && /\b(?:stop(?:ped|s)?(?: talking| it)?|shut up|(?:be )?quiet)[\s.!?]*$/i.test(t);
