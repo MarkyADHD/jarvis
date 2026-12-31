@@ -462,7 +462,7 @@ Tested: npm test (tests/show.test.js). The real app on Linux with the real pc.js
 Local models asked for a preview of a page they had just made: 2b and 4b opened the browser instead, so their instructions got an example; 2b then used the chat. 9b did it without.
 NOT tested: a real Claude choosing to use it, `show screen` on a real PC, a real phone.
 
-## His name (2026-12-31)
+## His name (3.27.0, 2026-12-31)
 
 Marky: "add name change to Jarvis. Don't want to call him Jarvis? Don't have to."
 - Settings > Behaviour > His name (24 letters at most), or by voice: `pc.js personality name <name>`. Empty, "Jarvis" or `default` puts it back.

@@ -25,6 +25,13 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 Neither is required. Without them he runs on a [free AI model on your own PC](#no-claude-no-problem) and a built-in offline voice.
 
+## New in 3.27
+
+- **Call him what you like.** Don't want to call him Jarvis? Pick another name in **Settings > Behaviour > His name**, or say "I'll call
+  you Friday". He answers to it, and it shows on the PC and your phone. Works with Claude or a local model.
+
+Not tested yet: a real voice saying a new name. Pick one you don't say much, or he'll think you mean him.
+
 ## New in 3.26
 
 - **He shows you things.** Ask for a preview and the picture lands in the chat, on the PC and your phone: a picture, a website he built,
