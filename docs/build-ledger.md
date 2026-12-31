@@ -473,4 +473,5 @@ Marky: "add name change to Jarvis. Don't want to call him Jarvis? Don't have to.
 - Still called Jarvis: the app itself, its installer, shortcuts and folders, and an icon already on a phone's Home Screen.
 - Local models: qwen3.5:4b said "Friday it is" and changed nothing, and called itself Jarvis with the old name still in its instructions. So "I'll call you Friday" and "call me Dave" are done by plain code there (`asked` in style.js), and the old name is left out.
 Tested: tests/name.test.js, and the real app on Linux with a stand-in Claude: set, refused, chat, reload, phone page, long name, back to Jarvis.
-NOT tested: a real voice saying a new name, a real Claude or local model with one, Windows' tray and notifications.
+Real local models (tests/windows/name.js): qwen3.5:4b 8 of 8. 2b 6 of 8: asked "are you Jarvis?" it said yes, and it took "evening Friday" for the day.
+NOT tested: a real voice saying a new name, a real Claude with one, Windows' tray and notifications.

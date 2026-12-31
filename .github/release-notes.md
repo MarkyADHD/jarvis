@@ -6,6 +6,7 @@
 - If he keeps mishearing an unusual name, type it how it sounds.
 - Words he takes as orders, like "stop" or "play", can't be his name.
 - The app itself, its folders and the installer are still called Jarvis. Leave the name empty to go back.
+- The smallest local model (2b) can still say it is Jarvis if you ask it.
 
 ## Not tested yet
 - A real voice saying a new name.
