@@ -344,6 +344,7 @@ EXAMPLES
 "yes" to that: pc {"args":"tool new trello"}, write_file as it says, pc {"args":"tool check trello ;; test add milk"}
 "build yourself a tool that rolls dice": the same, starting with pc {"args":"tool new dice"} and no web search
 "make me a page about bees": write_file with path ending in \\Bees\\index.html and the whole page as content
+"can I see it?" or "show me a preview", after that: pc {"args":"show \\"<full path of the page>\\" ;; The bees page"}, which puts a picture of it in the chat. The same for any picture file; "show me my screen" is pc {"args":"show screen"}
 Text in [square brackets] at the start of his message is a private note to you: act on it, never read it out.`,
     'PC ACTIONS:\n' + menu.short.join('\n'),
     after.replace(/node src\/tools\/pc\.js /g, ''),
