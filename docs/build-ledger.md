@@ -414,6 +414,13 @@ Marky: "next time, yeah" sent him off doing things. The words reached him fine; 
 - `claude.js` and `local.js`: a remark, an agreement or half a thought gets a few words back and no action, unless it answers what he just asked or is one of his routines. If it might be an order he asks.
 Tested: npm test. `tests/windows/local.js` now says "Next time, yeah." too. Real local models on GitHub's Windows: qwen3.5 2b, 4b and 9b all answered it in words and did nothing. Twice each. Out of 18 requests, wrong: 2b 6 then 5, 4b 1 then 2 (Todoist both times, as before this change), 9b 1 in the first run. Between the runs the example was moved, because it sat between the Trello example and its "yes", and lost its sample reply, which 2b was repeating elsewhere. NOT tested: Claude itself with the new wording.
 
+## "Jarvis" said to an iPhone (2026-12-30)
+Marky wants to talk to him from the iPhone without opening anything, and no iPhone app. iPhones cut a web app's microphone in the background, so the phone's own Vocal Shortcuts does the listening.
+- `phone.js`: POST `/ask` with `{ "text": "..." }` gives back one spoken answer (his voice as mp3 or wav, plain text if the PC has no voice). `main.js` runs it through the normal chat on whichever brain is in use, and keeps the PC quiet while it does.
+- Not done in 40 s: he says so, and the answer goes to the phone if it is set to buzz, always to the chat. Busy with something else: he says so. Long answers are cut at 900 characters when spoken.
+- `/ask` and `/api` now only take JSON. Before, any website open on a device in the tailnet could have posted orders to him unseen.
+Tested: npm test (1 new); the real app on Linux with a stand-in Claude: normal, long, slow and busy. NOT tested: a real iPhone, a locked one, his real voice through it.
+
 ## Better ears for a northern accent (3.24.0, 2026-12-29)
 Marky: he "still hears me wrong most of the time", with a rough northern accent, and wants the best model, Whisper or not. His PC already ran Parakeet Unified, not Whisper.
 - Cohere Transcribe 2.0 Nano (Apache 2.0) now takes every sentence. Parakeet keeps the one-word orders, and does it all while Nano downloads (516 MB, once), if it fails, or on a PC with under 12 GB of memory. Nano always runs on the processor, no graphics card or account needed. Sound never leaves the PC.
