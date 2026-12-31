@@ -454,7 +454,7 @@ NOT tested: a real room, speakers and microphone, Marky's GoXLR or JBL. Known: s
 ## Pictures from him in the chat (2026-12-31, not released yet)
 Marky: "what happens if we ask Jarvis for a preview will he send images back in the chat?" He couldn't: the chat was words only.
 - `pc.js show <file, website folder, web address or screen> ;; <words>` (`src/main/show.js`), so it works on every brain. The picture goes in the chat on the PC and the phone page; tap to enlarge.
-- A web page is photographed in an unseen window (first screenful, 1280x800): no logins, sound, pop-ups or downloads. Takes about 1.4 s.
+- A web page is photographed in an unseen window (first screenful, 1280x800, or a bit less on a small screen): no logins, sound, pop-ups or downloads. Takes about 1.4 s.
 - Copies in `%APPDATA%\jarvis\data\pictures`, newest 100. PNG and JPEG over 1.5 MB are made smaller. Fetched when scrolled into view.
 - Ongoing jobs can't use it. Videos and documents: not built.
 - `phone.js` sent text-only answers as bare text, which the phone page can't read (pictures never loaded there, and the welcome line threw an error): fixed.
