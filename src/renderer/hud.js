@@ -545,7 +545,7 @@ q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.p
 $('stop').onclick = () => { jarvis.cancel(); Voice.stop(); WakeUp.stop(); };
 $('core').onclick = () => q.focus();
 // Esc with Settings open only closes that (its own listener); it used to cut Jarvis off mid-sentence as well.
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('picBig').open && $('setModal').hidden && $('jobModal').hidden && $('brainModal').hidden) { jarvis.cancel(); Voice.stop(); WakeUp.stop(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('picBig').open && $('setModal').hidden && $('jobModal').hidden && $('brainModal').hidden && $('calModal').hidden) { jarvis.cancel(); Voice.stop(); WakeUp.stop(); } });
 
 function showBrain() {
   const b = S.status?.brain; if (!b) return;
@@ -740,32 +740,32 @@ async function openMic() {
 // ---------- hearing: mic -> 16 kHz PCM -> local Whisper; auto-stops after you finish talking ----------
 const join = cs => { const pcm = new Float32Array(cs.reduce((n, c) => n + c.length, 0)); let o = 0; for (const c of cs) { pcm.set(c, o); o += c.length; } return pcm; };
 const Mic = (() => {
-  let ctx, stream, node, chunks = [], on = false, heard = false, peeked = false, silent = 0, t0 = 0, held = false;
+  let ctx, stream, node, chunks = [], on = false, heard = false, peeked = false, silent = 0, t0 = 0, held = false, taker = null, nth = 0;
   async function start(hold = false) {
-    if (on) return; held = hold; on = true; Voice.stop();
+    if (on) return; held = hold; on = true; Voice.stop(); const mine = ++nth; let s;
     try {
-      stream = await openMic();
-    } catch { on = false; add('err', 'Microphone unavailable.'); return; }
-    if (!on) return stream.getTracks().forEach(t => t.stop());   // let go of the key while it was opening
-    ctx = new AudioContext();   // device's native rate: forcing 16 kHz errors on some interfaces (e.g. GoXLR); we downsample instead
+      s = await openMic();
+    } catch { if (mine !== nth) return; on = false; if (taker) return give(null); add('err', 'Microphone unavailable.'); return; }
+    if (!on || mine !== nth) return s.getTracks().forEach(t => t.stop());   // let go of the key while it was opening
+    stream = s; ctx = new AudioContext();   // device's native rate: forcing 16 kHz errors on some interfaces (e.g. GoXLR); we downsample instead
     const src = ctx.createMediaStreamSource(stream);
     node = ctx.createScriptProcessor(4096, 1, 1);
     src.connect(node); node.connect(ctx.destination);
     chunks = []; heard = false; peeked = false; silent = 0; t0 = performance.now();
     $('mic').classList.add('on'); setMode('listening', 'Listening');
     node.onaudioprocess = e => {
-      if (!on) return; Voice.hear();
+      if (!on) return; Voice.hear(); taker?.ready?.(); if (taker) taker.ready = null;
       const d = to16k(e.inputBuffer.getChannelData(0), ctx.sampleRate); chunks.push(d);
       let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
       const rms = Math.sqrt(sum / d.length);
       S.energy = Math.max(S.energy, Math.min(1.3, rms * 12));
       if (rms > 0.015) { heard = true; silent = 0; } else silent += d.length / 16;
       const el = performance.now() - t0;
-      if (!held && heard && silent > 350 && !peeked) {   // a pause: if it's already a plain command, do it now
+      if (!held && !taker && heard && silent > 350 && !peeked) {   // a pause: if it's already a plain command, do it now
         peeked = true; const mine = chunks;
         jarvis.peek(join(chunks)).then(r => { if (r?.text && on && chunks === mine && silent > 350) { finish(); q.value = r.text; send(); } });
       } else if (rms > 0.015) peeked = false;
-      if (!held && ((heard && silent > 1200) || el > 30000 || (!heard && el > 8000))) stop();
+      if (!held && ((heard && silent > (taker ? 800 : 1200)) || el > (taker ? 9000 : 30000) || (!heard && el > 8000))) stop();
     };
   }
   function finish() {
@@ -774,6 +774,7 @@ const Mic = (() => {
   }
   async function stop() {
     if (!on) return; finish();
+    if (taker) { setMode('idle', 'Standing by'); return give(heard ? join(chunks) : new Float32Array(0)); }
     if (!heard) { setMode('idle', 'Standing by'); return; }
     const pcm = join(chunks);
     setMode('thinking', 'Transcribing');
@@ -781,7 +782,11 @@ const Mic = (() => {
     if (r.text) { q.value = r.text; send(); }
     else { setMode('idle', 'Standing by'); if (r.error) add('err', `Hearing failed: ${r.error}`); }
   }
-  return { toggle: () => (on ? stop() : start()), start, stop, active: () => on };
+  // One recording for the voice calibration, not an order: resolves to the sound, or null if there is no microphone or it was dropped.
+  const give = pcm => { const t = taker; taker = null; t?.got(pcm); };
+  const take = ready => new Promise(got => { if (on) return got(null); taker = { got, ready }; start(); });   // ready: the microphone is open now
+  const drop = () => { if (!taker) return; if (on) finish(); setMode('idle', 'Standing by'); give(null); };
+  return { toggle: () => (on ? stop() : start()), start, stop, take, drop, active: () => on };
 })();
 const micButton = () => Convo.active() ? Convo.stop() : Mic.toggle();
 $('mic').onclick = micButton;
@@ -912,7 +917,7 @@ const HandsFree = (() => {
     const src = ctx.createMediaStreamSource(stream); node = ctx.createScriptProcessor(4096, 1, 1);
     src.connect(node); node.connect(ctx.destination);
     node.onaudioprocess = e => {
-      if (!on || Mic.active()) return;
+      if (!on || Mic.active() || Calibrate.reading()) return;
       if (Convo.active()) { seg = []; pre = []; inSpeech = false; return; }   // it has its own ear
       const d = to16k(e.inputBuffer.getChannelData(0), ctx.sampleRate);
       let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
@@ -969,6 +974,63 @@ const HandsFree = (() => {
 $('hfChip').onclick = () => HandsFree.toggle();
 try { if (localStorage.getItem('jarvis.handsfree') === 'on') HandsFree.set(true); } catch {}
 
+// ---------- learning your voice: he shows a line, you read it (main/calibrate.js does the learning) ----------
+const Calibrate = (() => {
+  const m = $('calModal'), msg = (t, bad) => { $('calMsg').textContent = t || ''; $('calMsg').style.color = bad ? 'var(--amber)' : ''; };
+  const say = (t, on) => { $('calHint').textContent = t; $('calHint').classList.toggle('on', !!on); };
+  let turn = 0, skip = false, reading = false;   // turn: goes up when he stops, so a line still being listened to is dropped
+  const screen = on => { reading = on; $('calRead').hidden = !on; $('calIntro').hidden = on; $('calFoot').hidden = on; };
+  async function refresh() {
+    const s = await jarvis.calibrate('state'); $('calForget').hidden = !s.at && !s.words.length; $('calGo').textContent = s.at ? 'Read them again' : 'Start';
+    $('calWords').replaceChildren(...s.words.map(w => { const b = document.createElement('button'); b.type = 'button'; b.textContent = w + ' ×'; b.setAttribute('aria-label', 'Remove ' + w); b.onclick = async () => { await jarvis.calibrate('forget', w); refresh(); }; return b; }));
+  }
+  async function open() { if (window.PHONE) return; Convo.stop(); $('setModal').hidden = true; m.hidden = false; screen(false); msg(''); await refresh(); $('calGo').focus(); }
+  function halt() { turn++; Mic.drop(); if (reading) screen(false); }
+  function close() { halt(); m.hidden = true; }
+  // One line: listen, and ask again if it was no good. Twice at most, then it's left out.
+  async function line(text, send, my) {
+    // The line only shows once he can hear it: read any sooner, its first sound would be lost.
+    $('calLine').textContent = '\u00a0'; let why = 'Say it now';
+    for (let go = 0; go < 3 && my === turn && !skip; go++) {
+      const pcm = await Mic.take(() => { if (my === turn && !skip) { $('calLine').textContent = text; say(why, true); } }); if (my !== turn || skip) return null;
+      if (!pcm) return { error: 'Microphone unavailable.' };
+      say('Got it'); const r = await send(pcm); if (my !== turn) return null; if (!r?.again) return r; why = r.again;
+    }
+    return null;
+  }
+  async function start() {
+    if (reading) return;
+    const s = await jarvis.calibrate('start'); if (s.error) return msg(s.error, true);
+    const my = ++turn; msg(''); screen(true); $('calSkip').hidden = false;
+    for (let i = 0; i < s.lines.length; i++) {
+      skip = false; $('calAt').textContent = `${i + 1} of ${s.lines.length}`; $('calBar').firstElementChild.style.width = `${i / s.lines.length * 100}%`;
+      const r = await line(s.lines[i].text, pcm => jarvis.calibrate('say', i, pcm), my); if (my !== turn) break;
+      if (r?.error) { halt(); $('calAt').textContent = 'Esc closes'; return msg(r.error, true); }
+    }
+    $('calAt').textContent = 'Esc closes'; if (my !== turn) return msg('Stopped, so nothing changed.');
+    screen(false); const r = await jarvis.calibrate('done'); if (r.error) return msg(r.error, true);
+    msg(`Done. I heard ${r.right} of ${r.of} right.` + (r.fixed.length ? ` Now I know how you say ${r.fixed.map(t => `"${t.replace(/[.?]$/, '')}"`).join(', ')}.` : '') + ' If I still get a word wrong, teach it to me above.');
+    refresh();
+  }
+  async function teach() {
+    const w = $('calNew').value.trim(); if (reading) return; if (!w) return msg('Type the word first.', true);
+    const my = ++turn; msg(''); skip = false; screen(true); $('calSkip').hidden = true; $('calBar').firstElementChild.style.width = '0';
+    const r = await line(w, pcm => jarvis.calibrate('teach', w, pcm), my); if (my !== turn) return msg('Stopped, so nothing changed.');
+    screen(false); if (r?.error) return msg(r.error, true); $('calNew').value = ''; msg(`Got it. I'll listen out for "${r?.word || w}".`); refresh();
+  }
+  $('calGo').onclick = start; $('calTeach').onclick = teach; $('calClose').onclick = close; $('calStop').onclick = halt;
+  $('calSkip').onclick = () => { skip = true; Mic.drop(); };
+  $('calNew').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); teach(); } };
+  $('calForget').onclick = async e => {   // two presses, not a pop-up
+    const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really forget?'; return; }
+    delete b.dataset.sure; b.textContent = 'Forget my voice'; await jarvis.calibrate('forget'); msg('Forgotten. The recordings are deleted.'); refresh();
+  };
+  m.onclick = e => { if (e.target === m && !reading) close(); };
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) close(); });
+  jarvis.onUi(a => { if (a === 'calibrate') open(); });
+  return { open, reading: () => reading };
+})();
+
 // tray actions
 jarvis.onUi(a => { if (a === 'voice') $('voiceChip').click(); if (a === 'handsfree') $('hfChip').click(); if (a === 'stop') { Voice.stop(); WakeUp.stop(); }
   if (!window.PHONE && /^convo/.test(a)) (a === 'convo-on' || (a === 'convo' && !Convo.active()) ? Convo.start : Convo.stop)(); });
@@ -1018,6 +1080,8 @@ const Settings = (() => {
     if (jarvis.buzz) { $('buzzRow').hidden = false; sw('sBuzz', (await jarvis.buzz().catch(() => ({}))).on); }
     sw('sPtt', s.ptt); $('sPttKey').value = s.pttKey;
     $('sStt').value = s.stt; $('sSttState').textContent = s.sttEngine === 'loading' ? 'Loading (the first time downloads the model)…' : (s.sttEngine || '').replace(/^./, c => c.toUpperCase());
+    $('calRow').hidden = !!window.PHONE;
+    if (!window.PHONE) { const c = await jarvis.calibrate('state'); $('sCalState').textContent = c.renamed ? `Learned, but not his new name yet. Open it and read the lines again` : c.at ? 'Learned on ' + new Date(c.at).toLocaleDateString([], { day: 'numeric', month: 'long' }) : 'Does he mishear you? Read a few lines out loud and he learns your accent'; }
     sw('sVoice', voiceOn); sw('sHf', HandsFree.active());
     $('sTheme').value = document.documentElement.classList.contains('vice') ? 'vice' : 'default';
     $('sFace').value = faceMode;
@@ -1043,6 +1107,7 @@ const Settings = (() => {
     applyTheme(C, $('sTheme').value); // the floor redraws itself: its cache key includes the colour
   };
   $('sFace').onchange = () => { try { localStorage.setItem('jarvis.face', $('sFace').value); } catch {} setFace($('sFace').value); };
+  $('sCal').onclick = () => Calibrate.open();
   $('sStt').onchange = async () => { await jarvis.setSettings({ stt: $('sStt').value }); msg('Switching speech recognition, ready in a few seconds.'); refresh(); };
   $('sBrain').onchange = async () => { await jarvis.setSettings({ brain: $('sBrain').value }); Brain.again(); msg($('sBrain').value === 'local' ? 'Using the local model for everything.' : 'Using Claude, local model as backup.'); };
   $('sModel').onchange = async () => {

@@ -21,6 +21,10 @@ const stt = require('../../src/main/stt'), instant = require('../../src/main/ins
     const s = say(w), pcm = new Float32Array(s.length + 28000); pcm.set(s, 8000); if (!new RegExp(`^${w}[.!?]?$`, 'i').test(await hear(pcm))) wrong.push(w);
   }
   assert.ok(wrong.length <= 1, 'heard wrong: ' + wrong);
+  // Calibration: he learns a word he would never guess from one recording, and it is written down and read back.
+  const { Calibration } = require('../../src/main/calibrate'), file = path.join(os.tmpdir(), 'voice-' + process.pid + '.json'), lone = w => { const s = say(w), pcm = new Float32Array(s.length + 28000); pcm.set(s, 8000); return pcm; };
+  await new Calibration(file, stt).teach('Zorblax', lone('Milk')); const again = new Calibration(file, stt);
+  assert.equal(await hear(lone('Milk')), 'Zorblax'); assert.match(await hear(lone('Stop')), /^stop[.!]?$/i); again.forget(); assert.ok(!fs.existsSync(file)); assert.doesNotMatch(await hear(lone('Milk')), /zorblax/i);
   assert.equal(await hear(Float32Array.from({ length: 32000 }, () => (Math.random() - 0.5) * 0.02)), '', 'made words up from noise');
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

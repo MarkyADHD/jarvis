@@ -9,6 +9,7 @@ const path = require('path');
 const os = require('os');
 const fs = require('fs');
 const vad = require('./vad');
+const His = require('./name'), mine = require('./calibrate');
 
 const CACHE = path.join(process.env.LOCALAPPDATA || os.homedir(), 'jarvis-v3', 'models');
 const MODEL = process.env.JARVIS_STT_MODEL || 'Xenova/whisper-small.en';   // small handles accents (British) far better than base
@@ -72,6 +73,12 @@ async function fetchNano() {
   } finally { fs.rmSync(zip, { force: true }); fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
+// Words to expect, told to the model before it listens: "close Discord and open Steam" and "pair my Nanoleaf" were wrong in every
+// test voice without them. Names only: whole orders in here leaked into what was heard. ponytail: a fixed list plus the person's own.
+const EXPECT = ['Spotify', 'Discord', 'Steam', 'YouTube', 'Nanoleaf'];
+let taught = { hints: [], names: [], clips: [] }, putRight = t => t;   // what he learned about how this person talks (calibrate.js)
+function tune(t) { taught = t; putRight = mine.named(t.names); live?.warm?.().catch(() => {}); }
+
 // Sound -> words, one word piece at a time. Always on the CPU.
 async function openNano() {
   const ort = require('onnxruntime-node'), T = (type, data, dims) => new ort.Tensor(type, data, dims), int = (a, dims) => T('int64', BigInt64Array.from(a.map(BigInt)), dims);
@@ -79,7 +86,14 @@ async function openNano() {
   const open = f => ort.InferenceSession.create(f, { ...LEAN, intraOpNumThreads: THREADS });
   const pre = await open(path.join(mel, 'nemo128.onnx')), enc = await open(path.join(dir, 'cohere-encoder.int8.onnx')), dec = await open(path.join(dir, 'cohere-decoder.int8.onnx'));
   const vocab = fs.readFileSync(path.join(dir, 'tokens.txt'), 'utf8').split('\n').map(l => l.slice(0, l.lastIndexOf(' ')));
-  const START = ['▁', '<|startofcontext|>', '<|startoftranscript|>', '<|pnc|>', '<|verbatim|>', '<|en|>'].map(t => vocab.indexOf(t)), END = vocab.indexOf('<|endoftext|>');
+  const START = ['▁', '<|startofcontext|>', '<|startoftranscript|>', '<|pnc|>', '<|verbatim|>', '<|en|>'].map(t => vocab.indexOf(t)), known = new Map(vocab.map((t, i) => [t, i])), END = vocab.indexOf('<|endoftext|>');
+  // Letters it has no piece for are left out.
+  let told = '', prompt = START;
+  const start = () => {
+    const say = [...new Set([His.name, ...EXPECT, ...taught.hints])].join(', '); if (say === told) return prompt;
+    const toks = []; for (let s = '▁' + say.replace(/ /g, '▁'); s;) { let k = Math.min(s.length, 20); while (k && !known.has(s.slice(0, k))) k--; if (k) toks.push(known.get(s.slice(0, k))); s = s.slice(k || 1); }
+    told = say; return prompt = [...START.slice(0, 2), ...toks, ...START.slice(2)];
+  };
   const memory = () => T('float32', new Float32Array(4 * 4 * 1024 * 128), [4, 1, 4, 1024, 128]);
   async function run(pcm) {
     const { features, features_lens } = await pre.run({ waveforms: T('float32', pcm, [1, pcm.length]), waveforms_lens: int([pcm.length], [1]) });
@@ -87,7 +101,7 @@ async function openNano() {
     const [, M, N] = features.dims, len = Number(features_lens.data[0]), sound = new Float32Array(M * len);
     for (let m = 0; m < M; m++) sound.set(features.data.subarray(m * N, m * N + len), m * len);
     const x = await enc.run({ mel: T('float32', sound, [1, M, len]) }), out = [];
-    let k = memory(), v = memory(), toks = START, at = 0;
+    let k = memory(), v = memory(), toks = start(), at = 0;
     for (const most = 20 + pcm.length / 16000 * 12; out.length < most;) {   // nobody says more than that: a loop ends here
       const r = await dec.run({ tokens: int(toks, [1, toks.length]), in_n_layer_self_k_cache: k, in_n_layer_self_v_cache: v, n_layer_cross_k: x.n_layer_cross_k, n_layer_cross_v: x.n_layer_cross_v, offset: int([at], []) });
       k = r.out_n_layer_self_k_cache; v = r.out_n_layer_self_v_cache; at += toks.length;
@@ -161,12 +175,24 @@ async function parakeet(gpu) {
     return word;
   }
 
-  async function run(pcm, short) {
-    if (!short) { const t = await longer(pcm); if (t) return t; }
+  async function listen(pcm) {
     const { features, features_lens } = await pre.run({ waveforms: T('float32', pcm, [1, pcm.length]), waveforms_lens: T('int64', BigInt64Array.of(BigInt(pcm.length)), [1]) });
     const { outputs, encoded_lengths } = await enc.run({ audio_signal: features, length: features_lens });
-    const [, D, N] = outputs.dims, e = outputs.data, len = Number(encoded_lengths.data[0]), frame = new Float32Array(D), toks = [];
-    if (short) { const w = await order(outputs, len) || await longer(pcm); if (w) return w; }
+    return { outputs, len: Number(encoded_lengths.data[0]) };
+  }
+  // A word as the model pictures it, to compare with another: one direction for each slice of sound.
+  const picture = ({ outputs, len }) => { const [, D, N] = outputs.dims, e = outputs.data; return Array.from({ length: len }, (_, t) => { const v = new Float32Array(D); let n = 0; for (let i = 0; i < D; i++) n += (v[i] = e[i * N + t]) ** 2; n = Math.sqrt(n) || 1; return v.map(x => x / n); }); };
+  let from = null, said = [];
+  async function own(heard) {
+    const clips = taught.clips; if (!clips.length) return '';
+    if (from !== clips) { const list = []; for (const c of clips) list.push({ word: c.word, sound: picture(await listen(c.pcm)) }); said = mine.distinct(list); from = clips; }
+    return mine.nearest(picture(heard), said);
+  }
+
+  async function run(pcm, short) {
+    if (!short) { const t = await longer(pcm); if (t) return t; }
+    const heard = await listen(pcm), { outputs, len } = heard, [, D, N] = outputs.dims, e = outputs.data, frame = new Float32Array(D), toks = [];
+    if (short) { const w = await own(heard) || await order(outputs, len) || await longer(pcm); if (w) return w; }
     const start = await after(blank, zero(), zero());
     // A short word can come out as nothing, a hair behind "no word here". So if nothing was heard, listen for the next best thing.
     for (const lean of [0, 2, 4, 6]) {
@@ -183,8 +209,9 @@ async function parakeet(gpu) {
     }
     return toks.map(i => vocab[i]).join('').replace(/▁/g, ' ').trim();
   }
-  await run(new Float32Array(16000));   // warm-up: DirectML compiles its kernels on the first run
-  return { name: `Parakeet on ${gpu ? 'GPU' : 'CPU'}`, run, release: () => Promise.all([pre, enc, dec, joint].map(s => s.release())) };
+  const warm = async () => { if (taught.clips.length) await own(await listen(new Float32Array(32000))); };   // his recordings looked at now, not at the first word
+  await warm(); await run(new Float32Array(16000));   // warm-up: DirectML compiles its kernels on the first run
+  return { name: `Parakeet on ${gpu ? 'GPU' : 'CPU'}`, run, warm, order: async pcm => { const h = await listen(pcm); return order(h.outputs, h.len); }, release: () => Promise.all([pre, enc, dec, joint].map(s => s.release())) };
 }
 
 const whisper = async () => { const asr = await load(); return { name: 'Whisper on CPU', run: async pcm => (await asr(pcm)).text, release: async () => {} }; };
@@ -236,8 +263,14 @@ async function transcribe(pcm) {
   }
 }
 
+// For calibration: the same, with the words as they came out, and the sound a lone word is remembered by. null = no voice in it.
+async function read(pcm) {
+  if (!live?.order) throw new Error('My ears are still loading. Try again in a minute.');
+  const said = await speech(pcm); if (!said) return null;
+  const raw = await live.run(said.pcm, said.short); return { raw, text: cleanTranscript(raw), short: !!said.short, pcm: said.pcm, order: said.short ? await live.order(said.pcm) : '' };
+}
+
 // Whisper hallucinates these on silence/noise.
-const His = require('./name');
 const JUNK = /^(\[.*\]|\(.*\)|you\.?|thank you\.?|thanks for watching!?|\.+)$/i;
 // Parakeet doesn't know the name "Jarvis" and spells it by sound ("Charvis", "Chavez", "Joffice", "Javis") -- fix it
 // when it's the first word (after an optional greeting) so the hands-free wake word still matches.
@@ -255,10 +288,10 @@ const STOP = /^((?:(?:hey|ok|okay|yo)[\s,]+)?jarvis[\s,.]+)stop(?:s|ped) (?=(?:(
 const HALT = /^(?:(?:hey|ok|okay|yo)[\s,]+)?(?:java|jave|[jd]ar?vis)[\s,.]*stop(?:s|ped)?[.!?]*$/i;
 const respell = s => s.replace(WAKE_ISH, (_m, g) => (g ? g.replace(/^you\b/i, 'Yo') : '') + 'Jarvis').replace(WAKE_NEAR, '$1Jarvis').replace(NAME_LATER, 'Jarvis');
 // Called something else, the ways to misspell Jarvis no longer count (Jeeves is one of them), only his own name's do.
-function cleanTranscript(t) { const s = String(t || '').replace(/\s+/g, ' ').trim(); return His.renamed ? His.swap(tidy(His.swap(His.heard(s)))) : tidy(s); }
+function cleanTranscript(t) { const s = putRight(String(t || '').replace(/\s+/g, ' ').trim()); return His.renamed ? His.swap(tidy(His.swap(His.heard(s)))) : tidy(s); }
 function tidy(s) {
   return JUNK.test(s) ? '' : HALT.test(s) ? 'Jarvis, stop.' : (His.renamed ? s : respell(s))
     .replace(/\bnann?o[ -]?lea(?:f|ve)(s?)\b/gi, 'Nanoleaf$1').replace(/\bto morrow\b/gi, 'tomorrow').replace(PAIR, (_m, g) => g + (g ? 'pair' : 'Pair')).replace(STOP, '$1stop ');
 }
 
-module.exports = { voice, setMode, sentences, fetchNano, engine: () => (nano && /Parakeet/.test(current) ? 'Nano and ' : '') + current, transcribe, cleanTranscript };
+module.exports = { voice, setMode, sentences, fetchNano, engine: () => (nano && /Parakeet/.test(current) ? 'Nano and ' : '') + current, transcribe, cleanTranscript, read, tune, ready: () => !!live?.order };

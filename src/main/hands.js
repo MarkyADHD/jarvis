@@ -85,7 +85,7 @@ class Hands {
       case 'volume':
         if (/^\d{1,3}$/.test(arg)) { const p = Math.min(100, +arg); await this.ask('keys', [K.down, 50, K.up, Math.round(p / 2)]); return `volume set to ~${p}%`; }
         if (!['up', 'down', 'mute'].includes(arg)) break; await this.ask('keys', [K[arg], arg === 'mute' ? 1 : 5]); return `volume ${arg}`;
-      case 'lights': case 'spotify': case 'lock': case 'projector': case 'hands': return this.other(v, arg);
+      case 'lights': case 'spotify': case 'lock': case 'projector': case 'hands': case 'calibrate': return this.other(v, arg);
     }
     throw new Error(`no such step "${s.trim()}". Steps: open, focus, close, click, type, key, scroll, wait, read, look, click at, windows, desktop, volume, media, lights, spotify, lock`);
   }

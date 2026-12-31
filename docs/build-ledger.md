@@ -475,3 +475,24 @@ Marky: "add name change to Jarvis. Don't want to call him Jarvis? Don't have to.
 Tested: tests/name.test.js, and the real app on Linux with a stand-in Claude: set, refused, chat, reload, phone page, long name, back to Jarvis.
 Real local models (tests/windows/name.js): qwen3.5:4b 8 of 8. 2b 6 of 8: asked "are you Jarvis?" it said yes, and it took "evening Friday" for the day.
 NOT tested: a real voice saying a new name, a real Claude with one, Windows' tray and notifications.
+
+## Learning your voice (3.28.0, 2026-12-31)
+Marky: "is voice recognition possible, to help understand different accents etc?" and "You run a little voice calibration within Jarvis yk?"
+- Settings > Voice > Learn your voice, "calibrate my voice", or `pc.js calibrate`: 17 lines to read, about a minute. Works on every brain, not on the phone page. `src/main/calibrate.js`.
+- Learned from it: (1) own recordings of eight one-word orders and his name; a lone word is compared with them by sound before anything else. (2) How his name comes out ("Java", "Job is"), put right only at the start and straight before a clear order. (3) Words of their own ("Words he gets wrong", or `pc.js calibrate word <word>`), told to the speech model.
+- `voice.json` in his data folder holds the recordings, under 1 MB. Forget my voice deletes it. After a new name for him, the name lines have to be read again.
+- For everyone, calibrated or not: Nano is told his name and Spotify, Discord, Steam, YouTube, Nanoleaf before it listens. Not on PCs under 12 GB of memory, where Nano doesn't run.
+Measured with computer voices (VCTK and Piper's northern_english_male), the words read and the words tested recorded separately:
+| | before | names told | and calibrated |
+|---|---|---|---|
+| 260 sentences, 13 voices, not word for word right | 114 | 81 | |
+| 168 orders, 7 voices | | 62 | 57 |
+| 77 one-word orders, 7 voices | 11 | 11 | 5 |
+| 133 lines of ordinary talk, 7 voices | | 28 | 28 |
+| 126 close words ("bear", "meat") taken for an order | | 28 | 37 |
+- That last row is the price, for a lone word only. "Yes" and "no" caused 5 of those 9 and are left out since; the row was not measured again.
+- Real people (Google's Speech Commands, 90 speakers, ten words): the nearest of a person's own recordings was the right word 646 of 672 times.
+- Tried: whole orders instead of names as the hint. Fewer mistakes in some orders, but "skip this" turned up in sentences without it, and more replies came back empty.
+- Tried: lowering the bar for one-word orders per person. 113 to 117 of 130 right, against 122 by comparing recordings.
+Tested: npm test (tests/calibrate.test.js). The real app on Linux with a computer voice as the microphone: read all lines, stop, skip, teach a word, forget, `pc.js calibrate`. tests/windows/hearing.js teaches a word with the real models on Windows.
+NOT tested: a real person reading the lines, Marky's voice or GoXLR, a changed name with real sound, recordings compared on a graphics card.

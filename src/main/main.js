@@ -8,6 +8,7 @@ const store = require('./store');
 const vault = require('./vault');
 const { Speech, Sentencer, Quiet } = require('./voice'), feel = require('./feel');
 const stt = require('./stt');
+const { Calibration } = require('./calibrate');
 const vad = require('./vad');
 const { longTimeout } = require('./timer');
 const rem = require('./reminders');
@@ -482,7 +483,8 @@ app.whenReady().then(() => {
   const setFile = path.join(dataDir, 'settings.json'), keyFile = path.join(dataDir, 'elevenlabs.key');
   const readSet = () => { try { return JSON.parse(fs.readFileSync(setFile, 'utf8')); } catch { return {}; } };
   // Renamed: the rules, the tray, the window and the phone all follow at once.
-  const named = n => { const was = His.name; His.set(n); if (His.name === was || !tray) return; trayMenu(); send('name', His.renamed ? His.name : ''); };
+  let calibrate = null;
+  const named = n => { const was = His.name; His.set(n); if (His.name !== was) calibrate?.tune(); if (His.name === was || !tray) return; trayMenu(); send('name', His.renamed ? His.name : ''); };
   const applySet = s => {
     if (s.city) process.env.JARVIS_CITY = s.city;
     if (s.voiceId) { speech.eleven.voiceId = s.voiceId; speech.eleven.enabled = !process.env.JARVIS_NO_ELEVENLABS; }
@@ -680,6 +682,12 @@ app.whenReady().then(() => {
     'wakesong': t => { const next = { ...readSet(), wakeSong: /^(off|none|no song)$/i.test(t) ? '' : String(t).replace(/[\x00-\x1f]/g, '').trim().slice(0, 300) }; fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); return next.wakeSong ? 'his wake-up song is now: ' + next.wakeSong : 'no wake-up song any more'; },
     'priority': l => { if (!Object.hasOwn(DUCK, l)) throw new Error('priority little | lot | off'); fs.writeFileSync(setFile, JSON.stringify({ ...readSet(), priority: l }, null, 2)); return 'other sounds while you talk: ' + (l === 'off' ? 'left alone' : `down a ${l}`); },
     'speakup': l => { if (!LEVELS.includes(l)) throw new Error('speakup normal | less | off'); return 'speaking up first is now: ' + setSpeakLevel(l); },
+    'calibrate': async raw => {
+      const [, w, word] = /^\s*(word|unword)?\s*([\s\S]*)$/i.exec(raw || '');
+      if (!w) { show(); send('ui', 'calibrate'); return 'the voice calibration is open on the screen: he presses Start and reads the lines out loud'; }
+      const r = w.toLowerCase() === 'word' ? await calibrate.teach(word) : word.trim() ? calibrate.forget(word) : { error: 'say which word' }; if (r.error) throw new Error(r.error);
+      return w.toLowerCase() === 'word' ? `you will listen out for "${r.word}" from now on` : 'taken off the list';
+    },
     'personality': raw => { const next = { ...readSet(), ...style.parse(raw) }; fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); restyle(next); return 'done: ' + style.change(next); },
     'job': raw => jobs.command(raw), 'job.away': jobAway, 'job.may': k => !!jobs.running?.job.may.includes(k), 'job.touched': () => { jobTouched = Date.now(); return true; },
     'health': async () => ({ brain: await brainState(), spotify: spotify.connected(), twitch: twitch.connected(), nanoleaf: nanoleaf.connected(), calendar: calendar.connected(), voice: speech.engine() }),
@@ -769,6 +777,20 @@ app.whenReady().then(() => {
       const said = wake ? forMe(text)?.rest : His.strip(text);
       return said && !claude.busy && instant.early(plan(said)) ? { text: said } : {};
     } catch { return {}; }
+  });
+  // Settings > Voice > Learn your voice (calibrate.js). The HUD shows the lines and records them.
+  const cal = new Calibration(path.join(dataDir, 'voice.json'), stt), sound = p => p instanceof Float32Array ? p : p ? new Float32Array(p) : null;
+  calibrate = cal;
+  ipcMain.handle('calibrate', async (_e, what, a, pcm) => {
+    try {
+      if (what === 'state') return cal.state();
+      if (what === 'forget') return cal.forget(a);
+      if (what === 'teach') return await cal.teach(a, sound(pcm));
+      if (what === 'done') return cal.done();
+      if (what === 'say') return await cal.say(a, sound(pcm));
+      if (what === 'start') return stt.ready() ? cal.start() : { error: 'My ears are still loading. Try again in a minute.' };
+      return {};
+    } catch (e) { return { error: String(e.message || e) }; }
   });
   ipcMain.handle('transcribe', async (_e, pcm) => {
     try { return { text: await stt.transcribe(pcm instanceof Float32Array ? pcm : new Float32Array(pcm)) }; }

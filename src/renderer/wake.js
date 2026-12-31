@@ -91,4 +91,4 @@ class Ear {
     this.from = this.peak = 0;
   }
 }
-if (typeof module !== 'undefined') module.exports = { forMe, cutOff, stillAbout, Ear };
+if (typeof module !== 'undefined') module.exports = { ASK, forMe, cutOff, stillAbout, Ear };

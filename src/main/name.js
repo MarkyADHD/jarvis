@@ -40,7 +40,7 @@ const His = (() => {
   // a comma or after "hey", one or two letters out and the same consonants. Short names have too many neighbours (Tim, Tom).
   // ponytail: sound-alikes by spelling; if real names still get missed, let him record his name and compare the sound.
   const bones = w => plain(w).toLowerCase().replace(/ph/g, 'f').replace(/x/g, 'ks').replace(/[ckq]/g, 'k').replace(/z/g, 's').replace(/[gj]/g, 'j').replace(/d/g, 't').replace(/b/g, 'p').replace(/v/g, 'f').replace(/[aeiouhwy'’]/g, '').replace(/(.)\1+/g, '$1');
-  const apart = (a, b) => { let row = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]))); row = next; } return row.at(-1); };
+  const apart = his.apart = (a, b) => { let row = [...Array(b.length + 1).keys()]; for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]))); row = next; } return row.at(-1); };
   his.heard = t => !his.renamed || word.length < 5 || /[^\p{L}]/u.test(word) ? t : t.replace(/^((?:hey|ok|okay|yo)[\s,]+)?([\p{L}'’]+)(?=([,.!?]|$)?)/iu, (m, hey = '', w, end, at, all) => {
     const alone = end !== undefined && (end || !all.slice(m.length));
     return (hey || alone) && bones(w) === bones(word) && apart(plain(w).toLowerCase(), plain(word).toLowerCase()) <= (word.length > 6 ? 2 : 1) ? hey + word : m;

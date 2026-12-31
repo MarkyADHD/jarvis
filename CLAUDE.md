@@ -116,6 +116,7 @@ Jarvis's own code -- both can be true in the same session.
 - `src/main/name.js` -- his name, if the user picked another one: shared by the app, HUD and phone. New rules or labels with his name in go through `His`.
 - `src/main/voice.js` -- speech out: ElevenLabs first, local Piper (`piper_runtime`, `voices`) fallback.
 - `src/main/stt.js` -- speech in: local Whisper (transformers.js).
+- `src/main/calibrate.js` -- learning how one person talks (Settings > Voice > Learn your voice); `voice.json` in his data folder.
 - `src/main/spotify.js`, `twitch.js`, `oauth.js` -- integrations; tokens encrypted with DPAPI.
 - `src/main/bridge.js` -- file bridge letting pc.js ask the running app to act (no network port).
 - `src/renderer/clap.js`, `wakeup.js`, `src/main/wakeup.js` -- two claps and "wake up, daddy's home": what counts, the entrance, his line and song.
