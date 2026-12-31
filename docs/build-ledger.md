@@ -435,6 +435,16 @@ Published accent results (EdAcc, arXiv 2612.19230) put Nano level with Whisper l
 Release review: if the download arrives but can't be used (an old tar, a changed file), it is not fetched again for 30 days. Before, it would have been 516 MB at every start.
 NOT tested: any real northern person, Marky's voice or GoXLR. Whisper turbo was too slow here to finish the comparison; Cohere's 2B model and Qwen3 1.7B were not run.
 
+## Barehands: better hand tracking (unreleased, 2026-12-30)
+Marky: "work on barehands make the hand tracking better". New `barehands/track.js`, used by `stage.html`. Four faults, each seen first with Google's real tracker or the real page:
+- Dropped things and swapped hands. The tracker loses a fast hand for a frame, and can list two hands the other way round afterwards. The board went by that order, so one lost frame dropped the item or handed it to the other hand. Hands now keep their identity, and a lost one keeps its hold for a quarter of a second. If it doesn't come back the item is set down, not thrown. A hand leaving the picture can still throw.
+- Shake and lag. One fixed smoothing did both jobs badly. Now heavy at rest, light when moving (One Euro filter).
+- Tilted hands. Finger distances were measured on a stretched picture, so the same gap read three times wider with the hand sideways, and pinches were missed or let go. The hand is now turned upright first. Upright hands in a 16:9 picture measure exactly as before, so every fitted number stands.
+- A new hand's cursor starts on the hand rather than sliding in from the middle.
+
+Measured, old then new, on a drawn hand filmed by a pretend camera at 30 frames a second, in 1080p pixels: shake at rest 0.39, 0.20; behind the hand in a sweep 101, 37; in a fast wave 185, 52.
+Tested: npm test (4 new). The real page with made-up hands, old against new: dragging while frames are lost (old threw it off the screen, new holds), a sideways pinch (old never grabbed), turning the wrist while holding (old let go), a hand lost just after a grab (old took it for a tap). Drag, tap, throw, throw off the edge, two-hand resize and clap still work. The real tracker ran in the real page. NOT tested: a real hand and webcam, the claw, the OBS page.
+
 ## Priority speaker (3.25.0, 2026-12-30)
 Marky: "when jarvis speaks everything else lowers a little... Make it a setting."
 - Settings > Voice > Priority speaker: Down a little (25%, the default), Down a lot (8%), Off. It began at 60% and 25%, and Marky still could not hear him over his PC: 60% on a Windows slider is only about 4 dB. By voice through `pc.js priority little|lot|off`, on every brain.

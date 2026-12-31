@@ -29,7 +29,7 @@ PINCH f8 <…> · f12 <…> · f16 <…> · f20 <…> · t <…>
 
 ### Metric glossary
 
-All of these are ratios or angles measured against the hand's own geometry; that's why they survive any camera distance. `span` = wrist→middle-knuckle length, the hand's own yardstick.
+All of these are ratios or angles measured against the hand's own geometry; that's why they survive any camera distance. They are read after `track.js` has turned the hand upright, so tilting it doesn't change them either. `span` = wrist→middle-knuckle length, the hand's own yardstick.
 
 | metric | what it is | reading it |
 |---|---|---|
@@ -57,6 +57,7 @@ When a gesture misfires or won't fire for a particular person, do NOT guess at t
 - **The claw:** search `v6.1` / the claw gate. Mouth floor (`ratio >` ~0.80 to enter, looser to hold), per-finger curl ceilings, pinky-out (`c20`), aspect rail.
 - **The clap:** search `THE PRAYER LAW`. Wrist + knuckle proximity (fractions of window width), vertical-fingers floor (`handUp > 0.85`), the was-apart memory.
 - **Hallucinated hands:** search `THE SANITY BOUND` (`aspect > 6`).
+- **The cursor (shaky or lagging) and a hand that blinks out:** `track.js`. `MIN` down = steadier at rest, `BETA` up = less lag when moving, `GRACE` = how long a lost hand keeps what it holds.
 - **Throw/tap feel:** search `pk > 1300` (fling speed), `tMs < 300` (tap timing). These are the only screen-pixel-based gates, so someone at an unusual distance or window size may want them nudged; everything above is distance-proof ratios.
 
 ### The philosophy

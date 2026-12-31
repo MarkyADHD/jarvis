@@ -229,6 +229,7 @@ Part of Jarvis, MIT (LICENSE.txt).
 </style>
 <link rel="stylesheet" href="jarvis.css">
 <script src="jarvis.js"></script>
+<script src="track.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -1550,6 +1551,8 @@ function toScreen(lm) {
 let lastClearT = 0, lastResetT = 0;   // clear/reset cooldowns (wipe + clap)
 const clap = { hist: [] };            // inter-hand distance samples (v3)
 
+const trackHands = Track.hands();      // which hand is which (track.js)
+
 function getCursor(i) {
   if (!cursors[i]) {
     const el = document.createElement("div");
@@ -1560,7 +1563,8 @@ function getCursor(i) {
                    y: innerHeight / 2, pinched: false, history: [],
                    palmOpen: false, softOpen: false, lastOpenT: 0,
                    lastSoftT: 0, wipe: null,
-                   pinchT: 0, ghost: false };
+                   pinchT: 0, ghost: false,
+                   smX: Track.smooth(), smY: Track.smooth() };
   }
   return cursors[i];
 }
@@ -1985,22 +1989,27 @@ async function boot() {
     if (cam.currentTime !== lastVideoTs) {
       lastVideoTs = cam.currentTime;
       const res = landmarker.detectForVideo(cam, now);
-      const seen = new Set();
-      (res.landmarks || []).forEach((lms, i) => {
-        seen.add(i);
+      const camAspect = cam.videoWidth / cam.videoHeight;
+      const { ids, gone } = trackHands(res.landmarks || [], now, camAspect);
+      // raw = where the hand is; lms = the same hand turned upright, for
+      // every pose measurement below (track.js)
+      (res.landmarks || []).forEach((raw, n) => {
+        const i = ids[n], lms = Track.upright(raw, camAspect);
         const cur = getCursor(i);
-        const tip = toScreen(lms[8]), thumb = toScreen(lms[4]);
+        const tip = toScreen(raw[8]), thumb = toScreen(raw[4]);
         const span = Math.hypot(lms[0].x - lms[9].x, lms[0].y - lms[9].y);
         // v3.9.3: palm-axis upness (1 = fingers straight up) — the clap
         // only listens to prayer-vertical hands (the rule)
-        cur.handUp = span > 0 ? (lms[0].y - lms[9].y) / span : 0;
-        const _w = toScreen(lms[0]), _m = toScreen(lms[9]);
+        const rawSpan = Math.hypot(raw[0].x - raw[9].x, raw[0].y - raw[9].y);
+        cur.handUp = rawSpan > 0 ? (raw[0].y - raw[9].y) / rawSpan : 0;
+        const _w = toScreen(raw[0]), _m = toScreen(raw[9]);
         cur.wristX = _w.x; cur.wristY = _w.y;   // v3.9.7: the prayer read
         cur.mcpX = _m.x; cur.mcpY = _m.y;
         const gap = Math.hypot(lms[4].x - lms[8].x, lms[4].y - lms[8].y);
         const ratio = span > 0 ? gap / span : 1;
         const px = (tip.x + thumb.x) / 2, py = (tip.y + thumb.y) / 2;
-        cur.x += (px - cur.x) * 0.45; cur.y += (py - cur.y) * 0.45;
+        cur.x = cur.smX(px / innerHeight, now) * innerHeight;
+        cur.y = cur.smY(py / innerHeight, now) * innerHeight;
         cur.history.push({ x: cur.x, y: cur.y, t: now });
         if (cur.history.length > 10) cur.history.shift();   // v3.6: peak-fling window
 
@@ -2504,8 +2513,8 @@ async function boot() {
               // to the thumbtip↔indextip line, signed away from the
               // palm: the ray follows the C-shape itself, upright
               // wrist and all.
-              const t4 = toScreen(lms[4]), t8 = toScreen(lms[8]);
-              const p5 = toScreen(lms[5]), p17 = toScreen(lms[17]);
+              const t4 = toScreen(raw[4]), t8 = toScreen(raw[8]);
+              const p5 = toScreen(raw[5]), p17 = toScreen(raw[17]);
               const pcx = (p5.x + p17.x) / 2, pcy = (p5.y + p17.y) / 2;
               let dx = -(t8.y - t4.y), dy = t8.x - t4.x;
               if (dx * (cur.x - pcx) + dy * (cur.y - pcy) < 0) {
@@ -2653,7 +2662,14 @@ async function boot() {
             `\npalm ${cur.palmOpen ? "OPEN" : "-"}${cur.fpSplay ? " CLAW" : ""} pull ph${cur.fp ? cur.fp.ph : 0}` +
             `\n${cur.fpDbg || ""}` + (SAMPLED ? `\n${SAMPLED}` : "");
       });
-      Object.keys(cursors).map(Number).forEach(i => { if (!seen.has(i)) dropCursor(i); });
+      // a hand lost mid-picture for good sets its item down; only one that
+      // left the picture may still throw it
+      gone.forEach(({ id, left }) => {
+        if (!left && cursors[id]) {        // no throw, no tap
+          cursors[id].history = []; cursors[id].grabT = 0;
+        }
+        dropCursor(id);
+      });
 
       // ---- GESTURE v3.9: THE DELIBERATE CLAP (field note, after false
       // resets kept wiping his pinch tests: "that reset needs to be
@@ -2664,7 +2680,7 @@ async function boot() {
       // travel toward each other; one hand sweeping past a parked
       // hand is dead; (3) any hand that pinched in the last 800ms is
       // disqualified outright.
-      const cids = Object.keys(cursors);
+      const cids = ids;                  // hands really seen this frame
       const clapFire = () => {
         loadTree().then(() => spawnStage(0.5, 0.42));   // the ring, center
         lastResetT = now; clap.hist.length = 0;
