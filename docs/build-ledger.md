@@ -451,7 +451,7 @@ Marky said "restart yourself, Jarvis" and he heard "We've got yourself". Five re
 Tested: npm test (2 new). Marky's recordings over a looping song (which itself has "Jarvis" in it), with this code turning the song down to 25% as it would on the PC, Parakeet, orders understood of 5: song at 0.02 loudness 1 before (3 garbled or run together with the song), 5 after; 0.03: 0 before, 5 after; 0.045, louder than the voice: 0 before, 1 after.
 NOT tested: a real room, speakers and microphone, Marky's GoXLR or JBL. Known: starting to talk to somebody else with hands-free on lowers a game or a call for a phrase or two.
 
-## Pictures from him in the chat (2026-12-31, not released yet)
+## Pictures from him in the chat (3.26.0, 2026-12-31)
 Marky: "what happens if we ask Jarvis for a preview will he send images back in the chat?" He couldn't: the chat was words only.
 - `pc.js show <file, website folder, web address or screen> ;; <words>` (`src/main/show.js`), so it works on every brain. The picture goes in the chat on the PC and the phone page; tap to enlarge.
 - A web page is photographed in an unseen window (first screenful, 1280x800, or a bit less on a small screen): no logins, sound, pop-ups or downloads. Takes about 1.4 s.
@@ -459,4 +459,5 @@ Marky: "what happens if we ask Jarvis for a preview will he send images back in 
 - Ongoing jobs can't use it. Videos and documents: not built.
 - `phone.js` sent text-only answers as bare text, which the phone page can't read (pictures never loaded there, and the welcome line threw an error): fixed.
 Tested: npm test (tests/show.test.js). The real app on Linux with the real pc.js and the phone page at iPhone size: picture file, 24 MB picture, website folder, web address, picture on the web, enlarge, Esc, reload. tests/windows/app.js checks a page photo on Windows.
+Local models asked for a preview of a page they had just made: 2b and 4b opened the browser instead, so their instructions got an example; 2b then used the chat. 9b did it without.
 NOT tested: a real Claude choosing to use it, `show screen` on a real PC, a real phone.

@@ -25,6 +25,13 @@ Jarvis v3 is a desktop app for Windows (Electron) with Claude as the brain, or a
 
 Neither is required. Without them he runs on a [free AI model on your own PC](#no-claude-no-problem) and a built-in offline voice.
 
+## New in 3.26
+
+- **He shows you things.** Ask for a preview and the picture lands in the chat, on the PC and your phone: a picture, a website he built,
+  any web page, or your own screen. Tap it to make it bigger. Works with Claude or a local model.
+
+Not tested yet: "show me my screen" on a real PC, and a real phone. Videos and documents still open on the PC.
+
 ## New in 3.25
 
 - **Priority speaker.** Games, music and everything else go right down while he talks, and while you talk to him so
