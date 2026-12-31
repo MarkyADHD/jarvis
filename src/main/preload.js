@@ -51,6 +51,8 @@ contextBridge.exposeInMainWorld('jarvis', {
   jobDo: (verb, id) => ipcRenderer.invoke('jobs:do', verb, id),
   onJob: f => ipcRenderer.on('job', (_e, r) => f(r)),
   onJobs: f => ipcRenderer.on('jobs', () => f()),
+  onPicture: f => ipcRenderer.on('picture', (_e, p) => f(p)),
+  picture: id => ipcRenderer.invoke('picture', id),
   onDone: f => ipcRenderer.on('done', (_e, r) => f(r)),
   onWork: f => ipcRenderer.on('work', (_e, w) => f(w)),
 });

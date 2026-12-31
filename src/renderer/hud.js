@@ -464,6 +464,21 @@ function add(cls, text, when) {
   h.append(b, tm); d.title = `${b.textContent}, ${tm.textContent}`; const body = document.createElement('span'); body.textContent = text;
   d.append(h, body); log.append(d); log.scrollTop = 1e9; return body;
 }
+// A picture from him (pc.js show). Fetched when it comes into view: on the phone, a long chat full of them would take ages.
+const near = new IntersectionObserver(es => es.forEach(async e => {
+  if (!e.isIntersecting) return; near.unobserve(e.target);
+  const gone = () => { e.target.className = ''; e.target.textContent = 'This picture is no longer kept.'; };
+  const url = await jarvis.picture(e.target.dataset.pic).catch(() => null); if (!url) return gone();
+  const low = log.scrollHeight - log.scrollTop - log.clientHeight < 40, i = new Image(); i.alt = e.target.dataset.alt; i.onerror = gone;
+  i.onload = () => { if (low) log.scrollTop = 1e9; }; i.src = url; e.target.replaceChildren(i);
+}));
+function addPic(p, when) {
+  const body = add('jarvis', p.text, when), b = document.createElement('button'); b.type = 'button'; b.className = 'pic'; b.dataset.pic = p.pic; b.dataset.alt = p.text; b.title = 'Make it bigger';
+  body.parentNode.append(b); log.scrollTop = 1e9; near.observe(b);
+}
+jarvis.onPicture?.(p => addPic(p));
+$('picBig').onclick = () => $('picBig').close();
+log.addEventListener('click', e => { const i = e.target.closest('.pic,.thumbs img'), img = i && (i.matches('img') ? i : i.querySelector('img')); if (img) { $('picBig').firstElementChild.src = img.src; $('picBig').firstElementChild.alt = img.alt; $('picBig').showModal(); } });
 jarvis.onDelta(t => {
   if (S.mode !== 'speaking') setMode('speaking', 'Responding');
   S.energy = Math.min(1.3, S.energy + 0.22);
@@ -521,7 +536,7 @@ q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.p
 $('stop').onclick = () => { jarvis.cancel(); Voice.stop(); WakeUp.stop(); };
 $('core').onclick = () => q.focus();
 // Esc with Settings open only closes that (its own listener); it used to cut Jarvis off mid-sentence as well.
-addEventListener('keydown', e => { if (e.key === 'Escape' && $('setModal').hidden && $('jobModal').hidden && $('brainModal').hidden) { jarvis.cancel(); Voice.stop(); WakeUp.stop(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('picBig').open && $('setModal').hidden && $('jobModal').hidden && $('brainModal').hidden) { jarvis.cancel(); Voice.stop(); WakeUp.stop(); } });
 
 function showBrain() {
   const b = S.status?.brain; if (!b) return;
@@ -585,7 +600,7 @@ const back = (() => { try { return !!sessionStorage.getItem('jarvis.up'); } catc
     ['ESTABLISHING NEURAL LINK', async () => { S.status = await jarvis.status(); showWork(S.status.work); return S.status.brain.ok ? S.status.brain.title : 'NO BRAIN YET'; }],
     ['MOUNTING MEMORY CORE', async () => { S.memories = await jarvis.memories(); return `${S.memories.length} ENGRAMS`; }],
     ['SCANNING HOST SYSTEMS', async () => { const s = await jarvis.stats(); return `${s.host} · ${s.cores.length} CORES · ${s.memGB} GB`; }],
-    ['RESTORING COMMS LOG', async () => { const h = await jarvis.history(); h.forEach(m => add(m.role, m.text, m.at || m.ts)); return `${h.length} MESSAGES`; }],
+    ['RESTORING COMMS LOG', async () => { const h = await jarvis.history(); h.forEach(m => m.pic ? addPic(m, m.at) : add(m.role, m.text, m.at || m.ts)); return `${h.length} MESSAGES`; }],
   ];
   for (let i = 0; i < steps.length; i++) {
     let res; try { res = await steps[i][1](); } catch (e) { res = 'ERROR'; }

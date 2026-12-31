@@ -370,6 +370,13 @@ function run(action, arg = '') {
       execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true });
       return 'screenshot saved: temp_screenshots/jarvis_screen.png (use the Read tool on it to look)';
     }
+    case 'show': {                        // a picture in the chat, on the PC and the phone (show.js)
+      let [what, ...rest] = raw.split(/\s*;;\s*/); what = what.trim().replace(/^(["'])(.*)\1$/, '$2');
+      if (!what) throw new Error('show <picture file, web page file, website folder, web address or "screen"> ;; <a few words about it>');
+      if (/^(my |the |his )?screen$/i.test(what)) { run('screen'); what = path.join(process.cwd(), 'temp_screenshots', 'jarvis_screen.png'); rest = rest.length ? rest : ['Your screen']; }
+      else if (!/^https?:\/\//i.test(what)) what = path.resolve(what.replace(/^~(?=$|[\\/])/, os.homedir()));
+      return require('../main/bridge').call(DATA, 'show', [[what, ...rest].join(' ;; ')], 60000);
+    }
     case 'camera':                        // camera mode on the HUD he last spoke from; 'look' saves one still for Claude to Read
       if (!/^(on|off|look)$/.test(raw)) throw new Error('camera: look | on | off');
       return require('../main/bridge').call(DATA, 'camera', [raw]);
@@ -550,7 +557,7 @@ module.exports = { run, BUILTIN, openApp, comboCodes, VK, APPS, whenMs, whenAt, 
 // Run by one of his ongoing jobs, not by him: it can't change jobs or restart things, and it keeps off the screen, sound
 // and keyboard while he is using the PC.
 const ROUTINE = /^remember \W*routine/i;
-const NOT_JOB = ['forget', 'tool', 'tools', 'job', 'jobs', 'power', 'update', 'lock', 'doctor', 'speakup', 'priority', 'wakesong', 'personality', 'phone', 'mail'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
+const NOT_JOB = ['show', 'forget', 'tool', 'tools', 'job', 'jobs', 'power', 'update', 'lock', 'doctor', 'speakup', 'priority', 'wakesong', 'personality', 'phone', 'mail'], SCREEN = ['ui', 'open', 'window', 'media', 'volume', 'spotify', 'discord', 'game', 'hands', 'clipboard', 'map', 'screen', 'light', 'keylight', 'lights', 'nanoleaf', 'obs'];
 async function asJob(action, arg) {
   if (NOT_JOB.includes(action)) throw new Error(`${action} is not available to an ongoing job; ask him in your report`);
   if (action === 'camera' || action === 'projector') throw new Error('jobs never use the camera');

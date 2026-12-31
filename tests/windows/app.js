@@ -52,6 +52,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   } catch (e) { key = e.message; }
   const locked = !fs.readFileSync(path.join(dd, 'tools', 'trello.key')).includes('s3cret'), gone = !(await (await fetch('http://127.0.0.1:9333/json')).json()).some(p => p.url.startsWith('data:text/html'));
   const keyOk = key === 's3cret' && locked && gone; if (!keyOk) bad++; console.log(`${keyOk ? 'ok    ' : 'FAILED'} a key pasted into the box is kept locked for that tool ${JSON.stringify({ key, locked, gone })}`);
+  // (Windows makes no window bigger than the screen, so on this 1024x768 one the photo is a little smaller than 1280x800.)
+  // A preview of a web page he made: he takes a photo of it and it is in the chat, and still there after the reload below.
+  const site = path.join(data, 'my site'); fs.mkdirSync(site); fs.writeFileSync(path.join(site, 'index.html'), '<body style="background:#e52e71"><h1>Mugs</h1>');
+  const t1 = Date.now(), sent = await br.call(dd, 'show', [site + ' ;; The mug shop'], 60000).catch(e => e.message); await wait(2000);
+  const pic = `(async () => { const i = document.querySelector('.pic img'); if (!i) return 'none'; const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return c.width + 'x' + c.height + ' ' + [...g.getImageData(640, 700, 1, 1).data.slice(0, 3)]; })()`;
+  const seen = await js(pic), [, r1, g1, b1] = /^1\d{3}x[78]\d\d (\d+),(\d+),(\d+)$/.exec(seen) || [], picOk = Math.abs(r1 - 229) < 12 && Math.abs(g1 - 46) < 12 && Math.abs(b1 - 113) < 12;
+  if (!picOk) bad++; console.log(`${picOk ? 'ok    ' : 'FAILED'} a photo of a web page is in the chat (${Date.now() - t1 - 2000} ms) ${sent}: ${seen}`);
   // Ongoing jobs wait for full-screen games: an ordinary desktop must not look like one, a borderless full-screen window must.
   const game = () => eyes.ask('gaming', '', 20000);
   await eyes.ask('focus', 'notepad'); const calm = await game();
@@ -67,5 +74,6 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), root = path.join(__dirna
   const took = Date.now() - t0, show = await js(`window.heard = []; jarvis.onAudio(a => heard.push(a.text)); JSON.stringify({ skipped: back, gone: document.getElementById('boot').classList.contains('gone') })`); await wait(8000);
   const heard = await js('JSON.stringify(heard)'), quiet = ran && show === '{"skipped":true,"gone":true}' && !/welcome back|need a brain/i.test(heard);   // the end of what he was already saying may still come in, on a PC with a voice
   if (!quiet) bad++; console.log(`${quiet ? 'ok    ' : 'FAILED'} a reloaded HUD comes back without the start-up screen or the welcome (gone after ${clear} ms, started after ${took} ms) ${show} said: ${heard}`);
+  const kept = await js(`document.querySelectorAll('.pic').length`); if (kept !== 1) bad++; console.log(`${kept === 1 ? 'ok    ' : 'FAILED'} the picture is still in the chat after a reload`);
   eyes.stop(); app.kill(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
