@@ -1,6 +1,7 @@
 // Routines he has taught, for the local brain: small models tick "bedtime" off with a "lights off, sir" and do nothing, so
 // hearing that he is teaching, using, changing or dropping one is not left to them. Plain code, no extra model calls. Claude
 // needs none of this. They are kept as memories, "When he says <words>: <steps>" (vault.js).
+const His = require('./name');
 const FILLER = new Set("i im i'm am its it's it is time for to right mate ok okay jarvis now sir boss please the a an hey yo well then alright so and just".split(' '));
 const words = t => String(t).toLowerCase().replace(/[’`]/g, "'").match(/[\p{L}\p{N}']+/gu) || [];
 const core = t => { const w = words(t).map(x => x.replace(/^'+|'+$/g, '')).filter(Boolean), c = w.filter(x => !FILLER.has(x)); return (c.length ? c : w).join(' '); };
@@ -30,6 +31,7 @@ function without(text, r) {
 
 // What this message has to do with his routines: { do: 'teach'|'forget'|'run'|'about', ... }, or null.
 function hear(text, system) {
+  text = His.strip(text);
   const t = teach(text), all = list(system); if (t) return { do: 'teach', ...t };
   const c = core(text), r = all.find(x => core(x.says) === c); if (r) return { do: 'run', ...r };
   const its = all.filter(x => (' ' + words(text).join(' ') + ' ').includes(' ' + core(x.says) + ' ')).sort((a, b) => b.says.length - a.says.length)[0], q = /\?\s*$|^\W*(?:what|which|how|do|does|did|can|when|why)\b/i.test(text);

@@ -54,5 +54,6 @@ contextBridge.exposeInMainWorld('jarvis', {
   onPicture: f => ipcRenderer.on('picture', (_e, p) => f(p)),
   picture: id => ipcRenderer.invoke('picture', id),
   onDone: f => ipcRenderer.on('done', (_e, r) => f(r)),
+  onName: f => ipcRenderer.on('name', (_e, n) => f(n)),
   onWork: f => ipcRenderer.on('work', (_e, w) => f(w)),
 });

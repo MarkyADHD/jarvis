@@ -1,3 +1,4 @@
+const His = require('./name');
 // How he talks: the personality picked in Settings > Behaviour (or by voice, pc.js personality), and what he calls you.
 // Only words in the instructions change, so it works on every brain and costs nothing extra.
 const STYLES = {
@@ -17,6 +18,8 @@ const tone = s => s.personality === 'own' ? clean(s.ownStyle, 400) : STYLES[s.pe
 
 // The full instructions, with his choices worked in. Classic and nothing typed = exactly the text in claude.js.
 function dress(persona, s = {}) {
+  let his = ''; try { his = His.clean(s.hisName); } catch {}
+  if (his) persona = persona.replace('You are Jarvis,', () => `You are ${his},`).replace(/$/m, () => ` He gave you that name, so it is the only one you go by, whatever CLAUDE.md, older chats or notes say. "Jarvis" is just what the app, its files and its folders are still called.`);
   const t = tone(s), me = clean(s.callMe, 30);
   if (me) persona = persona.replace('Call him "sir" or "boss".', () => `Call him "${me}", never "sir" or "boss".`).replace('"done, sir"', () => `"done, ${me}"`);
   if (!t) return persona;
@@ -33,15 +36,28 @@ const you = t => !callMe || typeof t !== 'string' ? t : t.replace(/(, |\bSorry )
 // Told to him when it changes in the middle of a chat, or he carries on the way he has been talking.
 const change = s => {
   const t = tone(s), me = clean(s.callMe, 30);
-  return `Your personality is now ${t ? `${STYLES[s.personality].name}: ${t}` : 'Classic, the sharp-witted butler who swears like a sailor'}. ${me ? `Call him "${me}". ` : ''}Talk that way from this reply on, however you talked before`;
+  let his = ''; try { his = His.clean(s.hisName); } catch {}
+  return `Your personality is now ${t ? `${STYLES[s.personality].name}: ${t}` : 'Classic, the sharp-witted butler who swears like a sailor'}. Your name is ${his || 'Jarvis'}${his ? ', no longer Jarvis' : ''}. ${me ? `Call him "${me}". ` : ''}Talk that way from this reply on, however you talked before`;
 };
 
-// pc.js personality <name> | own <description> | call <name>: returns what to save.
+// "I'll call you Friday", "your name is Friday now", "call me Dave" -> the action for it, or null. For the local brain: small models say
+// "Friday it is" and change nothing. Only the plain ways of putting it; "I'll call you back" and "your name is stupid" are neither.
+const N = "([\\p{L}\\p{N}][\\p{L}\\p{N}.'’-]*(?: [\\p{L}\\p{N}][\\p{L}\\p{N}.'’-]*){0,2}?)", END = '(?:,? (?:from now on|from here on|now|instead|please|mate|ok|okay|then))*[\\s.!]*$', FROM = '^(?:(?:right|ok|okay|so|well|actually|and|from now on)[\\s,]+)*';
+const NOT_NAME = /^(?:an?|the|my|your|back|later|again|up|out|over|when|if|in|on|at|after|before|tomorrow|tonight|today|soon|what|whatever|that|this|it|names?|something|anything|not|never|and|to|about|for|crazy|mad|old)\b/i;
+const HIS = new RegExp(FROM + `(?:(?:(?:i'?ll|i will|i'?m (?:going to|gonna)|i want to|i'?d like to|i'?m) (?:just )?(?:call|calling|name|naming|rename|renaming) you|(?:change|set) your name to|rename yourself(?: to| as)?|(?:your new name(?:'?s| is)|you'?re now called|your name(?:'?s| is) now)) ${N}${END}|(?:your name(?:'?s| is)|you'?re called|you are called) ${N},? (?:now|from now on|from here on)[\\s.!]*$)`, 'iu');
+const MINE = new RegExp(FROM + `(?:(?:can|could|will) you |please |just )?call me ${N}${END}`, 'iu');
+function asked(text) {
+  const t = His.strip(String(text).replace(/’/g, "'")).trim(), h = HIS.exec(t), m = !h && MINE.exec(t), n = (h ? h[1] || h[2] : m?.[1] || '').replace(/[.]+$/, x => /\.\w\.$/.test(h?.[1] || h?.[2] || m[1]) ? x : '');
+  return !n || NOT_NAME.test(n) ? null : { args: `personality ${h ? 'name' : 'call'} ${n}`, say: h ? `${n} it is, sir.` : `${n} it is.` };
+}
+
+// pc.js personality <name> | own <description> | name <his new name> | call <name>: returns what to save.
 function parse(raw) {
   const [, what, rest] = /^(\S*)\s*([\s\S]*)$/.exec(String(raw || '').trim()), w = what.toLowerCase();
   if (w === 'call' && rest) return { callMe: /^(sir or boss|normal|default)$/i.test(rest) ? '' : clean(rest, 30) };
+  if (w === 'name' && rest) return { hisName: /^(normal|default)$/i.test(rest) ? '' : His.clean(rest.replace(/^["']|["']$/g, '')) };
   if (w === 'own' && rest) return { personality: 'own', ownStyle: clean(rest, 400) };
   if (w !== 'own' && Object.hasOwn(STYLES, w)) return { personality: w };
-  throw new Error('personality ' + Object.keys(STYLES).filter(k => k !== 'own').join(' | ') + ' | own <how he should talk> | call <what to call him>');
+  throw new Error('personality ' + Object.keys(STYLES).filter(k => k !== 'own').join(' | ') + ' | own <how he should talk> | name <what to call you> | call <what to call him>');
 }
-module.exports = { STYLES, dress, you, configure, change, parse, clean };
+module.exports = { STYLES, dress, you, configure, change, parse, clean, asked };

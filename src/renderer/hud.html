@@ -315,6 +315,7 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
     <section data-s="Behaviour" hidden>
       <div class="srow"><div><label for="sStyle">Personality</label><small id="sStyleWhat" role="status"></small></div><select id="sStyle"></select></div>
       <div class="srow" id="ownRow" hidden><div><label for="sOwn">Describe him</label><small>How he should talk, in your own words</small></div><input id="sOwn" maxlength="400" placeholder="e.g. a grumpy pirate who loves tea"></div>
+      <div class="srow" data-was><div><label for="sHisName">His name</label><small>What you call him. It has to be said to wake him hands-free, so pick one you don't say much. Leave it empty for Jarvis</small></div><input id="sHisName" maxlength="24" placeholder="Jarvis"></div>
       <div class="srow"><div><label for="sCallMe">What he calls you</label><small>Leave it empty for "sir" and "boss"</small></div><input id="sCallMe" maxlength="30" placeholder="sir or boss"></div>
       <div class="srow"><div><label for="sSpeak">Speaks up first</label><small>A rundown when you sit down, calendar warnings and stuck jobs. "Only what matters" skips the rundown. Never over a game or stream</small></div><select id="sSpeak"><option value="normal">Everything</option><option value="less">Only what matters</option><option value="off">Off</option></select></div>
       <div class="srow"><div><label for="sJump">Let him jump in</label><small>In conversation mode, he speaks up when it goes quiet or you ramble</small></div><button type="button" class="sw" role="switch" id="sJump"></button></div>
@@ -365,6 +366,7 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
   <div class="jbtns" style="border-top:1px solid rgba(255,255,255,.15);padding-top:14px"><button type="button" id="bClose">Close</button><small id="bMsg" role="status" style="align-self:center;color:var(--muted)"></small></div>
 </div></div>
 <dialog id="picBig" aria-label="Picture"><img alt=""></dialog>
+<script src="../main/name.js"></script>
 <script src="theme.js"></script>
 <script src="face.js"></script>
 <script src="convo.js"></script>

@@ -55,7 +55,7 @@ function prompt(job, { notes = '', past = [], business = '', site = '', pc = '',
   const may = Object.keys(MAY).filter(k => job.may.includes(k)), not = Object.keys(MAY).filter(k => !job.may.includes(k));
   const shell = may.some(k => SHELL.includes(k));
   return [
-    `You are Jarvis, his chief of staff, working alone on one of his ongoing jobs. He is not at the keyboard and nobody will answer questions, so make sensible choices and get on with it.`,
+    `You are ${require('./name').name}, his chief of staff, working alone on one of his ongoing jobs. He is not at the keyboard and nobody will answer questions, so make sensible choices and get on with it.`,
     `JOB: ${job.name}\nWHAT HE WANTS: ${job.brief}\nIt is ${now.toString().slice(0, 21)}. This job runs ${job.when}.`,
     business && `HIS BUSINESS NOTES:\n${business}`,
     `YOU MAY, WITHOUT ASKING: research on the web, and write anything you like in this folder (drafts, plans, lists)${may.map(k => '; ' + MAY[k]).join('')}.`,
@@ -187,7 +187,7 @@ class Jobs extends EventEmitter {
     let n = 0; const keys = new Map();
     // He and his games come first: they would be sharing one graphics card.
     const pause = async () => { while (!stop.signal.aborted && (info.talking?.() || (!asked && await this.busy().catch(() => true)))) await new Promise(r => setTimeout(r, 3000)); };
-    L.turn({ text: prompt(job, { ...info, notes, past: this.log().filter(x => x.id === job.id).slice(-3), local: true }), system: 'You are Jarvis. You work with your tools, one step at a time, and only report what really happened.',
+    L.turn({ text: prompt(job, { ...info, notes, past: this.log().filter(x => x.id === job.id).slice(-3), local: true }), system: 'You are ' + require('./name').name + '. You work with your tools, one step at a time, and only report what really happened.',
       history: [], rounds: MAX_TURNS, signal: stop.signal, pause, tools: shell ? undefined : ['read_file', 'write_file', 'edit_file', 'find_files', 'web_search', 'web_page'],
       ctx: { root: info.root || path.join(__dirname, '..', '..'), cwd, roots: shell ? null : [cwd, ...(site ? [site] : [])], projects: this.workDir, actions: info.actions, job: job.id } }, (ev, p) => {
       if (ev === 'delta') run.text = (run.text || '') + p;

@@ -461,3 +461,17 @@ Marky: "what happens if we ask Jarvis for a preview will he send images back in 
 Tested: npm test (tests/show.test.js). The real app on Linux with the real pc.js and the phone page at iPhone size: picture file, 24 MB picture, website folder, web address, picture on the web, enlarge, Esc, reload. tests/windows/app.js checks a page photo on Windows.
 Local models asked for a preview of a page they had just made: 2b and 4b opened the browser instead, so their instructions got an example; 2b then used the chat. 9b did it without.
 NOT tested: a real Claude choosing to use it, `show screen` on a real PC, a real phone.
+
+## His name (3.27.0, 2026-12-31)
+
+Marky: "add name change to Jarvis. Don't want to call him Jarvis? Don't have to."
+- Settings > Behaviour > His name (24 letters at most), or by voice: `pc.js personality name <name>`. Empty, "Jarvis" or `default` puts it back.
+- `src/main/name.js` holds it for everything. The rules about what is said to him (hands-free, conversation, claps, routines) are still written for "Jarvis": `His.swap` trades the two names on the way in and back out. So the old name stops calling him.
+- Follows at once, no restart: hands-free, chat, reactor, start-up screen, window, tray, notifications, voice overlay, wall, phone, ongoing jobs, Claude and local models.
+- Speech recognition misspelling the new name is put right at the start of a sentence, for names of five letters or more ("Geeves" for Jeeves). Shorter ones must be heard right.
+- Refused: words he takes as orders (stop, play, hey...). A name that is also an everyday word works ("Friday, remind me Friday"), but "what's happening Friday?" counts as talking to him.
+- Still called Jarvis: the app itself, its installer, shortcuts and folders, and an icon already on a phone's Home Screen.
+- Local models: qwen3.5:4b said "Friday it is" and changed nothing, and called itself Jarvis with the old name still in its instructions. So "I'll call you Friday" and "call me Dave" are done by plain code there (`asked` in style.js), and the old name is left out.
+Tested: tests/name.test.js, and the real app on Linux with a stand-in Claude: set, refused, chat, reload, phone page, long name, back to Jarvis.
+Real local models (tests/windows/name.js): qwen3.5:4b 8 of 8. 2b 6 of 8: asked "are you Jarvis?" it said yes, and it took "evening Friday" for the day.
+NOT tested: a real voice saying a new name, a real Claude with one, Windows' tray and notifications.

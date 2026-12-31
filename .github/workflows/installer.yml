@@ -13,8 +13,8 @@ permissions:
 
 env:
   REF: ${{ inputs.ref }}
-  OLD: "3.25.0"
-  OLD_SHA: a1daea715dfc9234a431e5a6ce5647350f5f24db636e4da31dd9477f6922e4de
+  OLD: "3.26.0"
+  OLD_SHA: 9260a04b90013695866648864df04d5581a29b5210917143cdf58459155d7dfa
 
 jobs:
   build:

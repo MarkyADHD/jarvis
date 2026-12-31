@@ -113,6 +113,7 @@ Jarvis's own code -- both can be true in the same session.
 - `src/main/local.js`, `localtools.js`, `localsetup.js` -- the brain without Claude: any local model, its tools, and the one-button setup.
   A new feature should be a `pc.js` action, so it works on every brain; say so in the app if something needs Claude.
 - `src/main/style.js` -- his personalities, own wording and what he calls the user, worked into the persona for every brain.
+- `src/main/name.js` -- his name, if the user picked another one: shared by the app, HUD and phone. New rules or labels with his name in go through `His`.
 - `src/main/voice.js` -- speech out: ElevenLabs first, local Piper (`piper_runtime`, `voices`) fallback.
 - `src/main/stt.js` -- speech in: local Whisper (transformers.js).
 - `src/main/spotify.js`, `twitch.js`, `oauth.js` -- integrations; tokens encrypted with DPAPI.

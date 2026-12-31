@@ -28,10 +28,10 @@
   // Buzz this phone (sw.js shows it, src/main/push.js sends it). buzz() = is it on; buzz(true/false) = switch; answers { on, msg }.
   const key = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
   const buzz = async want => {
-    if (!isSecureContext) return { on: false, msg: 'Open Jarvis by its https address first (the one ending in ts.net).' };
-    if (!('PushManager' in window)) return { on: false, msg: /iPhone|iPad|Mac/.test(navigator.userAgent) ? 'On an iPhone: tap Share, then Add to Home Screen, open Jarvis from there and try again.' : 'This browser can\'t do notifications. Try Chrome.' };
+    if (!isSecureContext) return { on: false, msg: 'Open ' + His.name + ' by its https address first (the one ending in ts.net).' };
+    if (!('PushManager' in window)) return { on: false, msg: /iPhone|iPad|Mac/.test(navigator.userAgent) ? 'On an iPhone: tap Share, then Add to Home Screen, open ' + His.name + ' from there and try again.' : 'This browser can\'t do notifications. Try Chrome.' };
     // Asked before anything else is waited for: iPhones only allow it straight from the tap.
-    if (want && await Notification.requestPermission() !== 'granted') return { on: false, msg: 'Notifications are blocked for Jarvis. Allow them in your phone\'s settings, then try again.' };
+    if (want && await Notification.requestPermission() !== 'granted') return { on: false, msg: 'Notifications are blocked for ' + His.name + '. Allow them in your phone\'s settings, then try again.' };
     const reg = await navigator.serviceWorker.register('sw.js'), old = await reg.pushManager.getSubscription();
     if (want === undefined) return { on: !!old && Notification.permission === 'granted' };
     if (old) { await call('push:remove')(old.endpoint); await old.unsubscribe(); }   // also when switching on: the PC may have a new key
@@ -51,6 +51,6 @@
     quick: call('pc:quick'), core: () => {},
     onAudio: on('audio'), onTool: on('tool'), onReminder: on('reminder'), onUi: on('ui'), onNowPlaying: on('nowplaying'),
     onNotice: on('notice'), onTwitch: on('twitch'), onPtt: on('ptt'), onAnim: on('anim'), onPttHold: on('ptt-hold'),
-    onDelta: on('delta'), onCore: on('core'), onDone: on('done'), onWork: on('work'), onPicture: on('picture'), picture: call('picture'), onCamera: on('camera'), cameraReply: call('camera:reply'),
+    onDelta: on('delta'), onCore: on('core'), onDone: on('done'), onWork: on('work'), onName: on('name'), onPicture: on('picture'), picture: call('picture'), onCamera: on('camera'), cameraReply: call('camera:reply'),
   };
 })();

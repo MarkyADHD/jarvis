@@ -52,7 +52,7 @@ class Projector {
     if (this.s.id !== d.id || this.s.label !== d.label) this.save({ map: null });
     this.id = d.id; this.save({ id: d.id, label: d.label, on: true });
     // Never takes the keyboard or mouse from what he is doing on the PC.
-    const w = this.win = new BrowserWindow({ ...d.bounds, frame: false, show: false, focusable: false, skipTaskbar: true, resizable: false, backgroundColor: '#000000', title: 'Jarvis on the wall',
+    const w = this.win = new BrowserWindow({ ...d.bounds, frame: false, show: false, focusable: false, skipTaskbar: true, resizable: false, backgroundColor: '#000000', title: require('./name').name + ' on the wall',
       webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false } });
     w.setAlwaysOnTop(true, 'screen-saver'); w.setBounds(d.bounds);
     w.webContents.on('render-process-gone', () => this.close());

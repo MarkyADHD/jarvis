@@ -1,6 +1,7 @@
 // Waking him like in the film: two claps and "wake up, daddy's home" (or a line like it). No microphone and no screen in
 // here (hud.js and wakeup.js have those), so tests/wakeup.test.js can clap at it. The claps alone do nothing: they only let
 // a shorter line through for the next few seconds, so a door or a drum on the telly can't set him off.
+if (typeof module !== 'undefined') require('../main/name');   // His: what he is called
 const { Claps, wakeLine, STOP_SONG } = (() => {   // boxed in: hud.js, wake.js and the rest share one set of names
 const NAME = '(?:j|ch|g)\\w{0,4}[vf]\\w{0,3}[szc]e?';   // how speech recognition spells "Jarvis" (see stt.js)
 const LINE = new RegExp(`^(?:(?:hey|ok|okay|yo|oi|right|alright|come on|good (?:morning|afternoon|evening))[\\s,.!]+)*(?:(${NAME})[\\s,.!]+)?`
@@ -9,7 +10,7 @@ const LINE = new RegExp(`^(?:(?:hey|ok|okay|yo|oi|right|alright|come on|good (?:
   + `(?:[\\s,.!]+(?:(${NAME})|mate|buddy|now|please|sleepyhead|sir))*[\\s.!?]*$`, 'i');
 // clapped: he clapped just before. Without it, his name has to be in there with "wake up"; direct: typed, or already known to be for him.
 function wakeLine(text, { clapped = false, direct = false } = {}) {
-  const m = LINE.exec(String(text || '').replace(/[’`]/g, "'").trim()); if (!m || !(m[2] || m[3])) return false;
+  const m = LINE.exec(His.swap(String(text || '')).replace(/[’`]/g, "'").trim()); if (!m || !(m[2] || m[3])) return false;
   return clapped || (!!m[2] && (direct || !!(m[1] || m[4])));
 }
 // "Stop the music" and friends, for the wake-up song. Bare "stop" counts too, but only while it is playing (wakeup.js asks).

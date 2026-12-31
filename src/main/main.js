@@ -24,6 +24,7 @@ const { forMe } = require('../renderer/wake');
 const { Jobs } = require('./jobs');
 const { SpeakUp, LEVELS } = require('./speakup');
 const { Duck, LEVELS: DUCK } = require('./duck');
+const His = require('./name');
 const style = require('./style'), { you } = style;
 const { Push } = require('./push');
 const wakeup = require('./wakeup');
@@ -73,7 +74,7 @@ let startHidden = false;   // back from a self-update that began with the window
 function createWindow() {
   win = new BrowserWindow({
     show: !startHidden,
-    width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#03060b', title: 'Jarvis', autoHideMenuBar: true,
+    width: 1280, height: 800, minWidth: 900, minHeight: 600, backgroundColor: '#03060b', title: His.name, autoHideMenuBar: true,
     icon: path.join(res, 'jarvis_icon.ico'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
@@ -212,14 +213,14 @@ app.whenReady().then(() => {
       timers.set(r.id, true); longTimeout(() => {
         if (!readRems().some(x => x.id === r.id)) return timers.delete(r.id);   // cancelled meanwhile (pc.js remind cancel)
         settle(r); const text = rem.fill(r.text);
-        new Notification({ title: 'Jarvis reminder', body: text }).show(); say('Reminder, sir: ' + text); send('reminder', { ...r, text });
+        new Notification({ title: His.name + ' reminder', body: text }).show(); say('Reminder, sir: ' + text); send('reminder', { ...r, text });
         phoneIfAway('Reminder', text);
       }, ms);
     }
     if (!missed.length) return;
     missed.forEach(settle);
     const line = rem.missedLine(missed);   // one notification and one sentence, however many there were
-    new Notification({ title: 'Jarvis missed reminder' + (missed.length > 1 ? 's' : ''), body: line.replace(/^.*?, sir: /, '') }).show(); say(line);
+    new Notification({ title: His.name + ' missed reminder' + (missed.length > 1 ? 's' : ''), body: line.replace(/^.*?, sir: /, '') }).show(); say(line);
     for (const r of missed) send('reminder', { ...r, text: rem.fill(r.text) });
   };
   // Wait for the HUD to load first: a missed reminder spoken at launch used to be sent to a window that wasn't listening yet.
@@ -294,7 +295,7 @@ app.whenReady().then(() => {
     const text = `${r.name}: ${r.report}${r.needs ? '\nNeeds you: ' + r.needs : ''}`;
     db.addChat('jarvis', text); send('job', { text });
     tell('Report from one of your ongoing jobs since he last spoke', text); if (r.needs) speakUp.job(r);
-    if (r.needs || r.error) new Notification({ title: 'Jarvis: ' + r.name, body: r.needs || r.report }).show();
+    if (r.needs || r.error) new Notification({ title: His.name + ': ' + r.name, body: r.needs || r.report }).show();
   });
   setTimeout(() => { jobs.tick(); setInterval(() => jobs.tick(), 60000); }, 90000);   // not in the rush of starting up
   app.on('will-quit', () => jobs.stop());
@@ -372,7 +373,7 @@ app.whenReady().then(() => {
       return {};
     } catch (x) { recoverLog('Claude setup: ' + x.message); return { error: x.message }; }
   });
-  ipcMain.handle('status', async () => ({ brain: await brainState(), claude: await claude.statusAsync(), memories: (await (memJob || mem)).all.length, work: work() }));
+  ipcMain.handle('status', async () => ({ name: His.renamed ? His.name : '', brain: await brainState(), claude: await claude.statusAsync(), memories: (await (memJob || mem)).all.length, work: work() }));
   // Stall detector (seen 2026-11-04: window fine, IPC fine, but every timer dead for hours: no reminders, no bridge, no
   // Spotify/Twitch commands). Timers run on Node's loop, IPC on Chromium's, so the HUD's stats poll can spot the loop dying.
   // A single late beat is not a stall: after sleep, or one long blocking job (36 s seen 2026-11-06), the HUD's poll can land
@@ -424,7 +425,7 @@ app.whenReady().then(() => {
     }
   };
   const handsOn = () => readSet().hands !== false;   // Settings > Computer control
-  const plan = text => handsOn() && instant.match(text, { apps: hands.apps, spotify: spotify.connected() });
+  const plan = text => handsOn() && instant.match(His.strip(text), { apps: hands.apps, spotify: spotify.connected() });
   // Camera mode lives in the HUD (renderer/camera.js), on the PC or the phone. cam says how it went with this message:
   // 'look' = the one picture is a live camera still, 'on' = the camera is on but no picture was taken.
   const CAMNOTE = { look: 'The picture is what his camera sees right now, taken as he spoke. Talk about it naturally', on: 'Camera mode is on. No picture came with this; if you need to see, run camera look' };
@@ -480,14 +481,16 @@ app.whenReady().then(() => {
   const dataDir = path.join(app.getPath('userData'), 'data');
   const setFile = path.join(dataDir, 'settings.json'), keyFile = path.join(dataDir, 'elevenlabs.key');
   const readSet = () => { try { return JSON.parse(fs.readFileSync(setFile, 'utf8')); } catch { return {}; } };
+  // Renamed: the rules, the tray, the window and the phone all follow at once.
+  const named = n => { const was = His.name; His.set(n); if (His.name === was || !tray) return; trayMenu(); send('name', His.renamed ? His.name : ''); };
   const applySet = s => {
     if (s.city) process.env.JARVIS_CITY = s.city;
     if (s.voiceId) { speech.eleven.voiceId = s.voiceId; speech.eleven.enabled = !process.env.JARVIS_NO_ELEVENLABS; }
     require('./local').configure({ url: s.localUrl, model: s.localModel }); claude.localOnly = s.brain === 'local' || (!s.brain && noClaude); claude.unpicked = !s.brain && !!s.pickBrain;
-    stt.setMode(s.stt); style.configure(s); claude.style = s; speech.eleven.expressive = s.emotion !== false;
+    stt.setMode(s.stt); style.configure(s); claude.style = s; named(s.hisName); speech.eleven.expressive = s.emotion !== false;
   };
   // A new personality, or a new name for him, counts from the very next reply, in the same conversation.
-  const restyle = s => { style.configure(s); claude.style = s; const old = news.findIndex(n => n.startsWith('Your personality is now')); if (old >= 0) news.splice(old, 1); news.push(style.change(s)); claude.restyle(); };
+  const restyle = s => { style.configure(s); named(s.hisName); claude.style = s; const old = news.findIndex(n => n.startsWith('Your personality is now')); if (old >= 0) news.splice(old, 1); news.push(style.change(s)); claude.restyle(); };
   speech.eleven.keyStore = () => { try { return safeStorage.decryptString(fs.readFileSync(keyFile)); } catch { return ''; } };
   // Brand new here (no settings, no chat): he asks which brain to use before using or installing any. Kept until one is picked.
   if (!fs.existsSync(setFile) && !db.chat().length) { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(setFile, JSON.stringify({ pickBrain: true }, null, 2)); }
@@ -570,7 +573,7 @@ app.whenReady().then(() => {
     level: speakLevel, present: () => !jobAway(),
     busy: () => convo || claude.busy || claude.localBusy || Date.now() - lastTalk < 30000,
     quiet: quietNow,
-    phone: async text => { text = you(text); if (!push.on || !await push.send('Jarvis', text)) return; db.addChat('jarvis', text); send('job', { text }); tell('You sent this to his phone', text); },
+    phone: async text => { text = you(text); if (!push.on || !await push.send(His.name, text)) return; db.addChat('jarvis', text); send('job', { text }); tell('You sent this to his phone', text); },
     events: async () => { await Promise.race([refreshCal(), new Promise(r => setTimeout(r, 15000))]); return calCache; },
     reminders: nextRems, weather: () => runPc('weather').catch(() => ''),
     say: text => { text = you(text); db.addChat('jarvis', text); send('job', { text }); say(text); tell('You spoke up first and told him', text); },
@@ -590,7 +593,7 @@ app.whenReady().then(() => {
     startHidden = !!upd.hidden;
     const line = 'Updated to version ' + app.getVersion() + ', sir.';
     // An installer that didn't take is not tried again (it would restart him for ever); the next release is.
-    if (!upd.installer || app.getVersion() === upd.tried) { recoverLog('self-update: ' + line); setTimeout(() => { new Notification({ title: 'Jarvis', body: line }).show(); send('notice', line); }, 8000); }
+    if (!upd.installer || app.getVersion() === upd.tried) { recoverLog('self-update: ' + line); setTimeout(() => { new Notification({ title: His.name, body: line }).show(); send('notice', line); }, 8000); }
     else recoverLog('self-update: installing ' + upd.tried + ' did not work');
   }
   const checkUpdate = async () => {
@@ -671,7 +674,7 @@ app.whenReady().then(() => {
     'show': async raw => { const p = await pics.run(raw); db.addChat('jarvis', p.text, p.pic); send('picture', p); return 'the picture is in the chat, on the PC and his phone'; },
     'phone': async text => {
       if (!push.on) throw new Error('no phone is hooked up yet. He opens Jarvis on his phone, then Settings > Behaviour > Buzz this phone');
-      if (!await push.send('Jarvis', text)) throw new Error('his phone could not be reached'); return 'sent to his phone';
+      if (!await push.send(His.name, text)) throw new Error('his phone could not be reached'); return 'sent to his phone';
     },
     'mail': raw => mail.run(raw),
     'wakesong': t => { const next = { ...readSet(), wakeSong: /^(off|none|no song)$/i.test(t) ? '' : String(t).replace(/[\x00-\x1f]/g, '').trim().slice(0, 300) }; fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); return next.wakeSong ? 'his wake-up song is now: ' + next.wakeSong : 'no wake-up song any more'; },
@@ -696,12 +699,12 @@ app.whenReady().then(() => {
   ipcMain.handle('connect:twitch', async () => { try { return { msg: await twitch.connect(win) }; } catch (e) { return { error: e.message }; } });
   ipcMain.handle('settings:get', () => { const s = readSet(); return { city: s.city || '', wakeSong: s.wakeSong ?? wakeup.SONG, voiceId: speech.eleven.voiceId || '', hasKey: fs.existsSync(keyFile), engine: speech.engine(),
     spotifyClientId: s.spotifyClientId || '', spotifyConnected: spotify.connected(), twitchClientId: s.twitchClientId || '', twitchHasSecret: fs.existsSync(twSecretFile), twitchConnected: twitch.connected(),
-    personality: s.personality || 'classic', ownStyle: s.ownStyle || '', callMe: s.callMe || '', personalities: Object.entries(style.STYLES).map(([id, { name, blurb }]) => ({ id, name, blurb })),
+    personality: s.personality || 'classic', ownStyle: s.ownStyle || '', callMe: s.callMe || '', hisName: s.hisName || '', personalities: Object.entries(style.STYLES).map(([id, { name, blurb }]) => ({ id, name, blurb })),
     emotion: s.emotion !== false, hands: handsOn(), speakUp: speakLevel(), priority: duckLevel(), discord: s.discord || {}, nanoleafIp: s.nanoleafIp || '', nanoleafPaired: nanoleaf.connected(), ptt: !!s.ptt, pttKey: s.pttKey || 'Home',
     calendarConnected: calendar.connected(), mail: mail.connected() ? mail.login().email : '', memoryDir: vault.root(), brain: s.brain || (claude.unpicked ? '' : noClaude ? 'local' : 'claude'), localUrl: s.localUrl || '', localModel: s.localModel || '', stt: s.stt || 'cpu', sttEngine: stt.engine() }; });
   // Settings > Memory folder: pick a place, copy everything there, check it, and only then switch. The old folder is left alone.
   ipcMain.handle('memory:choose', async () => {
-    const r = await dialog.showOpenDialog(win, { title: 'Where should Jarvis keep his memory?', properties: ['openDirectory', 'createDirectory'], defaultPath: os.homedir() });
+    const r = await dialog.showOpenDialog(win, { title: `Where should ${His.name} keep his memory?`, properties: ['openDirectory', 'createDirectory'], defaultPath: os.homedir() });
     if (r.canceled || !r.filePaths[0]) return {};
     const pick = r.filePaths[0], to = path.basename(pick).toLowerCase() === 'jarvismemory' ? pick : path.join(pick, 'JarvisMemory');
     try {
@@ -725,6 +728,7 @@ app.whenReady().then(() => {
     if (typeof s.hands === 'boolean') next.hands = s.hands;
     if (typeof s.emotion === 'boolean') next.emotion = s.emotion;
     const was = style.change(next);
+    if (typeof s.hisName === 'string') try { next.hisName = His.clean(s.hisName); } catch (e) { return { error: e.message }; }
     if (typeof s.personality === 'string' && Object.hasOwn(style.STYLES, s.personality)) next.personality = s.personality;
     if (typeof s.ownStyle === 'string') next.ownStyle = style.clean(s.ownStyle, 400);
     if (typeof s.callMe === 'string') next.callMe = style.clean(s.callMe, 30);
@@ -762,7 +766,7 @@ app.whenReady().then(() => {
   ipcMain.handle('peek', async (_e, pcm, wake) => {
     try {
       const text = await stt.transcribe(pcm instanceof Float32Array ? pcm : new Float32Array(pcm));
-      const said = wake ? forMe(text)?.rest : text.replace(/^\s*(?:hey|ok|okay|yo)?[\s,]*jarvis\b[\s,.!?:-]*/i, '');
+      const said = wake ? forMe(text)?.rest : His.strip(text);
       return said && !claude.busy && instant.early(plan(said)) ? { text: said } : {};
     } catch { return {}; }
   });
@@ -785,9 +789,8 @@ app.whenReady().then(() => {
   ipcMain.handle('say', (_e, text) => { if (typeof text === 'string') { say(text); return you(text); } });
 
   tray = new Tray(nativeImage.createFromPath(path.join(res, 'jarvis_icon.ico')));
-  tray.setToolTip('Jarvis');
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Jarvis', click: show },
+  const trayMenu = () => { tray.setToolTip(His.name); tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Open ' + His.name, click: show },
     { label: 'Stop', click: () => { claude.cancel(); send('ui', 'stop'); } },
     { type: 'separator' },
     { label: 'Talk (Ctrl+Shift+Space)', click: () => { show(); send('ptt'); } },
@@ -804,7 +807,8 @@ app.whenReady().then(() => {
     { label: 'Update automatically', type: 'checkbox', checked: autoUpdate(), click: i => fs.writeFileSync(setFile, JSON.stringify({ ...readSet(), autoUpdate: i.checked }, null, 2)) },
     { type: 'separator' },
     { label: 'Quit', click: () => { app.isQuitting = true; app.quit(); } },
-  ]));
+  ])); };
+  trayMenu();
   tray.on('click', show);
   createWindow();
   recoverLog('started ' + require('../../package.json').version + (process.argv.slice(1).join(' ') ? ' ' + process.argv.slice(1).join(' ') : ''));

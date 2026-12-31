@@ -237,6 +237,7 @@ async function transcribe(pcm) {
 }
 
 // Whisper hallucinates these on silence/noise.
+const His = require('./name');
 const JUNK = /^(\[.*\]|\(.*\)|you\.?|thank you\.?|thanks for watching!?|\.+)$/i;
 // Parakeet doesn't know the name "Jarvis" and spells it by sound ("Charvis", "Chavez", "Joffice", "Javis") -- fix it
 // when it's the first word (after an optional greeting) so the hands-free wake word still matches.
@@ -252,9 +253,11 @@ const PAIR = /^((?:(?:hey|ok|okay|yo)[\s,]+)?(?:jarvis[\s,.]+)?(?:(?:can|could) 
 const STOP = /^((?:(?:hey|ok|okay|yo)[\s,]+)?jarvis[\s,.]+)stop(?:s|ped) (?=(?:(?:the |this |that )?(?:music|song)|talking)[\s.!?]*$)/i;
 // "Jarvis, stop" on its own, the one order that must get through: "Java stop", "JavaStop", "Davis, stop!", "Jarvis stopped."
 const HALT = /^(?:(?:hey|ok|okay|yo)[\s,]+)?(?:java|jave|[jd]ar?vis)[\s,.]*stop(?:s|ped)?[.!?]*$/i;
-function cleanTranscript(t) {
-  const s = String(t || '').replace(/\s+/g, ' ').trim();
-  return JUNK.test(s) ? '' : HALT.test(s) ? 'Jarvis, stop.' : s.replace(WAKE_ISH, (_m, g) => (g ? g.replace(/^you\b/i, 'Yo') : '') + 'Jarvis').replace(WAKE_NEAR, '$1Jarvis').replace(NAME_LATER, 'Jarvis')
+const respell = s => s.replace(WAKE_ISH, (_m, g) => (g ? g.replace(/^you\b/i, 'Yo') : '') + 'Jarvis').replace(WAKE_NEAR, '$1Jarvis').replace(NAME_LATER, 'Jarvis');
+// Called something else, the ways to misspell Jarvis no longer count (Jeeves is one of them), only his own name's do.
+function cleanTranscript(t) { const s = String(t || '').replace(/\s+/g, ' ').trim(); return His.renamed ? His.swap(tidy(His.swap(His.heard(s)))) : tidy(s); }
+function tidy(s) {
+  return JUNK.test(s) ? '' : HALT.test(s) ? 'Jarvis, stop.' : (His.renamed ? s : respell(s))
     .replace(/\bnann?o[ -]?lea(?:f|ve)(s?)\b/gi, 'Nanoleaf$1').replace(/\bto morrow\b/gi, 'tomorrow').replace(PAIR, (_m, g) => g + (g ? 'pair' : 'Pair')).replace(STOP, '$1stop ');
 }
 
