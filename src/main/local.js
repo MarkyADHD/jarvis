@@ -2,7 +2,7 @@
 // answer (plan lapsed, logged out, rate limit, offline). Talks to Ollama natively, or to any OpenAI-compatible server
 // (LM Studio, llama.cpp, Jan, KoboldCpp...) when the URL ends in /v1. What it can do on the PC is in localtools.js.
 const path = require('path'), fs = require('fs'), os = require('os'), { spawn } = require('child_process');
-const T = require('./localtools'), routines = require('./routines');
+const T = require('./localtools'), routines = require('./routines'), { asked } = require('./style');
 const OLLAMA = (h => /^https?:/.test(h) ? h : 'http://' + h)((process.env.OLLAMA_HOST || '127.0.0.1:11434').replace('0.0.0.0', '127.0.0.1'));
 const MODEL = process.env.JARVIS_LOCAL_MODEL || 'qwen3:8b', VISION = process.env.JARVIS_LOCAL_VISION || 'qwen2.5vl:7b';
 const PREFER = [MODEL, 'qwen3.5:9b', 'qwen3.5:4b', 'qwen3.5:2b'];   // with no model picked: the first of these that is installed, else any that can use tools
@@ -216,20 +216,21 @@ async function turn({ text, imgs = [], system, history, tools, ctx, rounds = 12,
     const t = "Not a chance, sir. Your virus protection is the one thing I won't touch. If you're set on it, that's yours to do in Windows Security."; history.push({ role: 'assistant', content: t }); emit('delta', t); return t;
   }
   // Routines he teaches (routines.js). text may start with our own [notes].
-  const own = ctx && !ctx.job && (!tools || tools.includes('pc')) ? routines.hear(text.replace(/^\[[\s\S]*\]\n/, ''), system) : null;
+  const plainly = text.replace(/^\[[\s\S]*\]\n/, ''), named = ctx && !ctx.job && !imgs.length && (!tools || tools.includes('pc')) && asked(plainly);   // a new name, for him or for you
+  const own = named ? { do: 'name', ...named } : ctx && !ctx.job && (!tools || tools.includes('pc')) ? routines.hear(plainly, system) : null;
   const does = own?.do === 'change' || (own?.do === 'run' && (WANTS.test(own.steps) || LOOKUP.test(own.steps)));   // a routine can also be just talk ("tell me a joke")
   const NOTE = { run: o => `This is a routine he taught you. Do every step of it now, one tool call after another, and nothing else: ${o.steps}`,
     change: o => `He is talking about a routine he taught you. As it is now: When he says ${o.says}: ${o.steps}. To change it, save all of the new version with pc "remember [routine] When he says ${o.says}: <every step that is left, and any new one>". Do none of the steps now`,
     about: o => o.all.length ? 'The routines he taught you, and there are no others: ' + o.all.map(r => `${r.says}: ${r.steps}`).join('. ') : 'He has taught you no routines yet' };
   if (own && NOTE[own.do]) his.content += `\n\n(${NOTE[own.do](own)}.)`;
-  try { return ['teach', 'forget', 'list'].includes(own?.do) ? await keep() : await answer(); }
+  try { return ['teach', 'forget', 'list', 'name'].includes(own?.do) ? await keep() : await answer(); }
   catch (e) { history.length = history.indexOf(his) + 1; throw e; }   // stopped or failed: no half-finished work left behind
 
   async function keep() {   // saved, dropped or read out by plain code, no model needed
     if (own.do === 'list') { const l = own.all.length ? own.all.map(r => `"${r.says}": ${r.steps}.`).join(' ') : "You haven't taught me any yet, sir. Say something like: when I say bedtime, turn the lights off."; history.push({ role: 'assistant', content: l }); emit('delta', l); return l; }
-    const args = own.do === 'teach' ? `remember [routine] When he says ${own.says}: ${own.steps}` : `forget routine ${own.says}`; let t;
+    const args = own.do === 'name' ? own.args : own.do === 'teach' ? `remember [routine] When he says ${own.says}: ${own.steps}` : `forget routine ${own.says}`; let t;
     emit('tool', { ...T.shown('pc', { args }), id: 'routine' });
-    try { await T.use('pc', { args }, ctx, signal); t = own.changed ? `Done, sir. "${own.says}" is now just: ${own.steps}.` : own.do === 'teach' ? `Got it, sir. Say "${own.says}" and I'll do that.` : `Done, sir, I've forgotten "${own.says}".`; }
+    try { await T.use('pc', { args }, ctx, signal); t = own.do === 'name' ? own.say : own.changed ? `Done, sir. "${own.says}" is now just: ${own.steps}.` : own.do === 'teach' ? `Got it, sir. Say "${own.says}" and I'll do that.` : `Done, sir, I've forgotten "${own.says}".`; }
     catch (e) { signal?.throwIfAborted(); t = `That didn't save, sir: ${e.message.split('\n')[0]}`; }
     history.push({ role: 'assistant', content: t }); emit('delta', t); return t;
   }
@@ -315,6 +316,8 @@ const plain = async (system, text, signal) => {
 // Instructions for the local brain, cut down from Claude's: who he is, one short line for each action, and what small
 // models need spelling out. Kept the same from turn to turn, so the model only has to read it once.
 function instructions({ persona, memory = '', site = '', projects = '', skills = '', backup = false }) {
+  // Renamed: a small model that reads "Jarvis" anywhere near its own name says it is Jarvis, so it only gets the new one.
+  persona = persona.replace(/^(You are (.+?), .*?) He gave you that name, .*$/m, (_m, line, name) => `${line} Your name is ${name}. Asked who you are, you say ${name}.`).replace(/relaunches the Jarvis app itself/, 'relaunches your own app');
   const [who, rest = ''] = persona.replace("Mark's chief", 'his chief').split(/^You can control this Windows PC.*$/m), menu = T.actions(persona);
   ACTIONS = new Set(menu.short.map(l => l.split(' ')[0]));
   const after = rest.split('\n').filter(l => l && !/^\s/.test(l) && !/WebSearch|Claude account|^When a message starts with \[Live/.test(l)).join('\n');

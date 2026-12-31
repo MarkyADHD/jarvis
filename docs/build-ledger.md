@@ -471,5 +471,6 @@ Marky: "add name change to Jarvis. Don't want to call him Jarvis? Don't have to.
 - Speech recognition misspelling the new name is put right at the start of a sentence, for names of five letters or more ("Geeves" for Jeeves). Shorter ones must be heard right.
 - Refused: words he takes as orders (stop, play, hey...). A name that is also an everyday word works ("Friday, remind me Friday"), but "what's happening Friday?" counts as talking to him.
 - Still called Jarvis: the app itself, its installer, shortcuts and folders, and an icon already on a phone's Home Screen.
+- Local models: qwen3.5:4b said "Friday it is" and changed nothing, and called itself Jarvis with the old name still in its instructions. So "I'll call you Friday" and "call me Dave" are done by plain code there (`asked` in style.js), and the old name is left out.
 Tested: tests/name.test.js, and the real app on Linux with a stand-in Claude: set, refused, chat, reload, phone page, long name, back to Jarvis.
 NOT tested: a real voice saying a new name, a real Claude or local model with one, Windows' tray and notifications.

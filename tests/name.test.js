@@ -27,8 +27,15 @@ test('hearing: his new name spelled wrong is put right, other people are left al
 
 test('both brains are told, and only when he was renamed', () => {
   assert.equal(style.dress(PERSONA, { hisName: '' }), PERSONA);
-  for (const p of [style.dress(PERSONA, { hisName: 'Friday' }), local.instructions({ persona: style.dress(PERSONA, { hisName: 'Friday', personality: 'professional' }) })]) { assert.match(p, /^You are Friday, .*only one you go by/m); assert.doesNotMatch(p, /You are Jarvis/); }
+  for (const p of [style.dress(PERSONA, { hisName: 'Friday' }), local.instructions({ persona: style.dress(PERSONA, { hisName: 'Friday', personality: 'professional' }) })]) { assert.match(p, /^You are Friday, .*(?:only one you go by|Your name is Friday)/m); assert.doesNotMatch(p, /You are Jarvis/); }
   assert.match(style.change({ hisName: 'Friday' }), /Your name is Friday/); assert.notEqual(style.change({}), style.change({ hisName: 'Friday' }));
+});
+
+test('without Claude: renaming is done by plain code, and only when that is what was said', () => {
+  const a = t => style.asked(t)?.args;
+  for (const t of ["I'll call you Friday", "I'm going to call you Friday from now on", 'Your name is Friday now.', 'Jarvis, change your name to Friday', 'From now on, your new name is Friday', 'right, rename yourself to Friday please']) assert.equal(a(t), 'personality name Friday', t);
+  assert.equal(a("I'll call you Mr Smith from now on"), 'personality name Mr Smith'); assert.equal(a('Call me Dave'), 'personality call Dave'); assert.equal(a('can you call me the boss man'), undefined);
+  for (const t of ["I'll call you back", "I'll call you later", 'your name is stupid', "I'll call you an idiot", 'call me a taxi', 'call me when it is done', "what's your name?", 'call Dave', "I'll call you when I'm home"]) assert.equal(a(t), undefined, t);
 });
 
 test('what can be a name', () => {
