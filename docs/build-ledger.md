@@ -490,6 +490,7 @@ Measured with computer voices (VCTK and Piper's northern_english_male), the word
 | 77 one-word orders, 7 voices | 11 | 11 | 5 |
 | 133 lines of ordinary talk, 7 voices | | 28 | 28 |
 | 126 close words ("bear", "meat") taken for an order | | 28 | 37 |
+- Without Nano (Parakeet hears everything: under 12 GB of memory, or switched off) calibrating still works, the names and taught words only help on their own. Same 7 voices, before and after calibrating: orders wrong 94 then 90 of 168, one-word orders 10 then 5 of 77, ordinary talk 37 and 37 of 133, close words taken for an order 28 then 34 of 126 (without "yes" and "no").
 - That last row is the price, for a lone word only. "Yes" and "no" caused 5 of those 9 and are left out since; the row was not measured again.
 - Real people (Google's Speech Commands, 90 speakers, ten words): the nearest of a person's own recordings was the right word 646 of 672 times.
 - Tried: whole orders instead of names as the hint. Fewer mistakes in some orders, but "skip this" turned up in sentences without it, and more replies came back empty.

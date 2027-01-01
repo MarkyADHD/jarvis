@@ -28,7 +28,8 @@ Neither is required. Without them he runs on a [free AI model on your own PC](#n
 ## New in 3.28
 
 - **He learns your voice.** Does he mishear you? Open **Settings > Voice > Learn your voice** (or say "calibrate my voice") and read 17 short
-  lines out loud. It takes about a minute, and the recordings never leave your PC. You can also teach him a name or word he keeps getting wrong.
+  lines out loud. It takes about a minute, and the recordings never leave your PC. You can also teach him a name or word he keeps getting wrong
+  (inside a sentence that needs 12 GB of memory or more).
 - **Better at app names for everyone.** "Close Discord and open Steam" and "pair my Nanoleaf" are heard right far more often, in every accent tried.
   Needs 12 GB of memory or more.
 

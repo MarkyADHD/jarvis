@@ -5,7 +5,7 @@ const { cleanTranscript, tune } = require('../src/main/stt');
 // A word as a run of directions: 'ab' and 'aabb' are the same word said slower.
 const sound = s => [...s].map(c => { const v = new Float32Array(26); v[c.charCodeAt(0) - 97] = 1; return v; });
 // Ears that hear whatever the test puts in: the first sample says which answer.
-const fake = answers => ({ tuned: null, tune(t) { this.tuned = t; }, read: async pcm => { const a = answers[Math.round(pcm[0] * 1000)]; return a && { short: false, order: '', raw: a.text, pcm, ...a }; } });
+const fake = answers => ({ tuned: null, expects: () => false, tune(t) { this.tuned = t; }, read: async pcm => { const a = answers[Math.round(pcm[0] * 1000)]; return a && { short: false, order: '', raw: a.text, pcm, ...a }; } });
 const put = n => Float32Array.of(n / 1000, 0, 0);
 const file = t => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cal-')); t.after(() => { His.set(''); fs.rmSync(dir, { recursive: true, force: true }); }); return path.join(dir, 'data', 'voice.json'); };
 
@@ -41,7 +41,7 @@ test('reading the lines: wrong ones are asked again, what was learned is kept, a
   assert.deepEqual(c.done(), { right: 0, of: 2, fixed: ['Pair', 'Jarvis, close Chrome.'] });
   assert.deepEqual(ears.tuned.names, ['java']); assert.deepEqual(ears.tuned.clips.map(x => x.word), ['Pair']);
   assert.ok(Math.abs(unpack(JSON.parse(fs.readFileSync(f)).clips[0].pcm)[0] - 0.001) < 1e-3);
-  assert.deepEqual(await c.teach('  Bare<hands> ', put(5)), { word: 'Barehands', heard: 'Mute' }); assert.match((await c.teach('!!')).error, /Type/);
+  assert.deepEqual(await c.teach('  Bare<hands> ', put(5)), { word: 'Barehands', heard: 'Mute', inside: false, alone: true }); assert.match((await c.teach('!!')).error, /Type/);
   const again = new Calibration(f, ears); again.start(); await again.say(at('Mute'), put(5)); again.done();
   assert.deepEqual(ears.tuned.clips.map(x => x.word).sort(), ['Barehands', 'Mute', 'Pair']); assert.deepEqual(ears.tuned.hints, ['Barehands']);
   His.set('Friday'); again.tune(); assert.deepEqual(ears.tuned.names, []); assert.ok(again.state().renamed); His.set('');   // his old name no longer counts

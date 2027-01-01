@@ -1,6 +1,6 @@
 ## New
 - **He learns your voice.** Does he mishear you? Open Settings > Voice > Learn your voice, or say "calibrate my voice", and read 17 short lines out loud. It takes about a minute. He learns how you say his name and one-word orders like "pair" and "mute".
-- **Teach him words.** A name, a game or an app he keeps getting wrong: type it on the same screen, press Teach, then say it.
+- **Teach him words.** A name, a game or an app he keeps getting wrong: type it on the same screen, press Teach, then say it. He knows it on its own, and with 12 GB of memory or more inside a sentence too.
 - **Better at app names, for everyone.** "Close Discord and open Steam" and "pair my Nanoleaf" are heard right far more often, without reading anything. Needs 12 GB of memory or more.
 
 All of it works with Claude or a local model.

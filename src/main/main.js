@@ -686,7 +686,7 @@ app.whenReady().then(() => {
       const [, w, word] = /^\s*(word|unword)?\s*([\s\S]*)$/i.exec(raw || '');
       if (!w) { show(); send('ui', 'calibrate'); return 'the voice calibration is open on the screen: he presses Start and reads the lines out loud'; }
       const r = w.toLowerCase() === 'word' ? await calibrate.teach(word) : word.trim() ? calibrate.forget(word) : { error: 'say which word' }; if (r.error) throw new Error(r.error);
-      return w.toLowerCase() === 'word' ? `you will listen out for "${r.word}" from now on` : 'taken off the list';
+      return w.toLowerCase() === 'word' ? (r.inside ? `you will listen out for "${r.word}" from now on` : `"${r.word}" is on the list, but the speech model running now can't be told words to expect. He can record it in Settings > Voice > Learn your voice, and you will know it when he says it on its own`) : 'taken off the list';
     },
     'personality': raw => { const next = { ...readSet(), ...style.parse(raw) }; fs.writeFileSync(setFile, JSON.stringify(next, null, 2)); restyle(next); return 'done: ' + style.change(next); },
     'job': raw => jobs.command(raw), 'job.away': jobAway, 'job.may': k => !!jobs.running?.job.may.includes(k), 'job.touched': () => { jobTouched = Date.now(); return true; },

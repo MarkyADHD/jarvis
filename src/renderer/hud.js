@@ -1016,7 +1016,7 @@ const Calibrate = (() => {
     const w = $('calNew').value.trim(); if (reading) return; if (!w) return msg('Type the word first.', true);
     const my = ++turn; msg(''); skip = false; screen(true); $('calSkip').hidden = true; $('calBar').firstElementChild.style.width = '0';
     const r = await line(w, pcm => jarvis.calibrate('teach', w, pcm), my); if (my !== turn) return msg('Stopped, so nothing changed.');
-    screen(false); if (r?.error) return msg(r.error, true); $('calNew').value = ''; msg(`Got it. I'll listen out for "${r?.word || w}".`); refresh();
+    screen(false); if (r?.error) return msg(r.error, true); $('calNew').value = ''; msg(!r ? `I couldn't make that out, so nothing changed.` : r.inside ? `Got it. I'll listen out for "${r.word}".` : r.alone ? `Got it. I'll know "${r.word}" when you say it on its own, but not inside a sentence.` : 'That was too long to learn by its sound. Try one short word.', r && !r.inside && !r.alone); refresh();
   }
   $('calGo').onclick = start; $('calTeach').onclick = teach; $('calClose').onclick = close; $('calStop').onclick = halt;
   $('calSkip').onclick = () => { skip = true; Mic.drop(); };

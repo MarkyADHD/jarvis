@@ -294,4 +294,4 @@ function tidy(s) {
     .replace(/\bnann?o[ -]?lea(?:f|ve)(s?)\b/gi, 'Nanoleaf$1').replace(/\bto morrow\b/gi, 'tomorrow').replace(PAIR, (_m, g) => g + (g ? 'pair' : 'Pair')).replace(STOP, '$1stop ');
 }
 
-module.exports = { voice, setMode, sentences, fetchNano, engine: () => (nano && /Parakeet/.test(current) ? 'Nano and ' : '') + current, transcribe, cleanTranscript, read, tune, ready: () => !!live?.order };
+module.exports = { voice, setMode, sentences, fetchNano, engine: () => (nano && /Parakeet/.test(current) ? 'Nano and ' : '') + current, transcribe, cleanTranscript, read, tune, expects: () => !!nano, ready: () => !!live?.order };

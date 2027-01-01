@@ -52,7 +52,7 @@ const cleanWord = w => String(w ?? '').normalize('NFC').replace(/[^\p{L}\p{M}\p{
 const pack = pcm => Buffer.from(Int16Array.from(pcm, v => Math.max(-1, Math.min(1, v)) * 32767).buffer).toString('base64');
 const unpack = s => { const b = Buffer.from(s, 'base64'); return Float32Array.from({ length: b.length >> 1 }, (_, i) => b.readInt16LE(i * 2) / 32767); };
 
-// ears: stt.js. read(pcm) -> { text, short, pcm, order }, tune(what was learned).
+// ears: stt.js. read(pcm) -> { text, short, pcm, order }, tune(what was learned), expects() = can it be told words to expect (only Nano can)?
 class Calibration {
   constructor(file, ears) {
     this.file = file; this.ears = ears; this.run = null;
@@ -96,7 +96,7 @@ class Calibration {
     const d = this.data, same = x => x.toLowerCase() === w.toLowerCase();
     if (!d.extra.some(same)) { if (d.extra.length >= 30) return { error: 'That\'s 30 words, the most I can keep in mind. Remove one first.' }; d.extra.push(w); }
     let r; if (pcm) { r = await this.ears.read(pcm); if (r?.short) d.clips = [...d.clips.filter(c => !same(c.word)), { word: w, pcm: pack(r.pcm) }]; }
-    this.save(); return { word: w, heard: r?.text || '' };
+    this.save(); return { word: w, heard: r?.text || '', inside: this.ears.expects(), alone: d.clips.some(c => same(c.word)) };
   }
   forget(raw) {
     const d = this.data, w = cleanWord(raw).toLowerCase();
