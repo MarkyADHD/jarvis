@@ -52,6 +52,7 @@ function one(t, c) {
   if (/^(?:(?:go|get|jump|come|put yourself|show yourself|project yourself) (?:up )?(?:on|onto|on to) (?:the |my )?(?:wall|projector)|(?:(?:turn|switch) (?:on )?|start |open )?(?:the |my )?projector(?: mode)?(?: on)?)$/.test(l) && !/^(?:turn|switch) (?:the |my )?projector$/.test(l)) return ['projector on'];
   if (/^(?:(?:get|come|go) off (?:the |my )?(?:wall|projector)|(?:(?:turn|switch) (?:off )?|stop |close )?(?:the |my )?projector(?: mode)?(?: off)?)$/.test(l) && /off|stop|close/.test(l)) return ['projector off'];
   if (is(/^(open|start|launch|bring up|show me|close|stop|shut)(?: up)? (?:the |my )?(?:(?:glass |hand )?board|bare ?hands?(?: board| tab)?)$/)) return ['hands ' + (/close|stop|shut/.test(m[1]) ? 'close' : 'start')];
+  if (/^(?:(?:calibrate|learn) (?:to )?my (?:voice|accent)|(?:(?:start|do|open|run) )?(?:a |the )?voice calibration)$/.test(l)) return ['calibrate'];
   if (/^(?:re-?)?scan (?:the |my )?wall(?: again)?$/.test(l)) return ['projector scan'];
   if (is(/^(?:where is|where's|point (?:at|to)|show me|find) (?:the |my )?(.+?) on (?:the|my) wall$/)) return ['projector point ' + m[1]];
   if (/^lock (?:the |my )?(?:pc|computer|screen)$/.test(l)) return ['lock'];

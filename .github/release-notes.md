@@ -1,15 +1,18 @@
 ## New
-- **Call him what you like.** Don't want to call him Jarvis? Pick another name in Settings > Behaviour > His name, or say "I'll call you Friday". He answers to the new name, stops answering to the old one, and shows it on the PC and on your phone. It works with Claude or a local model.
+- **He learns your voice.** Does he mishear you? Open Settings > Voice > Learn your voice, or say "calibrate my voice", and read 17 short lines out loud. It takes about a minute. He learns how you say his name and one-word orders like "pair" and "mute".
+- **Teach him words.** A name, a game or an app he keeps getting wrong: type it on the same screen, press Teach, then say it. He knows it on its own, and with 12 GB of memory or more inside a sentence too.
+- **Better at app names, for everyone.** "Close Discord and open Steam" and "pair my Nanoleaf" are heard right far more often, without reading anything. Needs 12 GB of memory or more.
+
+All of it works with Claude or a local model.
 
 ## Good to know
-- Pick a name you don't say much, or he'll think you're talking to him.
-- If he keeps mishearing an unusual name, type it how it sounds.
-- Words he takes as orders, like "stop" or "play", can't be his name.
-- The app itself, its folders and the installer are still called Jarvis. Leave the name empty to go back.
-- The smallest local model (2b) can still say it is Jarvis if you ask it.
+- The recordings stay on your PC. "Forget my voice" on the same screen deletes them.
+- Read the lines somewhere quiet, with music off.
+- After reading them, a word on its own that rhymes with an order, like "bear" for "pair", is mistaken for it a bit more often.
+- If you give him a new name, read the lines again so he learns how you say it.
 
 ## Not tested yet
-- A real voice saying a new name.
+- A real person reading the lines. It was measured with computer voices in different accents.
 
 ## Installing
-Already on 3.3.0 or later? Jarvis updates himself when you're away. Otherwise download **Jarvis Setup 3.27.0.exe** below and run it.
+Already on 3.3.0 or later? Jarvis updates himself when you're away. Otherwise download **Jarvis Setup 3.28.0.exe** below and run it.

@@ -164,12 +164,14 @@ input,select{border-radius:10px;background:rgba(var(--dark-rgb),.8);color:var(--
 #bootBar{width:420px;height:2px;background:rgba(var(--c-rgb),.15);margin:22px auto 0;position:relative;overflow:hidden}
 #bootBar i{position:absolute;inset:0;width:0;background:var(--cyan);box-shadow:0 0 12px var(--cyan);transition:width .3s}
 #bootSub{font:13px var(--mono);color:var(--muted);text-align:center;margin-top:14px}
-#setModal,#jobModal,#brainModal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(0,4,8,.72);backdrop-filter:blur(4px)}
-#setModal[hidden],#jobModal[hidden],#brainModal[hidden]{display:none}
+#setModal,#jobModal,#brainModal,#calModal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(0,4,8,.72);backdrop-filter:blur(4px)}
+#setModal[hidden],#jobModal[hidden],#brainModal[hidden],#calModal[hidden],#calFoot[hidden]{display:none}
 .job{padding:14px 0;border-top:1px solid rgba(255,255,255,.15);overflow-wrap:anywhere}
 .job h3{margin:0;font:600 17px/1.3 var(--disp);color:var(--white)} .job p{margin:4px 0 0} .job .dim,.job summary{color:var(--muted);font-size:14px}
 .job .needs{color:var(--amber);font-weight:600} .job summary{cursor:pointer;padding:6px 0} .job li{margin-bottom:8px;font-size:14px} .job ul{margin:4px 0 0;padding-left:18px} .job li ul{color:var(--muted)}
-.jbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px} #jobModal button,#brainModal button{min-height:34px} #brainModal button:disabled{opacity:.45;cursor:default} #bGo{background:var(--cyan2);color:var(--bubt);font-weight:600} #bGo:hover{background:#fff}
+.jbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px} #jobModal button,#brainModal button,#calModal button{min-height:34px} #calModal button:disabled{opacity:.45;cursor:default} #brainModal button:disabled{opacity:.45;cursor:default} #bGo,#calGo{background:var(--cyan2);color:var(--bubt);font-weight:600} #bGo:hover,#calGo:hover{background:#fff}
+#calLine{font:600 clamp(24px,5vw,38px)/1.25 var(--disp);color:var(--white);text-align:center;margin:26px 0 8px;overflow-wrap:anywhere} #calHint{min-height:3em;margin:0;text-align:center;color:var(--muted)} #calHint.on{color:var(--cyan)}
+#calWords{display:flex;flex-wrap:wrap;gap:8px} #calWords:empty{display:none} #calNew{flex:1;min-width:160px}
 .mk{position:absolute;top:0;bottom:0;width:3px;background:var(--gold);box-shadow:0 0 8px var(--gold);cursor:pointer}
 .mom{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:6px 8px;margin-bottom:4px;border-left:2px solid var(--gold);background:linear-gradient(90deg,rgba(255,210,63,.12),transparent);cursor:pointer}
 .mom:hover{background:linear-gradient(90deg,rgba(255,210,63,.25),transparent)}.mom b{font:600 16px var(--disp);color:var(--gold)}
@@ -306,6 +308,7 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
       <div class="srow"><div><label for="sEmotion">Laughs and emotion</label><small>He laughs, sighs and whispers when it fits. Best with ElevenLabs</small></div><button type="button" class="sw" role="switch" id="sEmotion"></button></div>
       <div class="srow"><div><label for="sPriority">Priority speaker</label><small>Turns games, music and other apps down while he talks or you talk to him, then back up</small></div><select id="sPriority"><option value="little">Down a little</option><option value="lot">Down a lot</option><option value="off">Off</option></select></div>
       <div class="srow"><div><label for="sHf">Hands-free</label><small>Say "Jarvis" and he listens</small></div><button type="button" class="sw" role="switch" id="sHf"></button></div>
+      <div class="srow" id="calRow"><div><label for="sCal">Learn your voice</label><small id="sCalState"></small></div><button type="button" id="sCal">Open</button></div>
       <div class="srow"><div><label for="sWakeSong">Wake-up song</label><small>With hands-free on, clap twice and say "wake up, daddy's home". Type a song to play from your Spotify, or choose a file on this PC. Empty for none</small></div><div class="ctl"><input id="sWakeSong" maxlength="300" placeholder="No song"><button type="button" id="sWakePick">File</button></div></div>
       <div class="srow"><div><label for="sPtt">Push-to-talk</label><small>Hold the key to talk, let go to send</small></div><div class="ctl"><input id="sPttKey" aria-label="Push-to-talk key" placeholder="Home" title="Click, then press a key"><button type="button" class="sw" role="switch" id="sPtt"></button></div></div>
       <div class="srow"><div><label for="sStt">Speech recognition</label><small id="sSttState"></small></div><select id="sStt"><option value="cpu">CPU (fastest on most PCs)</option><option value="gpu">GPU (falls back to CPU)</option></select></div>
@@ -351,6 +354,23 @@ body.private #camV,body.private #mems,body.private #log,body.private .npt,body.p
   <div class="ptitle">Ongoing jobs<span id="jobSum"></span></div>
   <div id="jobList"></div>
   <div class="jbtns" style="border-top:1px solid rgba(255,255,255,.15);padding-top:14px"><button type="button" id="jobAll"></button><button type="button" id="jobClose">Close</button><small id="jobMsg" role="status" style="align-self:center;color:var(--muted)"></small></div>
+</div></div>
+<div id="calModal" hidden><div class="panel setp" role="dialog" aria-label="Learn your voice" style="width:min(620px,94vw)">
+  <div class="ptitle">Learn your voice<span id="calAt">Esc closes</span></div>
+  <div id="calIntro">
+    <p style="margin:0">Read some short lines out loud, the way you normally talk. He learns your accent from them: how you say his name, and one-word orders like "pair" and "mute". It takes about a minute. Turn any music off first.</p>
+    <p style="margin:8px 0 0;color:var(--muted);font-size:14px">The recordings stay on this PC.</p>
+    <div class="jbtns"><button type="button" id="calGo">Start</button><button type="button" id="calForget" hidden>Forget my voice</button></div>
+    <div class="job" style="margin-top:16px"><h3>Words he gets wrong</h3><p class="dim">A name, a game, an app. Type it, press Teach, then say it.</p>
+      <div class="jbtns"><input id="calNew" maxlength="30" aria-label="Word he gets wrong" placeholder="e.g. Barehands"><button type="button" id="calTeach">Teach</button></div>
+      <div id="calWords" style="margin-top:10px"></div></div>
+  </div>
+  <div id="calRead" hidden>
+    <p id="calLine" aria-live="assertive"></p><p id="calHint" role="status"></p>
+    <div class="bar" id="calBar"><i></i></div>
+    <div class="jbtns" style="justify-content:center"><button type="button" id="calSkip">Skip this one</button><button type="button" id="calStop">Stop</button></div>
+  </div>
+  <div class="jbtns" id="calFoot" style="border-top:1px solid rgba(255,255,255,.15);padding-top:14px"><button type="button" id="calClose">Close</button><small id="calMsg" role="status" style="align-self:center;color:var(--muted);flex:1"></small></div>
 </div></div>
 <div id="brainModal" hidden><div class="panel setp" role="dialog" aria-label="Choose Jarvis's brain" style="width:min(620px,94vw)">
   <div class="ptitle">Choose his brain<span>Esc closes</span></div>

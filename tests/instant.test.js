@@ -6,7 +6,7 @@ const ctx = { apps, spotify: true };
 
 test('plain commands become steps', () => {
   for (const [say, want] of Object.entries({
-    'Open Discord.': 'open discord', 'Jarvis, can you open up OBS please?': 'open obs', 'launch visual studio code': 'open visual studio code', 'open notepad': 'open notepad',
+    'Open Discord.': 'open discord', 'Jarvis, calibrate my voice.': 'calibrate', 'start the voice calibration': 'calibrate', 'Jarvis, can you open up OBS please?': 'open obs', 'launch visual studio code': 'open visual studio code', 'open notepad': 'open notepad',
     'Open YouTube': 'open youtube', 'go to youtube': 'open youtube', 'go to bbc.co.uk': 'open https://bbc.co.uk', 'close discord': 'close discord', 'switch to chrome': 'focus chrome',
     'Turn the volume to forty five percent.': 'volume 45', 'volume 20': 'volume 20', 'turn it up a bit': 'volume up', 'turn down the volume': 'volume down', 'mute': 'volume mute',
     'pause the music': 'media pause', 'skip this song': 'media next', 'play some music': 'media play', 'play Mr Brightside by The Killers': 'spotify play track mr brightside by the killers',
